@@ -13,11 +13,12 @@ import {
   Lock,
   MapPin,
   MessageCircle,
+  Pencil,
   Trash2,
   X,
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
-import { PRO_CATEGORY_META, ROLE_LABEL_MAP } from "@/lib/types";
+import { PRO_CATEGORY_META, ProProfile, ROLE_LABEL_MAP } from "@/lib/types";
 import {
   MannerTempPill,
   MembersOnlyLockCard,
@@ -27,6 +28,7 @@ import {
 } from "@/components/UserBadges";
 import { TeamCard } from "@/components/TeamCard";
 import { ImageLightbox } from "@/components/ImageLightbox";
+import { EditProProfileModal } from "@/components/EditProProfileModal";
 
 const PRESET_SAMPLES = [
   { label: "오페라 스튜디오", url: "/images/gallery-opera.jpg" },
@@ -62,6 +64,7 @@ export default function UserHandleProfilePage({
     "portfolio"
   );
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+  const [editingPro, setEditingPro] = useState<ProProfile | null>(null);
 
   // Upload portfolio modal state
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -539,12 +542,14 @@ export default function UserHandleProfilePage({
               {userPros.map((pro) => {
                 const meta = PRO_CATEGORY_META[pro.category];
                 return (
-                  <Link
+                  <div
                     key={pro.id}
-                    href={`/pro/${pro.category}`}
-                    className="cm-panel p-5 flex items-center justify-between gap-4 hover:border-[var(--line-strong)] transition-colors"
+                    className="cm-panel p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-[var(--line-strong)] transition-colors"
                   >
-                    <div className="min-w-0">
+                    <Link
+                      href={`/pro/${pro.category}`}
+                      className="min-w-0 flex-1"
+                    >
                       <span className="text-xs font-bold text-[var(--accent)]">
                         {meta.shortLabel}
                       </span>
@@ -554,11 +559,21 @@ export default function UserHandleProfilePage({
                       <p className="text-xs text-[var(--sub)] font-medium mt-1">
                         {pro.availableDatesLabel}
                       </p>
+                    </Link>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="tnum font-extrabold text-[15px] text-[var(--ink)]">
+                        {pro.basePriceLabel}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setEditingPro(pro)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--line)] hover:bg-[var(--quiet)] text-xs font-semibold text-[var(--ink)]"
+                      >
+                        <Pencil className="w-3.5 h-3.5 text-[var(--accent)]" />
+                        일정 · 단가 수정
+                      </button>
                     </div>
-                    <span className="tnum font-extrabold text-[15px] text-[var(--ink)] shrink-0">
-                      {pro.basePriceLabel}
-                    </span>
-                  </Link>
+                  </div>
                 );
               })}
             </section>
@@ -721,6 +736,12 @@ export default function UserHandleProfilePage({
           index={lightboxIdx}
           onChangeIndex={setLightboxIdx}
           onClose={() => setLightboxIdx(null)}
+        />
+      )}
+      {editingPro && (
+        <EditProProfileModal
+          profile={editingPro}
+          onClose={() => setEditingPro(null)}
         />
       )}
     </div>

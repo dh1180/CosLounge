@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Copy,
   Plus,
+  RefreshCw,
   Trash2,
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
@@ -22,7 +23,13 @@ const GUARANTEES = [
 
 export default function PartnerOnboardingPage() {
   const router = useRouter();
-  const { events, createProProfile, showToast } = useCosMeet();
+  const {
+    events,
+    isSyncingEvents,
+    syncOfficialEvents,
+    createProProfile,
+    showToast,
+  } = useCosMeet();
 
   const [category, setCategory] = useState<ProCategory>("makeup");
   const [nickname, setNickname] = useState("");
@@ -322,9 +329,22 @@ export default function PartnerOnboardingPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-semibold mb-2">
-              예약 가능한 공식 행사 선택
-            </label>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <label className="text-sm font-semibold">
+                예약 가능한 공식 행사 선택 (공식 일정 자동 동기화)
+              </label>
+              <button
+                type="button"
+                onClick={() => void syncOfficialEvents(false)}
+                disabled={isSyncingEvents}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${isSyncingEvents ? "animate-spin" : ""}`}
+                />
+                최신 일정 불러오기
+              </button>
+            </div>
             <div className="flex flex-wrap gap-2">
               {events.map((ev) => {
                 const active = selectedEvents.includes(ev.id);

@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Info,
   MapPin,
+  RefreshCw,
   ShieldCheck,
   Ticket,
   Users,
@@ -35,7 +36,15 @@ function computeDDayLabel(startDate: string, endDate: string): {
 }
 
 export default function EventsHubPage() {
-  const { events, teamPosts, proProfiles, showToast } = useCosMeet();
+  const {
+    events,
+    isSyncingEvents,
+    eventsSyncedAt,
+    syncOfficialEvents,
+    teamPosts,
+    proProfiles,
+    showToast,
+  } = useCosMeet();
   const [regionFilter, setRegionFilter] = useState<string>("all");
 
   const regions = Array.from(new Set(events.map((e) => e.region)));
@@ -72,12 +81,27 @@ export default function EventsHubPage() {
           </p>
         </div>
 
-        <Link
-          href="/partner"
-          className="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] hover:bg-[var(--quiet)] text-[13.5px] font-semibold text-[var(--ink)] shrink-0 transition-colors"
-        >
-          작업자 프로필 등록
-        </Link>
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
+          <button
+            type="button"
+            onClick={() => void syncOfficialEvents(false)}
+            disabled={isSyncingEvents}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] hover:bg-[var(--quiet)] text-[13px] font-semibold text-[var(--ink)] disabled:opacity-50 transition-colors"
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 text-[var(--accent)] ${
+                isSyncingEvents ? "animate-spin" : ""
+              }`}
+            />
+            공식 일정 동기화
+          </button>
+          <Link
+            href="/partner"
+            className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-[13px] font-semibold transition-colors"
+          >
+            작업자 프로필 등록
+          </Link>
+        </div>
       </div>
 
       {/* Region Filter */}
@@ -265,7 +289,17 @@ export default function EventsHubPage() {
       <div className="flex items-start gap-2.5 px-1 text-xs text-[var(--muted)]">
         <Info className="w-4 h-4 shrink-0 mt-0.5" />
         <p>
-          행사 일정 및 규정은 각 주최 측 공식 공지를 기준으로 정리되며, 세부 예매 시간과 반입 규정은 방문 전 공식 홈페이지에서 최종 확인해 주세요.
+          행사 일정은 코믹월드·일러스타 페스·AGF·플레이엑스포 등 공식 사이트 API 동기화(`/api/events`)를 통해 6월 이후 하반기 일정까지 자동 수집·갱신됩니다.
+          {eventsSyncedAt && (
+            <span className="tnum ml-1.5 text-[var(--sub)]">
+              (최근 동기화:{" "}
+              {new Date(eventsSyncedAt).toLocaleTimeString("ko-KR", {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+              )
+            </span>
+          )}
         </p>
       </div>
     </div>
