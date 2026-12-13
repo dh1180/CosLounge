@@ -14,9 +14,11 @@ const AVATAR_TONES = [
 
 export function UserAvatar({
   nickname,
+  avatarUrl,
   size = "md",
 }: {
   nickname: string;
+  avatarUrl?: string;
   size?: "sm" | "md" | "lg";
 }) {
   const code = nickname.charCodeAt(0) || 0;
@@ -27,6 +29,21 @@ export function UserAvatar({
       : size === "sm"
       ? "w-7 h-7 text-xs"
       : "w-9 h-9 text-sm";
+
+  if (avatarUrl) {
+    return (
+      <span
+        className={`${dims} rounded-full overflow-hidden inline-flex items-center justify-center shrink-0 ring-1 ring-black/10 dark:ring-white/15 bg-[var(--quiet)]`}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={avatarUrl}
+          alt={nickname}
+          className="w-full h-full object-cover"
+        />
+      </span>
+    );
+  }
 
   return (
     <span
@@ -73,7 +90,7 @@ export function UserInlineCard({
       href={`/@${user.handle}`}
       className="inline-flex items-center gap-2.5 group min-w-0"
     >
-      <UserAvatar nickname={user.nickname} size="md" />
+      <UserAvatar nickname={user.nickname} avatarUrl={user.avatarUrl} size="md" />
       <div className="min-w-0">
         <div className="flex items-center gap-1.5 flex-wrap">
           <span className="font-semibold text-sm text-[var(--ink)] group-hover:text-[var(--accent)] transition-colors truncate">

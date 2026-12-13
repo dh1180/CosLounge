@@ -101,6 +101,7 @@ function ChatRoomInner() {
               >
                 <UserAvatar
                   nickname={p?.nickname || room.partnerHandle}
+                  avatarUrl={p?.avatarUrl}
                   size="md"
                 />
                 <div className="min-w-0 flex-1">
@@ -140,7 +141,11 @@ function ChatRoomInner() {
             <div className="px-5 py-4 border-b border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 {partner && (
-                  <UserAvatar nickname={partner.nickname} size="md" />
+                  <UserAvatar
+                    nickname={partner.nickname}
+                    avatarUrl={partner.avatarUrl}
+                    size="md"
+                  />
                 )}
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">

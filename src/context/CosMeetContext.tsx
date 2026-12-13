@@ -156,6 +156,7 @@ interface CosMeetContextValue {
 
   bumpUserPromo: (handle: string) => void;
   updateUserVisibility: (handle: string, visibility: VisibilityMode) => void;
+  updateUserAvatar: (handle: string, avatarUrl: string) => void;
 
   applicationTarget: ApplicationModalTarget | null;
   openApplicationModal: (target: ApplicationModalTarget) => void;
@@ -706,6 +707,13 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
+  const updateUserAvatar = (handle: string, avatarUrl: string) => {
+    setUsers((prev) =>
+      prev.map((u) => (u.handle === handle ? { ...u, avatarUrl } : u))
+    );
+    showToast("프로필 사진이 변경되었습니다.");
+  };
+
   const openApplicationModal = (target: ApplicationModalTarget) => {
     if (!isLoggedIn) {
       setLoginModalOpen(true);
@@ -883,6 +891,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
         removeUserPortfolioPhoto,
         bumpUserPromo,
         updateUserVisibility,
+        updateUserAvatar,
         applicationTarget,
         openApplicationModal,
         closeApplicationModal,

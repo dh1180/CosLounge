@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import {
   ArrowUpCircle,
+  Camera,
   Copy,
   ExternalLink,
   Flame,
@@ -45,6 +46,7 @@ export default function UserHandleProfilePage({
   const { handle } = use(params);
   const cleanHandle = decodeURIComponent(handle).replace(/^@/, "");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
   const {
     isLoggedIn,
@@ -54,6 +56,7 @@ export default function UserHandleProfilePage({
     proProfiles,
     bumpUserPromo,
     updateUserVisibility,
+    updateUserAvatar,
     addUserPortfolioPhoto,
     removeUserPortfolioPhoto,
     openApplicationModal,
@@ -110,6 +113,19 @@ export default function UserHandleProfilePage({
     portfolioPhotos[0]?.imageUrl ||
     userPros.find((p) => p.coverImage)?.coverImage ||
     "/images/gallery-rooftop.jpg";
+
+  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        updateUserAvatar(profileUser.handle, reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -182,8 +198,32 @@ export default function UserHandleProfilePage({
         <div className="p-6 sm:p-7">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
             <div className="flex items-start gap-4">
-              <div className="-mt-12 relative z-10 rounded-full p-1 bg-[var(--surface)]">
-                <UserAvatar nickname={profileUser.nickname} size="lg" />
+              <div className="-mt-12 relative z-10 rounded-full p-1 bg-[var(--surface)] shrink-0">
+                <UserAvatar
+                  nickname={profileUser.nickname}
+                  avatarUrl={profileUser.avatarUrl}
+                  size="lg"
+                />
+                {isMe && (
+                  <>
+                    <input
+                      ref={avatarInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleAvatarFileChange}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => avatarInputRef.current?.click()}
+                      title="프로필 사진 변경"
+                      aria-label="프로필 사진 변경"
+                      className="absolute bottom-0 right-0 w-6 h-6 rounded-full bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white flex items-center justify-center ring-2 ring-[var(--surface)] transition-colors"
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
               </div>
               <div>
                 <div className="flex items-center gap-2 flex-wrap">

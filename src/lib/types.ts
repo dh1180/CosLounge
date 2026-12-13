@@ -26,6 +26,7 @@ export interface CosUser {
   id: string;
   handle: string;
   nickname: string;
+  avatarUrl?: string;
   avatarGradient: string;
   avatarEmoji: string;
   bio: string;

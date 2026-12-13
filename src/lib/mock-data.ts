@@ -328,10 +328,13 @@ export const INITIAL_USERS: CosUser[] = [
     },
     showcasePhotos: [
       {
+        id: "sp-sora-1",
         title: "벡스코 야외 광장 교복 코스 스냅",
         genre: "프로젝트 세카이",
         gradient: "from-cyan-400 via-sky-500 to-indigo-400",
+        imageUrl: "/images/gallery-rooftop.jpg",
         caption: "지난 부코 일요일 촬영",
+        createdAt: "3일 전",
       },
     ],
   },
