@@ -75,13 +75,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     },
     {
       href: "/pro/makeup",
-      label: "전문 직군",
+      label: "작업자 찾기",
       icon: <Briefcase className="w-5 h-5" />,
       active: pathname.startsWith("/pro"),
     },
     {
       href: "/promo",
-      label: "계정 홍보",
+      label: "코스친소",
       icon: <UserCheck className="w-5 h-5" />,
       active: pathname.startsWith("/promo"),
     },
@@ -94,30 +94,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f7f8fa] dark:bg-[#0f1117] text-gray-900 dark:text-gray-100">
-      {/* Clean Single-Row Top Header */}
+    <div className="min-h-screen flex flex-col cm-app text-gray-900 dark:text-gray-100">
+      {/* Primary navigation */}
       <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#181b23]/95 backdrop-blur-md border-b border-gray-200 dark:border-gray-800">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-8">
-            <Link href="/" className="flex items-center gap-2.5 shrink-0">
-              <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold text-base">
-                C
-              </div>
-              <span className="font-bold text-lg tracking-tight text-gray-950 dark:text-white">
-                코스밋
-              </span>
+        <div className="max-w-[1180px] mx-auto px-4 sm:px-6 h-[72px] flex items-center justify-between gap-4">
+          <div className="flex items-center gap-12">
+            <Link href="/" className="cm-brand" aria-label="코스밋 홈">
+              <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true">
+                <path fill="currentColor" d="M19 0C20 13 25 18 39 20C25 22 21 26 19 40C17 26 13 22 0 20C13 18 17 13 19 0Z"/>
+                <circle cx="33" cy="6" r="4" fill="currentColor"/>
+              </svg>
+              CosMeet
             </Link>
 
-            <nav className="hidden md:flex items-center gap-1">
+            <nav className="cm-nav hidden lg:flex items-center gap-7">
               {navItems.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`px-3.5 py-2 rounded-lg text-[15px] transition-colors ${
-                    item.active
-                      ? "font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/40"
-                      : "font-medium text-gray-700 hover:text-gray-950 hover:bg-gray-100 dark:text-gray-300 dark:hover:text-white dark:hover:bg-gray-800"
-                  }`}
+                  aria-current={item.active ? "page" : undefined}
                 >
                   {item.label}
                 </Link>
@@ -125,9 +120,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </nav>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="cm-tools flex items-center gap-2">
             <Link
               href="/chat"
+              aria-label={`채팅 ${chatRooms.length}개`}
               className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border transition-colors ${
                 pathname.startsWith("/chat")
                   ? "bg-gray-900 text-white border-gray-900 dark:bg-indigo-600 dark:border-indigo-600"
@@ -158,9 +154,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="flex items-center gap-1">
                 <Link
                   href={`/@${currentUser.handle}`}
+                  aria-label={`${currentUser.nickname} 프로필`}
                   className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#181b23] hover:bg-gray-50 dark:hover:bg-gray-800 text-sm font-semibold transition-colors"
                 >
-                  <span className="w-5 h-5 rounded-full bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 flex items-center justify-center text-xs font-bold">
+                  <span className="w-7 h-7 rounded-full bg-indigo-600 dark:bg-gray-100 text-white dark:text-gray-900 flex items-center justify-center text-xs font-bold">
                     {currentUser.nickname.slice(0, 1)}
                   </span>
                   <span className="hidden sm:inline">{currentUser.nickname}</span>
@@ -188,12 +185,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Main Content Container */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-7 pb-24 md:pb-16">
+      <main className="flex-1 max-w-[1180px] w-full mx-auto px-4 sm:px-6 pt-7 pb-24 lg:pb-16">
         {children}
       </main>
 
       {/* Mobile Bottom Tab Bar */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white dark:bg-[#181b23] border-t border-gray-200 dark:border-gray-800 px-2 py-2">
+      <nav className="lg:hidden fixed cm-bottom bottom-0 inset-x-0 z-40 bg-white dark:bg-[#181b23] border-t border-gray-200 dark:border-gray-800 px-2 py-2">
         <div className="grid grid-cols-5 gap-1">
           {navItems.map((item) => (
             <Link
