@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpCircle,
+  ClipboardPaste,
   Copy,
   Lock,
   MapPin,
@@ -17,16 +18,20 @@ import {
   MembersOnlyLockCard,
   XVerifiedBadge,
 } from "@/components/UserBadges";
+import { QuickImportModal } from "@/components/QuickImportModal";
 
 export default function AccountPromoPage() {
   const {
     users,
     isLoggedIn,
+    setLoginModalOpen,
     currentUser,
     bumpUserPromo,
     openApplicationModal,
     showToast,
   } = useCosMeet();
+
+  const [quickImportOpen, setQuickImportOpen] = useState(false);
 
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [ageFilter, setAgeFilter] = useState<string>("all");
@@ -80,6 +85,20 @@ export default function AccountPromoPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              if (!isLoggedIn) {
+                setLoginModalOpen(true);
+                return;
+              }
+              setQuickImportOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100/70 text-sm font-semibold cursor-pointer"
+          >
+            <ClipboardPaste className="w-4 h-4" />
+            X 트친소 10초 등록
+          </button>
           <button
             type="button"
             onClick={handleCopyMyUrl}
@@ -283,6 +302,12 @@ export default function AccountPromoPage() {
           );
         })}
       </div>
+      {quickImportOpen && (
+        <QuickImportModal
+          mode="promo"
+          onClose={() => setQuickImportOpen(false)}
+        />
+      )}
     </div>
   );
 }

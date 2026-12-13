@@ -64,9 +64,42 @@ interface CosMeetContextValue {
     region: string;
     ageLimit: "all" | "adult_only";
     visibility: VisibilityMode;
+    openChatUrl?: string;
     description: string;
     slots: Omit<TeamSlot, "id">[];
   }) => string;
+
+  createProProfile: (input: {
+    category: ProCategory;
+    nickname: string;
+    handle: string;
+    xHandle?: string;
+    openChatUrl?: string;
+    title: string;
+    summary: string;
+    region: string;
+    leadTime: string;
+    basePriceLabel: string;
+    priceItems: { name: string; price: string; detail?: string }[];
+    styleTags: string[];
+    availableEventIds: string[];
+    availableDatesLabel: string;
+  }) => void;
+
+  upsertPromoProfile: (input: {
+    handle: string;
+    nickname: string;
+    xHandle?: string;
+    roles: ("cosplayer" | ProCategory)[];
+    mainGenres: string[];
+    region: string;
+    ageGroup: "adult" | "minor";
+    playStyle: "즐코 위주" | "퀄코·싱크 중심" | "즐코·퀄코 밸런스";
+    socialTags: string[];
+    headline: string;
+    bio: string;
+    visibility: VisibilityMode;
+  }) => void;
 
   createClientRequest: (input: {
     category: ProCategory;
@@ -115,7 +148,9 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
   const [events] = useState<CosEvent[]>(INITIAL_EVENTS);
   const [users, setUsers] = useState<CosUser[]>(INITIAL_USERS);
   const [teamPosts, setTeamPosts] = useState<TeamPost[]>(INITIAL_TEAM_POSTS);
-  const [proProfiles] = useState<ProProfile[]>(INITIAL_PRO_PROFILES);
+  const [proProfiles, setProProfiles] = useState<ProProfile[]>(
+    INITIAL_PRO_PROFILES
+  );
   const [clientRequests, setClientRequests] = useState<ClientRequest[]>(
     INITIAL_CLIENT_REQUESTS
   );
@@ -217,6 +252,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       region: input.region,
       ageLimit: input.ageLimit,
       description: input.description,
+      openChatUrl: input.openChatUrl || undefined,
       visibility: input.visibility,
       bannerGradient: gradients[teamPosts.length % gradients.length],
       createdAt: "방금 전",
@@ -228,6 +264,158 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     setTeamPosts((prev) => [newPost, ...prev]);
     showToast("새 팀코 모집글과 캐릭터 슬롯이 등록되었습니다!");
     return newId;
+  };
+
+  const createProProfile: CosMeetContextValue["createProProfile"] = (input) => {
+    const normalizedHandle = input.handle
+      .replace(/^@/, "")
+      .replace(/[^a-zA-Z0-9_]/g, "")
+      .toLowerCase() || `pro_${Date.now()}`;
+
+    setUsers((prev) => {
+      const exists = prev.find((u) => u.handle === normalizedHandle);
+      if (exists) {
+        const mergedRoles = exists.roles.includes(input.category)
+          ? exists.roles
+          : [...exists.roles, input.category];
+        return prev.map((u) =>
+          u.handle === normalizedHandle
+            ? {
+                ...u,
+                nickname: input.nickname || u.nickname,
+                roles: mergedRoles,
+                xHandle: input.xHandle || u.xHandle,
+                openChatUrl: input.openChatUrl || u.openChatUrl,
+              }
+            : u
+        );
+      }
+      const newUser: CosUser = {
+        id: `u-pro-${Date.now()}`,
+        handle: normalizedHandle,
+        nickname: input.nickname,
+        avatarGradient: "from-rose-500 to-indigo-500",
+        avatarEmoji: "✦",
+        bio: input.summary,
+        roles: [input.category],
+        mainGenres: ["서브컬처 종합"],
+        region: input.region,
+        ageGroup: "adult",
+        xHandle: input.xHandle || undefined,
+        xVerified: Boolean(input.xHandle),
+        openChatUrl: input.openChatUrl || undefined,
+        mannerTemp: 36.5,
+        mannerBadges: [{ label: "얼리버드 초기 입점 작업자", count: 1 }],
+        visibility: "public",
+        bumpedAt: "방금 전",
+        tendency: {
+          playStyle: "퀄코·싱크 중심",
+          socialTags: input.styleTags.slice(0, 3),
+          avoidNotes: "사전 일정 확인 및 예약 안내를 참고해 주세요.",
+          headline: input.title,
+        },
+        showcasePhotos: [],
+      };
+      return [newUser, ...prev];
+    });
+
+    const newProfile: ProProfile = {
+      id: `pro-${Date.now()}`,
+      userHandle: normalizedHandle,
+      category: input.category,
+      title: input.title,
+      summary: input.summary,
+      region: input.region,
+      leadTime: input.leadTime,
+      basePriceLabel: input.basePriceLabel,
+      priceItems: input.priceItems,
+      portfolioSamples: [
+        {
+          title: `${input.nickname} 대표 포트폴리오`,
+          tag: "초기 입점",
+          gradient: "from-rose-500 to-pink-500",
+        },
+        {
+          title: input.priceItems[0]?.name || "맞춤 작업 샘플",
+          tag: input.styleTags[0] || "추천",
+          gradient: "from-indigo-500 to-violet-500",
+        },
+      ],
+      styleTags: input.styleTags,
+      availableEventIds: input.availableEventIds,
+      availableDatesLabel: input.availableDatesLabel,
+      isBoosted: true,
+      visibility: "public",
+    };
+
+    setProProfiles((prev) => [newProfile, ...prev]);
+    showToast("초기 입점 혜택(무료 상단 추천)과 함께 영업 프로필이 등록되었습니다!");
+  };
+
+  const upsertPromoProfile: CosMeetContextValue["upsertPromoProfile"] = (
+    input
+  ) => {
+    const cleanHandle =
+      input.handle.replace(/^@/, "").replace(/[^a-zA-Z0-9_]/g, "").toLowerCase() ||
+      currentUser?.handle ||
+      "yuna_cos";
+
+    setUsers((prev) => {
+      const existing = prev.find((u) => u.handle === cleanHandle);
+      if (existing) {
+        const updated: CosUser = {
+          ...existing,
+          nickname: input.nickname || existing.nickname,
+          xHandle: input.xHandle || existing.xHandle,
+          roles: input.roles.length > 0 ? input.roles : existing.roles,
+          mainGenres:
+            input.mainGenres.length > 0 ? input.mainGenres : existing.mainGenres,
+          region: input.region || existing.region,
+          ageGroup: input.ageGroup,
+          visibility: input.visibility,
+          bio: input.bio || existing.bio,
+          bumpedAt: "방금 전 등록",
+          tendency: {
+            ...existing.tendency,
+            playStyle: input.playStyle,
+            socialTags:
+              input.socialTags.length > 0
+                ? input.socialTags
+                : existing.tendency.socialTags,
+            headline: input.headline || existing.tendency.headline,
+          },
+        };
+        return [updated, ...prev.filter((u) => u.handle !== cleanHandle)];
+      }
+      const created: CosUser = {
+        id: `u-promo-${Date.now()}`,
+        handle: cleanHandle,
+        nickname: input.nickname || cleanHandle,
+        avatarGradient: "from-pink-500 to-rose-500",
+        avatarEmoji: "✦",
+        bio: input.bio,
+        roles: input.roles.length > 0 ? input.roles : ["cosplayer"],
+        mainGenres:
+          input.mainGenres.length > 0 ? input.mainGenres : ["서브컬처"],
+        region: input.region,
+        ageGroup: input.ageGroup,
+        xHandle: input.xHandle || undefined,
+        xVerified: Boolean(input.xHandle),
+        mannerTemp: 36.5,
+        mannerBadges: [{ label: "소통이 빠르고 친절해요", count: 1 }],
+        visibility: input.visibility,
+        bumpedAt: "방금 전 등록",
+        tendency: {
+          playStyle: input.playStyle,
+          socialTags: input.socialTags,
+          avoidNotes: "서로 예의를 지키며 즐겁게 교류해요!",
+          headline: input.headline,
+        },
+        showcasePhotos: [],
+      };
+      return [created, ...prev];
+    });
+    showToast("X 트친소 텍스트로 코스친소 프로필 카드가 10초 만에 등록되었습니다!");
   };
 
   const createClientRequest: CosMeetContextValue["createClientRequest"] = (
@@ -500,6 +688,8 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
         getUserByHandle,
         cycleSlotStatus,
         createTeamPost,
+        createProProfile,
+        upsertPromoProfile,
         createClientRequest,
         createCommunityPost,
         toggleCommunityLike,

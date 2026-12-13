@@ -61,6 +61,10 @@ export interface CosEvent {
   region: string;
   accentGradient: string;
   tags: string[];
+  organizer: string;
+  officialUrl: string;
+  ticketInfo: string;
+  cosplayGuide: string;
 }
 
 export interface TeamSlot {

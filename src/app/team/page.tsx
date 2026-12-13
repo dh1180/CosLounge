@@ -1,14 +1,18 @@
 "use client";
 
-import React, { useState } from "react";
-import { useRouter } from "next/navigation";
-import { Plus, Search, Trash2, X } from "lucide-react";
+import React, { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ClipboardPaste, Plus, Search, Trash2, X } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { TeamCard } from "@/components/TeamCard";
+import { QuickImportModal } from "@/components/QuickImportModal";
 import { SlotRoleType, VisibilityMode } from "@/lib/types";
 
-export default function TeamBoardPage() {
+function TeamBoardInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialEvent = searchParams.get("event") || "all";
+
   const {
     events,
     teamPosts,
@@ -17,7 +21,8 @@ export default function TeamBoardPage() {
     createTeamPost,
   } = useCosMeet();
 
-  const [eventFilter, setEventFilter] = useState<string>("all");
+  const [eventFilter, setEventFilter] = useState<string>(initialEvent);
+  const [quickImportOpen, setQuickImportOpen] = useState<boolean>(false);
   const [purposeFilter, setPurposeFilter] = useState<string>("all");
   const [onlyOpenSlots, setOnlyOpenSlots] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -105,14 +110,30 @@ export default function TeamBoardPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleOpenCreate}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white text-sm font-semibold cursor-pointer shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          팀코 모집글 작성
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              if (!isLoggedIn) {
+                setLoginModalOpen(true);
+                return;
+              }
+              setQuickImportOpen(true);
+            }}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100/70 text-sm font-semibold cursor-pointer"
+          >
+            <ClipboardPaste className="w-4 h-4" />
+            X 글 붙여넣기 10초 등록
+          </button>
+          <button
+            type="button"
+            onClick={handleOpenCreate}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white text-sm font-semibold cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            직접 작성
+          </button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -425,6 +446,26 @@ export default function TeamBoardPage() {
           </div>
         </div>
       )}
+      {quickImportOpen && (
+        <QuickImportModal
+          mode="team"
+          onClose={() => setQuickImportOpen(false)}
+        />
+      )}
     </div>
+  );
+}
+
+export default function TeamBoardPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-10 text-center text-sm text-gray-500">
+          팀코 보드를 불러오는 중...
+        </div>
+      }
+    >
+      <TeamBoardInner />
+    </Suspense>
   );
 }

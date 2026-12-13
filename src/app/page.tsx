@@ -75,7 +75,8 @@ export default function HomePage() {
           <div className="cm-copy">팀코 모집부터 메이크업, 촬영 예약까지 한곳에서.</div>
           <div className="cm-actions">
             <Link href="/team">팀코 구인 보기 <ArrowRight size={17} /></Link>
-            <Link href="/promo">코스친소</Link>
+            <Link href="/events">공식 행사 일정</Link>
+            <Link href="/partner">작업자 무료 입점</Link>
           </div>
         </div>
       </section>
