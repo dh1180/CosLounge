@@ -551,6 +551,7 @@ export const INITIAL_PRO_PROFILES: ProProfile[] = [
     region: "일산 킨텍스 출장샵 / 서울 홍대",
     leadTime: "시술 약 50~70분 소요",
     basePriceLabel: "45,000원~",
+    coverImage: "/images/pro-makeup.jpg",
     priceItems: [
       { name: "여캐 기본 코스 메이크업", price: "45,000원", detail: "베이스 + 아이메이크업 + 위·아래 속눈썹 포함" },
       { name: "남캐 윤곽·트임 교정 메이크업", price: "50,000원", detail: "리프팅 테이핑 + 홑꺼풀/겹쌍 교정 + 쉐딩 포함" },
@@ -577,6 +578,7 @@ export const INITIAL_PRO_PROFILES: ProProfile[] = [
     region: "서울/수도권 전역 (지방 출장 협의)",
     leadTime: "셀렉 후 7일 이내 보정본 납품",
     basePriceLabel: "60,000원 / 시간~",
+    coverImage: "/images/pro-photo.jpg",
     priceItems: [
       { name: "행사 야외 개인/트윈 스냅 (1시간)", price: "50,000원", detail: "색감 전체 보정 + 정밀 리터칭 8장" },
       { name: "스튜디오 개인·트윈 촬영 (2시간)", price: "110,000원", detail: "조명 풀세팅 + 정밀 리터칭 16장" },
@@ -603,6 +605,7 @@ export const INITIAL_PRO_PROFILES: ProProfile[] = [
     region: "전국 택배 / 킨텍스 현장 픽업 가능",
     leadTime: "일반 10~14일 / 급행 4일 내 출고",
     basePriceLabel: "35,000원~",
+    coverImage: "/images/pro-wig.jpg",
     priceItems: [
       { name: "기본 컷팅 & 내추럴 열세팅", price: "35,000원", detail: "단발~중장발 앞머리·옆라인 교정 및 스프레이 고정" },
       { name: "중급 삐침·트윈테일 볼륨 세팅", price: "55,000원", detail: "바보털 와이어 삽입 또는 볼륨 백콤 조형" },
@@ -628,6 +631,7 @@ export const INITIAL_PRO_PROFILES: ProProfile[] = [
     region: "전국 택배 / 수도권 직거래 가능",
     leadTime: "소품 2~3주 / 풀갑주 5~7주",
     basePriceLabel: "80,000원~ (견적 문의)",
+    coverImage: "/images/pro-craft.jpg",
     priceItems: [
       { name: "소형 장신구·헤드셋·신의 눈 LED 파츠", price: "45,000원~", detail: "3D 모델링 출력 + 우레탄 도색 마감" },
       { name: "분리형 한손검·스태프·총기류", price: "140,000원~", detail: "캐리어 수납용 2~3단 자석/나사 분리 설계" },

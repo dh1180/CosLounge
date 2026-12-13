@@ -2,17 +2,18 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   ArrowRight,
   Calendar,
   Camera,
-  Hammer,
-  Search,
-  Users,
   ChevronRight,
-  X,
+  Hammer,
   Scissors,
+  Search,
   Sparkles,
+  Users,
+  X,
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { PRO_CATEGORY_META, ProCategory } from "@/lib/types";
@@ -23,10 +24,10 @@ const PRO_QUICK_CARDS: {
   key: ProCategory;
   icon: React.ReactNode;
 }[] = [
-  { key: "makeup", icon: <Sparkles className="w-5 h-5" /> },
-  { key: "photo", icon: <Camera className="w-5 h-5" /> },
-  { key: "wig", icon: <Scissors className="w-5 h-5" /> },
-  { key: "craft", icon: <Hammer className="w-5 h-5" /> },
+  { key: "makeup", icon: <Sparkles className="w-4 h-4" /> },
+  { key: "photo", icon: <Camera className="w-4 h-4" /> },
+  { key: "wig", icon: <Scissors className="w-4 h-4" /> },
+  { key: "craft", icon: <Hammer className="w-4 h-4" /> },
 ];
 
 export default function HomePage() {
@@ -36,7 +37,6 @@ export default function HomePage() {
     teamPosts,
     proProfiles,
     users,
-    communityPosts,
     getUserByHandle,
     openApplicationModal,
   } = useCosMeet();
@@ -48,267 +48,407 @@ export default function HomePage() {
   const [query, setQuery] = useState("");
   const term = query.trim().toLowerCase();
   const matches = (...values: string[]) =>
-    values.some((value) => value.toLowerCase().includes(term));
+    !term || values.some((value) => value.toLowerCase().includes(term));
 
   const filteredTeams = teamPosts.filter((post) => {
     if (activeEvent && post.eventId !== activeEvent.id) return false;
     if (!post.slots.some((slot) => slot.status === "open")) return false;
-    if (!isLoggedIn && post.visibility === "members_only") return matches(post.genre);
-    return matches(post.genre, post.title, post.region, ...post.slots.map((s) => s.characterName));
+    if (!isLoggedIn && post.visibility === "members_only") {
+      return matches(post.genre);
+    }
+    return matches(
+      post.genre,
+      post.title,
+      post.region,
+      ...post.slots.map((s) => s.characterName)
+    );
   });
 
-  const filteredPros = proProfiles.filter((pro) =>
-    (!activeEvent || pro.availableEventIds.includes(activeEvent.id)) &&
-    matches(pro.title, pro.summary, PRO_CATEGORY_META[pro.category].label,
-      getUserByHandle(pro.userHandle)?.nickname ?? "")
+  const filteredPros = proProfiles.filter(
+    (pro) =>
+      (!activeEvent || pro.availableEventIds.includes(activeEvent.id)) &&
+      matches(
+        pro.title,
+        pro.summary,
+        PRO_CATEGORY_META[pro.category].label,
+        getUserByHandle(pro.userHandle)?.nickname ?? ""
+      )
   );
 
-  const teams = board === "teams";
-  const count = teams ? filteredTeams.length : filteredPros.length;
+  const isTeams = board === "teams";
+  const count = isTeams ? filteredTeams.length : filteredPros.length;
 
   return (
     <div className="cm-home">
+      {/* Editorial Hero Banner */}
       <section className="cm-hero">
-        <div>
-          <p><Sparkles size={16} /> COSPLAY COMMUNITY</p>
-          <h1>같이 코스할 사람<span>?</span></h1>
-          <div className="cm-copy">팀코 모집부터 메이크업, 촬영 예약까지 한곳에서.</div>
-          <div className="cm-actions">
-            <Link href="/team">팀코 구인 보기 <ArrowRight size={17} /></Link>
-            <Link href="/events">공식 행사 일정</Link>
-            <Link href="/partner">작업자 무료 입점</Link>
+        <div className="max-w-lg">
+          <div className="cm-hero-eyebrow">Cosplay Matching & Commission</div>
+          <h1>
+            함께 뛸 팀코와 작업자,
+            <br />
+            행사 일정에 맞춰 바로 연결하세요
+          </h1>
+          <p className="cm-hero-copy">
+            서코·일페 팀코 공석 확인부터 메쿠사·사진사·가발·수주 예약, X 공유용 모집표 이미지 생성까지 한곳에서 정리합니다.
+          </p>
+          <div className="cm-hero-actions">
+            <Link
+              href="/team"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#141418] text-white dark:bg-white dark:text-[#141418] text-sm font-semibold hover:opacity-90 transition-opacity"
+            >
+              팀코 구인 보기
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link
+              href="/events"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/90 dark:bg-[#161922]/90 border border-[#e7cdd9] dark:border-[#4b2d41] text-[var(--ink)] text-sm font-semibold hover:bg-white transition-colors"
+            >
+              공식 행사 일정
+            </Link>
+            <Link
+              href="/partner"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/90 dark:bg-[#161922]/90 border border-[#e7cdd9] dark:border-[#4b2d41] text-[var(--sub)] hover:text-[var(--ink)] hover:bg-white text-sm font-semibold transition-colors"
+            >
+              작업자 무료 입점
+            </Link>
           </div>
         </div>
       </section>
 
+      {/* Main 2-Column Marketplace Layout */}
       <div className="cm-layout">
-        <aside className="cm-calendar">
-          <h2><Calendar size={20} /> 행사 일정</h2>
-          <div className="cm-dates">
-            <button aria-pressed={!activeEvent} onClick={() => setSelectedEventId("all")}>
-              전체 일정 <span>{events.length}</span>
-            </button>
-            {events.map((ev) => {
-              const selected = activeEvent?.id === ev.id;
-              return (
-                <button key={ev.id} aria-pressed={selected} title={ev.title}
-                  onClick={() => setSelectedEventId(selected ? "all" : ev.id)}>
-                  <time dateTime={ev.startDate}>
-                    <small>{Number(ev.startDate.slice(5, 7))}월</small>
-                    {ev.startDate.slice(-2)}
-                  </time>
-                  <span>
-                    <strong>{ev.shortName}</strong>
-                    <small>{ev.dateLabel}</small>
-                    <small>{ev.venue}</small>
-                  </span>
-                  <ChevronRight size={16} />
-                </button>
-              );
-            })}
-          </div>
-        </aside>
-
+        {/* Left Main Feed */}
         <section className="cm-feed" id="listings">
-          <div className="cm-filter">
-            <div>
-              <button aria-pressed={teams} onClick={() => setBoard("teams")}>
-                <Users size={20} /> 팀코 모집
+          <div className="cm-tabs">
+            <div className="cm-tab-group">
+              <button
+                type="button"
+                className="cm-tab-btn"
+                aria-pressed={isTeams}
+                onClick={() => setBoard("teams")}
+              >
+                <Users className="w-4.5 h-4.5" />
+                팀코 모집
               </button>
-              <button aria-pressed={!teams} onClick={() => setBoard("pros")}>
-                <Camera size={20} /> 작업자 예약
+              <button
+                type="button"
+                className="cm-tab-btn"
+                aria-pressed={!isTeams}
+                onClick={() => setBoard("pros")}
+              >
+                <Camera className="w-4.5 h-4.5" />
+                작업자 예약
               </button>
             </div>
-            <label>
-              <Search size={17} />
-              <input type="search" aria-label="모집글 및 작업자 검색" value={query}
+
+            <label className="cm-search-box">
+              <Search className="w-4 h-4 text-[var(--muted)] shrink-0" />
+              <input
+                type="search"
+                aria-label="모집글 및 작업자 검색"
+                value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={teams ? "작품, 캐릭터, 지역 검색" : "작업자, 직군 검색"} />
+                placeholder={
+                  isTeams ? "작품, 캐릭터, 지역 검색" : "작업자, 직군 검색"
+                }
+              />
             </label>
           </div>
-          <div className="cm-result" aria-live="polite">
-            {activeEvent && (
-              <button onClick={() => setSelectedEventId("all")} aria-label={activeEvent.shortName + " 필터 해제"}>
-                {activeEvent.shortName} <X size={14} />
-              </button>
-            )}
-            {teams ? "모집 중인 팀" : "작업자"} <b>{count}</b>
-            <Link href={teams ? "/team" : "/pro/makeup"}>
-              {teams ? "팀코 게시판" : "직군별 보기"} <ChevronRight size={15} />
+
+          {/* Result Status Row */}
+          <div className="flex items-center justify-between gap-2 my-4 text-sm">
+            <div className="flex items-center gap-2 flex-wrap">
+              {activeEvent && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedEventId("all")}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--wash)] text-[var(--accent)] text-xs font-bold"
+                >
+                  {activeEvent.shortName}
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+              <span className="text-[var(--sub)] font-medium">
+                {isTeams ? "모집 중인 팀" : "예약 가능 작업자"}{" "}
+                <strong className="tnum text-[var(--ink)] font-bold">
+                  {count}
+                </strong>
+              </span>
+            </div>
+
+            <Link
+              href={isTeams ? "/team" : "/pro/makeup"}
+              className="inline-flex items-center gap-0.5 text-[13px] font-semibold text-[var(--sub)] hover:text-[var(--ink)]"
+            >
+              {isTeams ? "팀코 전체 보기" : "직군별 보기"}
+              <ChevronRight className="w-4 h-4" />
             </Link>
           </div>
-          {count === 0 && (
-            <div className="cm-empty">
-              <p>조건에 맞는 {teams ? "팀이" : "작업자가"} 없어요.</p>
-              <button onClick={() => { setSelectedEventId("all"); setQuery(""); }}>
+
+          {/* Empty State */}
+          {count === 0 ? (
+            <div className="cm-panel p-12 text-center space-y-3">
+              <p className="text-sm font-medium text-[var(--sub)]">
+                선택한 조건에 맞는 {isTeams ? "모집 중인 팀이" : "작업자가"} 아직 없습니다.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedEventId("all");
+                  setQuery("");
+                }}
+                className="px-4 py-2 rounded-lg bg-[var(--quiet)] hover:bg-[var(--line)] text-sm font-semibold text-[var(--ink)]"
+              >
                 필터 초기화
               </button>
             </div>
-          )}
-          <div className="grid gap-4">
-            {teams ? filteredTeams.map((post) => (
-              <TeamCard key={post.id} post={post} />
-            )) : filteredPros.map((pro) => {
-            const owner = getUserByHandle(pro.userHandle);
-            const meta = PRO_CATEGORY_META[pro.category];
-            return (
-              <div
-                key={pro.id}
-                className="rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-4 sm:p-6 flex flex-col justify-between gap-5"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`px-2.5 py-1 rounded-lg text-[13px] font-semibold border ${meta.badgeClass}`}
-                    >
-                      {meta.shortLabel}
-                    </span>
-                    <span className="text-base font-bold text-gray-950 dark:text-white">
-                      {pro.basePriceLabel}
-                    </span>
-                  </div>
-
-                  <Link href={`/pro/${pro.category}`} className="block mt-3">
-                    <h3 className="font-bold text-[17px] text-gray-950 dark:text-white leading-snug hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
-                      {pro.title}
-                    </h3>
-                  </Link>
-
-                  <p className="text-sm text-gray-600 dark:text-gray-400 mt-2 line-clamp-2 leading-relaxed">
-                    {pro.summary}
-                  </p>
-
-                  <div className="mt-4 rounded-xl bg-gray-50 dark:bg-gray-900/70 px-3.5 py-2.5 text-[13px] font-medium text-emerald-700 dark:text-emerald-400">
-                    예약 가능: {pro.availableDatesLabel}
-                  </div>
-                </div>
-
-                <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex flex-wrap items-center justify-between gap-3">
-                  {owner && (
-                    <Link
-                      href={`/@${owner.handle}`}
-                      className="inline-flex items-center gap-2 text-sm"
-                    >
-                      <span className="font-semibold text-gray-900 dark:text-gray-100">
-                        {owner.nickname}
-                      </span>
-                      {owner.xVerified && <XVerifiedBadge />}
-                      <MannerTempPill temp={owner.mannerTemp} />
-                    </Link>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openApplicationModal({
-                        contextType: "pro",
-                        contextTitle: `[${meta.shortLabel} 문의] ${pro.title}`,
-                        contextLink: `/pro/${pro.category}`,
-                        partnerHandle: pro.userHandle,
-                        presetRoleOrOption: pro.priceItems[0]?.name,
-                        openChatUrl: owner?.openChatUrl,
-                      })
-                    }
-                    className="px-4 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white text-[13px] font-semibold cursor-pointer shrink-0"
+          ) : isTeams ? (
+            <div className="space-y-4">
+              {filteredTeams.map((post) => (
+                <TeamCard key={post.id} post={post} />
+              ))}
+            </div>
+          ) : (
+            /* Crepe-style Visual Editorial Pro Grid */
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {filteredPros.map((pro) => {
+                const owner = getUserByHandle(pro.userHandle);
+                const meta = PRO_CATEGORY_META[pro.category];
+                return (
+                  <article
+                    key={pro.id}
+                    className="cm-panel overflow-hidden flex flex-col justify-between group hover:border-[var(--line-strong)] transition-colors"
                   >
-                    예약 문의
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-          </div>
+                    <div>
+                      <Link
+                        href={`/pro/${pro.category}`}
+                        className="block relative aspect-[16/10] bg-[var(--quiet)] overflow-hidden"
+                      >
+                        {pro.coverImage && (
+                          <Image
+                            src={pro.coverImage}
+                            alt={pro.title}
+                            fill
+                            sizes="(max-width: 640px) 100vw, 400px"
+                            className="object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                          />
+                        )}
+                        <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                          <span className="px-2.5 py-1 rounded-md bg-[var(--surface)]/95 backdrop-blur-xs text-[12px] font-bold text-[var(--ink)] shadow-xs">
+                            {meta.shortLabel}
+                          </span>
+                          {pro.isBoosted && (
+                            <span className="px-2 py-1 rounded-md bg-[var(--accent)] text-white text-[11px] font-bold">
+                              추천
+                            </span>
+                          )}
+                        </div>
+                      </Link>
+
+                      <div className="p-4 sm:p-5">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <Link
+                            href={`/pro/${pro.category}`}
+                            className="font-bold text-[15px] text-[var(--ink)] hover:text-[var(--accent)] line-clamp-2 leading-snug"
+                          >
+                            {pro.title}
+                          </Link>
+                        </div>
+
+                        <p className="tnum text-base font-extrabold text-[var(--ink)] mt-2.5">
+                          {pro.basePriceLabel}
+                        </p>
+                        <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium mt-1.5 line-clamp-1">
+                          {pro.availableDatesLabel}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="px-4 sm:px-5 py-3.5 border-t border-[var(--line)] flex items-center justify-between gap-2">
+                      {owner ? (
+                        <Link
+                          href={`/@${owner.handle}`}
+                          className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--ink)] hover:text-[var(--accent)] min-w-0"
+                        >
+                          <span className="truncate">{owner.nickname}</span>
+                          {owner.xVerified && <XVerifiedBadge />}
+                          <MannerTempPill temp={owner.mannerTemp} />
+                        </Link>
+                      ) : (
+                        <span className="text-xs text-[var(--sub)]">
+                          @{pro.userHandle}
+                        </span>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openApplicationModal({
+                            contextType: "pro",
+                            contextTitle: `[${meta.shortLabel} 문의] ${pro.title}`,
+                            contextLink: `/pro/${pro.category}`,
+                            partnerHandle: pro.userHandle,
+                            presetRoleOrOption: pro.priceItems[0]?.name,
+                            openChatUrl: owner?.openChatUrl,
+                          })
+                        }
+                        className="px-3 py-1.5 rounded-lg bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-xs font-semibold shrink-0 transition-colors"
+                      >
+                        문의
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </section>
 
-        <aside className="cm-services">
-          <h2>직군별 찾아보기</h2>
-          {PRO_QUICK_CARDS.map(({ key, icon }) => (
-            <Link key={key} href={`/pro/${key}`} title={PRO_CATEGORY_META[key].description}>
-              <span>{icon}</span>{PRO_CATEGORY_META[key].shortLabel}
-              <ChevronRight size={16} />
-            </Link>
-          ))}
-        </aside>
-      </div>
+        {/* Right Sticky Sidebar */}
+        <aside className="cm-sidebar">
+          {/* Event Calendar Panel */}
+          <div className="cm-panel p-5">
+            <div className="flex items-center justify-between mb-3.5">
+              <h2 className="text-[15px] font-bold text-[var(--ink)] inline-flex items-center gap-1.5">
+                <Calendar className="w-4 h-4 text-[var(--accent)]" />
+                공식 행사 일정
+              </h2>
+              <Link
+                href="/events"
+                className="text-xs font-semibold text-[var(--sub)] hover:text-[var(--ink)]"
+              >
+                전체 · 가이드
+              </Link>
+            </div>
 
-      {/* Bottom 2-Column Clean List: Account Promo & Community */}
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-bold text-lg text-gray-950 dark:text-white">
-              코스친소
+            <div className="space-y-1">
+              <button
+                type="button"
+                className="cm-cal-item justify-between"
+                aria-pressed={!activeEvent}
+                onClick={() => setSelectedEventId("all")}
+              >
+                <span className="text-sm font-semibold text-[var(--ink)]">
+                  전체 행사 일정
+                </span>
+                <span className="tnum text-xs font-bold px-2 py-0.5 rounded-md bg-[var(--quiet)] text-[var(--sub)]">
+                  {events.length}
+                </span>
+              </button>
+
+              {events.map((ev) => {
+                const selected = activeEvent?.id === ev.id;
+                return (
+                  <button
+                    key={ev.id}
+                    type="button"
+                    className="cm-cal-item"
+                    aria-pressed={selected}
+                    onClick={() =>
+                      setSelectedEventId(selected ? "all" : ev.id)
+                    }
+                  >
+                    <time className="cm-cal-date" dateTime={ev.startDate}>
+                      <span className="text-[10px] font-semibold opacity-80 leading-none">
+                        {Number(ev.startDate.slice(5, 7))}월
+                      </span>
+                      <span className="text-base font-extrabold leading-tight mt-0.5">
+                        {ev.startDate.slice(-2)}
+                      </span>
+                    </time>
+                    <span className="min-w-0 flex-1">
+                      <strong className="block text-sm font-bold text-[var(--ink)] truncate">
+                        {ev.shortName}
+                      </strong>
+                      <span className="block text-xs text-[var(--sub)] truncate mt-0.5">
+                        {ev.venue}
+                      </span>
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-[var(--muted)] shrink-0" />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 4 Specialized Pro Categories Panel */}
+          <div className="cm-panel p-5">
+            <h2 className="text-[15px] font-bold text-[var(--ink)] mb-3">
+              전문 직군별 탐색
             </h2>
+            <div className="space-y-1">
+              {PRO_QUICK_CARDS.map(({ key, icon }) => {
+                const meta = PRO_CATEGORY_META[key];
+                const cnt = proProfiles.filter((p) => p.category === key).length;
+                return (
+                  <Link
+                    key={key}
+                    href={`/pro/${key}`}
+                    className="flex items-center justify-between gap-3 px-2.5 py-2.5 rounded-xl hover:bg-[var(--quiet)] transition-colors group"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="w-8 h-8 rounded-lg bg-[var(--wash)] text-[var(--accent)] flex items-center justify-center">
+                        {icon}
+                      </span>
+                      <span className="text-sm font-semibold text-[var(--ink)] group-hover:text-[var(--accent)] transition-colors">
+                        {meta.shortLabel}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 text-xs text-[var(--muted)]">
+                      <span className="tnum font-semibold">{cnt}</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
             <Link
-              href="/promo"
-              className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+              href="/partner"
+              className="mt-3.5 pt-3 border-t border-[var(--line)] flex items-center justify-between text-xs font-semibold text-[var(--accent)] hover:underline"
             >
-              전체 보기
+              <span>작업자 초기 무료 입점 안내</span>
+              <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
-          <div className="divide-y divide-gray-100 dark:divide-gray-800">
-            {users.slice(0, 3).map((u) => (
+
+          {/* Recent Account Promo Strip */}
+          <div className="cm-panel p-5">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-[15px] font-bold text-[var(--ink)]">
+                최근 코스친소
+              </h2>
               <Link
-                key={u.id}
-                href={`/@${u.handle}`}
-                className="flex items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0 group"
+                href="/promo"
+                className="text-xs font-semibold text-[var(--sub)] hover:text-[var(--ink)]"
               >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-[15px] text-gray-900 dark:text-gray-100 group-hover:text-indigo-600">
+                더보기
+              </Link>
+            </div>
+            <div className="divide-y divide-[var(--line)]">
+              {users.slice(0, 3).map((u) => (
+                <Link
+                  key={u.id}
+                  href={`/@${u.handle}`}
+                  className="block py-2.5 first:pt-0 last:pb-0 group"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-bold text-[var(--ink)] group-hover:text-[var(--accent)]">
                       {u.nickname}
                     </span>
-                    <span className="text-[13px] text-gray-500">
-                      @{u.handle}
+                    <span className="text-[11px] text-[var(--muted)]">
+                      {u.bumpedAt}
                     </span>
-                    {u.xVerified && <XVerifiedBadge />}
                   </div>
-                  <p className="text-sm text-gray-600 dark:text-gray-400 truncate mt-1">
+                  <p className="text-xs text-[var(--sub)] truncate mt-0.5">
                     {u.tendency.headline}
                   </p>
-                </div>
-                <span className="text-[13px] text-gray-500 shrink-0">
-                  {u.bumpedAt}
-                </span>
-              </Link>
-            ))}
+                </Link>
+              ))}
+            </div>
           </div>
-        </div>
-
-        <div className="rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-bold text-lg text-gray-950 dark:text-white">
-              커뮤니티 인기글
-            </h2>
-            <Link
-              href="/community"
-              className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
-            >
-              게시판 이동
-            </Link>
-          </div>
-          <div className="divide-y divide-gray-100 dark:divide-gray-800">
-            {[...communityPosts].sort((a, b) => b.likeCount - a.likeCount).slice(0, 3).map((post) => (
-              <Link
-                key={post.id}
-                href="/community"
-                className="block py-3.5 first:pt-0 last:pb-0 group"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <span className="font-semibold text-[15px] text-gray-900 dark:text-gray-100 group-hover:text-indigo-600 line-clamp-1">
-                    {post.title}
-                  </span>
-                  <span className="text-[13px] font-semibold text-gray-600 dark:text-gray-400 shrink-0">
-                    추천 {post.likeCount}
-                  </span>
-                </div>
-                <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-1 mt-1">
-                  {post.content}
-                </p>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
+        </aside>
+      </div>
     </div>
   );
 }

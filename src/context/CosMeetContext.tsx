@@ -328,6 +328,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       region: input.region,
       leadTime: input.leadTime,
       basePriceLabel: input.basePriceLabel,
+      coverImage: `/images/pro-${input.category}.jpg`,
       priceItems: input.priceItems,
       portfolioSamples: [
         {
