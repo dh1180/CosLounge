@@ -12,6 +12,7 @@ function TeamBoardInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialEvent = searchParams.get("event") || "all";
+  const initialQuery = searchParams.get("q") || "";
 
   const {
     events,
@@ -24,7 +25,7 @@ function TeamBoardInner() {
   const [eventFilter, setEventFilter] = useState<string>(initialEvent);
   const [purposeFilter, setPurposeFilter] = useState<string>("all");
   const [onlyOpenSlots, setOnlyOpenSlots] = useState<boolean>(false);
-  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [searchQuery, setSearchQuery] = useState<string>(initialQuery);
   const [quickImportOpen, setQuickImportOpen] = useState<boolean>(false);
 
   const [createOpen, setCreateOpen] = useState<boolean>(false);

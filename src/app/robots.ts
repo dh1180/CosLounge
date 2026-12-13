@@ -1,0 +1,27 @@
+import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/seo";
+
+export default function robots(): MetadataRoute.Robots {
+  return {
+    rules: [
+      {
+        userAgent: "*",
+        allow: ["/", "/api/og"],
+        disallow: ["/api/", "/chat", "/u/"],
+      },
+      {
+        // Naver Search Crawler (Yeti)
+        userAgent: "Yeti",
+        allow: ["/", "/api/og"],
+        disallow: ["/api/", "/chat", "/u/"],
+      },
+      {
+        userAgent: "Googlebot",
+        allow: ["/", "/api/og"],
+        disallow: ["/api/", "/chat", "/u/"],
+      },
+    ],
+    sitemap: `${SITE_URL}/sitemap.xml`,
+    host: SITE_URL,
+  };
+}
