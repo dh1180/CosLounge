@@ -10,8 +10,6 @@ import {
   MapPin,
   Scissors,
   Sparkles,
-  UserCheck,
-  Users,
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { PRO_CATEGORY_META, ProCategory } from "@/lib/types";
@@ -40,12 +38,11 @@ export default function HomePage() {
   } = useCosMeet();
 
   const [selectedEventId, setSelectedEventId] = useState<string>("all");
-
   const activeEvent = events.find((e) => e.id === selectedEventId);
 
   const filteredTeams =
     selectedEventId === "all"
-      ? teamPosts.slice(0, 3)
+      ? teamPosts.slice(0, 4)
       : teamPosts.filter((t) => t.eventId === selectedEventId);
 
   const filteredPros =
@@ -56,110 +53,55 @@ export default function HomePage() {
         );
 
   return (
-    <div className="space-y-9">
-      {/* Hero Banner */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#231942] via-[#3b2166] to-[#6b245c] text-white p-6 sm:p-8 shadow-lg">
-        <div className="max-w-2xl relative z-10">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-xs text-xs font-bold text-violet-100">
-            ✨ 흩어진 코스프레 구인·커미션·친소를 한곳에
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold mt-3 leading-snug tracking-tight">
-            팀코 빈자리 확인부터 메쿠·사진·가발·수주 예약까지,{" "}
-            <span className="text-rose-300">코스밋</span>에서 한 번에
+    <div className="space-y-10">
+      {/* Compact Clean Top Intro + Quick Actions (No giant dark hero box) */}
+      <section className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-gray-200 dark:border-gray-800">
+        <div>
+          <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-gray-950 dark:text-white leading-tight">
+            국내 코스프레 구인 · 스태프 예약 · 코스친소
           </h1>
-          <p className="text-xs sm:text-sm text-violet-100/85 mt-2.5 leading-relaxed">
-            행사 일정을 클릭하면 그날 모집 중인 팀코 슬롯과 예약 가능한 전문 작업자를 즉시 모아볼 수 있어요. X(트위터) 공유용 모집표 이미지도 1초 만에 생성됩니다.
+          <p className="text-[15px] text-gray-600 dark:text-gray-400 mt-2">
+            행사를 선택하면 그날 모집 중인 팀코 빈자리와 예약 가능한 메쿠·사진·가발·수주 작업자를 한눈에 확인할 수 있습니다.
           </p>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 mt-5">
-            <Link
-              href="/team"
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-white text-violet-900 font-extrabold text-xs sm:text-sm shadow-sm hover:bg-violet-50 transition-colors"
-            >
-              <Users className="w-4 h-4" />
-              팀코 슬롯 보드 보기
-            </Link>
-            <Link
-              href="/promo"
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-xs text-white font-bold text-xs sm:text-sm transition-colors"
-            >
-              <UserCheck className="w-4 h-4" />
-              코스친소 · 내 프로필 홍보
-            </Link>
-          </div>
+        <div className="flex items-center gap-2.5 shrink-0">
+          <Link
+            href="/team"
+            className="px-4 py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white text-sm font-semibold transition-colors"
+          >
+            팀코 모집하기
+          </Link>
+          <Link
+            href="/promo"
+            className="px-4 py-2.5 rounded-xl bg-white dark:bg-[#181b23] border border-gray-300 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm font-semibold transition-colors"
+          >
+            계정 홍보하기
+          </Link>
         </div>
       </section>
 
-      {/* 4 Independent Specialized Pro Category Cards */}
+      {/* Event Calendar Filter Strip (Immediately above the fold) */}
       <section>
-        <div className="flex items-center justify-between mb-3.5">
-          <div>
-            <h2 className="text-lg font-extrabold">4대 전문 직군 전용관</h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              직군별 영업 포트폴리오 카탈로그와 코스어 구인 게시판이 독립 운영됩니다
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {PRO_QUICK_CARDS.map(({ key, icon }) => {
-            const meta = PRO_CATEGORY_META[key];
-            const proCount = proProfiles.filter((p) => p.category === key).length;
-            return (
-              <Link
-                key={key}
-                href={`/pro/${key}`}
-                className="group rounded-2xl bg-white dark:bg-[#161424] border border-zinc-200/80 dark:border-zinc-800 p-4 hover:border-violet-400 dark:hover:border-violet-600 transition-all shadow-2xs"
-              >
-                <div
-                  className={`w-10 h-10 rounded-xl bg-gradient-to-br ${meta.accentBg} text-white flex items-center justify-center shadow-xs`}
-                >
-                  {icon}
-                </div>
-                <div className="mt-3 flex items-center justify-between">
-                  <h3 className="font-extrabold text-sm sm:text-base group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
-                    {meta.shortLabel}
-                  </h3>
-                  <ArrowRight className="w-4 h-4 text-zinc-400 group-hover:translate-x-0.5 transition-transform" />
-                </div>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1 line-clamp-2 leading-relaxed">
-                  {meta.description}
-                </p>
-                <span className="inline-block mt-2.5 text-[11px] font-bold text-violet-600 dark:text-violet-400">
-                  활성 포트폴리오 {proCount}건 · 구인글 보기
-                </span>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Interactive Domestic Cosplay Event Calendar Hub */}
-      <section className="rounded-3xl bg-white dark:bg-[#161424] border border-zinc-200/80 dark:border-zinc-800 p-5 sm:p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-violet-600" />
-              <h2 className="text-lg font-extrabold">
-                국내 행사 일정 캘린더 연동 탐색
-              </h2>
-            </div>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-              참가할 행사를 선택하면 해당 행사 팀코와 예약 가능한 메쿠·사진·가발·수주 작업자만 바로 추려드립니다
-            </p>
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <div className="flex items-center gap-2">
+            <Calendar className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+            <h2 className="text-lg font-bold text-gray-950 dark:text-white">
+              다가오는 행사 일정
+            </h2>
           </div>
           {selectedEventId !== "all" && (
             <button
               type="button"
               onClick={() => setSelectedEventId("all")}
-              className="text-xs font-bold text-violet-600 dark:text-violet-400 underline self-start sm:self-auto cursor-pointer"
+              className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
             >
-              전체 일정 보기로 초기화
+              전체 일정 보기
             </button>
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
           {events.map((ev) => {
             const isSelected = selectedEventId === ev.id;
             const teamCnt = teamPosts.filter((t) => t.eventId === ev.id).length;
@@ -170,39 +112,37 @@ export default function HomePage() {
               <button
                 key={ev.id}
                 type="button"
-                onClick={() =>
-                  setSelectedEventId(isSelected ? "all" : ev.id)
-                }
-                className={`text-left rounded-2xl p-4 border transition-all cursor-pointer ${
+                onClick={() => setSelectedEventId(isSelected ? "all" : ev.id)}
+                className={`text-left rounded-2xl p-5 border transition-all cursor-pointer ${
                   isSelected
-                    ? "border-violet-600 ring-2 ring-violet-500/30 bg-violet-50/70 dark:bg-violet-950/40"
-                    : "border-zinc-200 dark:border-zinc-800 hover:border-violet-300 bg-zinc-50/60 dark:bg-zinc-900/50"
+                    ? "bg-indigo-50/70 dark:bg-indigo-950/40 border-indigo-600 ring-1 ring-indigo-600"
+                    : "bg-white dark:bg-[#181b23] border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold text-white bg-gradient-to-r ${ev.accentGradient}`}
+                    className={`text-sm font-bold ${
+                      isSelected
+                        ? "text-indigo-700 dark:text-indigo-300"
+                        : "text-gray-950 dark:text-white"
+                    }`}
                   >
                     {ev.shortName}
                   </span>
-                  <span className="text-[11px] font-semibold text-zinc-500">
+                  <span className="text-[13px] font-medium text-gray-600 dark:text-gray-400">
                     {ev.dateLabel}
                   </span>
                 </div>
-                <p className="font-bold text-sm mt-2.5 line-clamp-1">
-                  {ev.title}
-                </p>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 flex items-center gap-1">
-                  <MapPin className="w-3 h-3 shrink-0" />
+                <p className="text-sm text-gray-700 dark:text-gray-300 mt-2 flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0" />
                   <span className="truncate">{ev.venue}</span>
                 </p>
-                <div className="mt-3 pt-2.5 border-t border-zinc-200/70 dark:border-zinc-800 flex items-center gap-2 text-[11px] font-bold">
-                  <span className="text-violet-600 dark:text-violet-400">
+                <div className="mt-3.5 pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-[13px] font-semibold">
+                  <span className="text-indigo-700 dark:text-indigo-400">
                     팀코 {teamCnt}팀
                   </span>
-                  <span className="text-zinc-300 dark:text-zinc-700">|</span>
-                  <span className="text-rose-600 dark:text-rose-400">
-                    예약가능 스태프 {proCnt}명
+                  <span className="text-gray-600 dark:text-gray-400">
+                    예약 가능 작업자 {proCnt}명
                   </span>
                 </div>
               </button>
@@ -211,30 +151,71 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Filtered Team Cosplay Section */}
+      {/* 4 Specialized Pro Categories (Clean Monochrome/Minimal Cards) */}
+      <section>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-bold text-gray-950 dark:text-white">
+            전문 직군별 영업 · 구인
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {PRO_QUICK_CARDS.map(({ key, icon }) => {
+            const meta = PRO_CATEGORY_META[key];
+            const proCount = proProfiles.filter((p) => p.category === key).length;
+            return (
+              <Link
+                key={key}
+                href={`/pro/${key}`}
+                className="group rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-5 hover:border-indigo-400 dark:hover:border-indigo-500 transition-all flex flex-col justify-between gap-4"
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <div className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100 group-hover:bg-indigo-600 group-hover:text-white flex items-center justify-center transition-colors">
+                      {icon}
+                    </div>
+                    <ArrowRight className="w-4 h-4 text-gray-400 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition-all" />
+                  </div>
+                  <h3 className="font-bold text-base text-gray-950 dark:text-white mt-4">
+                    {meta.shortLabel}
+                  </h3>
+                  <p className="text-sm text-gray-600 dark:text-gray-400 mt-1.5 leading-relaxed">
+                    {meta.description}
+                  </p>
+                </div>
+                <span className="text-[13px] font-semibold text-indigo-600 dark:text-indigo-400">
+                  포트폴리오 {proCount}건 · 구인글 보기
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Filtered Team Cosplay Board */}
       <section>
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h2 className="text-lg font-extrabold">
+            <h2 className="text-xl font-bold text-gray-950 dark:text-white">
               {activeEvent
-                ? `🎪 [${activeEvent.shortName}] 모집 중인 팀코`
-                : "실시간 인기 팀코 구인 보드"}
+                ? `${activeEvent.shortName} 모집 중인 팀코`
+                : "모집 중인 팀코"}
             </h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              캐릭터별 공석 여부를 확인하고 클릭 한 번으로 지원하거나 모집표 카드를 저장하세요
+            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+              캐릭터별 공석을 확인하고 1:1 채팅으로 바로 지원하세요.
             </p>
           </div>
           <Link
             href="/team"
-            className="inline-flex items-center gap-1 text-xs font-bold text-violet-600 dark:text-violet-400 hover:underline"
+            className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0"
           >
-            전체 팀코 보기 <ArrowRight className="w-3.5 h-3.5" />
+            전체 보기 <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
 
         {filteredTeams.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-800 p-8 text-center text-sm text-zinc-500">
-            선택한 행사의 등록된 팀코가 아직 없습니다. 첫 팀코 모집장이 되어보세요!
+          <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 bg-white dark:bg-[#181b23] p-10 text-center text-sm text-gray-600 dark:text-gray-400">
+            선택한 행사의 등록된 팀코가 아직 없습니다.
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -249,20 +230,20 @@ export default function HomePage() {
       <section>
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h2 className="text-lg font-extrabold">
+            <h2 className="text-xl font-bold text-gray-950 dark:text-white">
               {activeEvent
-                ? `✨ [${activeEvent.shortName}] 예약 가능한 전문 작업자`
-                : "추천 전문 작업자 포트폴리오"}
+                ? `${activeEvent.shortName} 예약 가능 작업자`
+                : "추천 전문 작업자"}
             </h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              단가표와 매너온도를 한눈에 비교하고 간편 의뢰서로 바로 1:1 채팅을 시작하세요
+            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+              단가와 예약 가능 일정을 비교하고 바로 문의할 수 있습니다.
             </p>
           </div>
           <Link
             href="/pro/makeup"
-            className="inline-flex items-center gap-1 text-xs font-bold text-violet-600 dark:text-violet-400 hover:underline"
+            className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0"
           >
-            직군별 더보기 <ArrowRight className="w-3.5 h-3.5" />
+            직군별 더보기 <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
 
@@ -273,60 +254,44 @@ export default function HomePage() {
             return (
               <div
                 key={pro.id}
-                className="rounded-3xl bg-white dark:bg-[#161424] border border-zinc-200/80 dark:border-zinc-800 p-5 flex flex-col justify-between shadow-2xs hover:border-violet-300 transition-all"
+                className="rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-6 flex flex-col justify-between gap-5"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${meta.badgeClass}`}
+                      className={`px-2.5 py-1 rounded-lg text-[13px] font-semibold border ${meta.badgeClass}`}
                     >
-                      {meta.label}
+                      {meta.shortLabel}
                     </span>
-                    <span className="text-sm font-extrabold text-violet-700 dark:text-violet-300">
+                    <span className="text-base font-bold text-gray-950 dark:text-white">
                       {pro.basePriceLabel}
                     </span>
                   </div>
 
-                  <Link href={`/pro/${pro.category}`} className="block mt-2.5">
-                    <h3 className="font-extrabold text-base hover:text-violet-600 transition-colors">
+                  <Link href={`/pro/${pro.category}`} className="block mt-3">
+                    <h3 className="font-bold text-[17px] text-gray-950 dark:text-white leading-snug hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
                       {pro.title}
                     </h3>
                   </Link>
 
-                  {/* Mini visual portfolio swatches */}
-                  <div className="grid grid-cols-3 gap-2 mt-3">
-                    {pro.portfolioSamples.map((sample, i) => (
-                      <div
-                        key={i}
-                        className={`h-20 rounded-2xl bg-gradient-to-br ${sample.gradient} p-2.5 flex flex-col justify-end text-white`}
-                      >
-                        <span className="text-[10px] font-bold bg-black/35 backdrop-blur-2xs px-1.5 py-0.5 rounded w-fit">
-                          {sample.tag}
-                        </span>
-                        <p className="text-[11px] font-bold leading-tight mt-1 line-clamp-1">
-                          {sample.title}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-
-                  <p className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold mt-3">
-                    📅 {pro.availableDatesLabel}
+                  <p className="text-sm text-gray-600 dark:text-gray-400 mt-2 line-clamp-2 leading-relaxed">
+                    {pro.summary}
                   </p>
+
+                  <div className="mt-4 rounded-xl bg-gray-50 dark:bg-gray-900/70 px-3.5 py-2.5 text-[13px] font-medium text-emerald-700 dark:text-emerald-400">
+                    예약 가능: {pro.availableDatesLabel}
+                  </div>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-2">
+                <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between gap-3">
                   {owner && (
                     <Link
                       href={`/@${owner.handle}`}
-                      className="inline-flex items-center gap-2 text-xs"
+                      className="inline-flex items-center gap-2 text-sm"
                     >
-                      <span
-                        className={`w-7 h-7 rounded-full bg-gradient-to-br ${owner.avatarGradient} flex items-center justify-center text-white`}
-                      >
-                        {owner.avatarEmoji}
+                      <span className="font-semibold text-gray-900 dark:text-gray-100">
+                        {owner.nickname}
                       </span>
-                      <span className="font-bold">{owner.nickname}</span>
                       {owner.xVerified && <XVerifiedBadge />}
                       <MannerTempPill temp={owner.mannerTemp} />
                     </Link>
@@ -344,9 +309,9 @@ export default function HomePage() {
                         openChatUrl: owner?.openChatUrl,
                       })
                     }
-                    className="px-3.5 py-1.5 rounded-xl bg-zinc-900 dark:bg-violet-600 text-white text-xs font-bold hover:opacity-90 cursor-pointer shrink-0"
+                    className="px-4 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white text-[13px] font-semibold cursor-pointer shrink-0"
                   >
-                    1:1 예약 문의
+                    예약 문의
                   </button>
                 </div>
               </div>
@@ -355,46 +320,42 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Bottom 2-Column Strip: Account Promo & Community */}
+      {/* Bottom 2-Column Clean List: Account Promo & Community */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* Recent Account Promo (코스친소) */}
-        <div className="rounded-3xl bg-white dark:bg-[#161424] border border-zinc-200/80 dark:border-zinc-800 p-5">
-          <div className="flex items-center justify-between mb-3.5">
-            <h2 className="font-extrabold text-base">
-              🔥 방금 끌올된 코스친소 · 계정 홍보
+        <div className="rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="font-bold text-lg text-gray-950 dark:text-white">
+              최근 끌올된 코스친소
             </h2>
             <Link
               href="/promo"
-              className="text-xs font-bold text-violet-600 dark:text-violet-400 hover:underline"
+              className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
             >
               전체 보기
             </Link>
           </div>
-          <div className="space-y-3">
+          <div className="divide-y divide-gray-100 dark:divide-gray-800">
             {users.slice(0, 3).map((u) => (
               <Link
                 key={u.id}
                 href={`/@${u.handle}`}
-                className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 hover:bg-violet-50/60 dark:hover:bg-violet-950/30 transition-colors"
+                className="flex items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0 group"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div
-                    className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${u.avatarGradient} flex items-center justify-center text-lg text-white shrink-0`}
-                  >
-                    {u.avatarEmoji}
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-[15px] text-gray-900 dark:text-gray-100 group-hover:text-indigo-600">
+                      {u.nickname}
+                    </span>
+                    <span className="text-[13px] text-gray-500">
+                      @{u.handle}
+                    </span>
+                    {u.xVerified && <XVerifiedBadge />}
                   </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-bold text-sm">{u.nickname}</span>
-                      <span className="text-xs text-zinc-400">@{u.handle}</span>
-                      {u.xVerified && <XVerifiedBadge />}
-                    </div>
-                    <p className="text-xs text-zinc-600 dark:text-zinc-300 truncate mt-0.5">
-                      {u.tendency.headline}
-                    </p>
-                  </div>
+                  <p className="text-sm text-gray-600 dark:text-gray-400 truncate mt-1">
+                    {u.tendency.headline}
+                  </p>
                 </div>
-                <span className="text-[11px] font-semibold text-violet-600 dark:text-violet-400 shrink-0">
+                <span className="text-[13px] text-gray-500 shrink-0">
                   {u.bumpedAt}
                 </span>
               </Link>
@@ -402,35 +363,34 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Community Highlights */}
-        <div className="rounded-3xl bg-white dark:bg-[#161424] border border-zinc-200/80 dark:border-zinc-800 p-5">
-          <div className="flex items-center justify-between mb-3.5">
-            <h2 className="font-extrabold text-base">
-              💬 커뮤니티 인기 노하우 & 코스 갤러리
+        <div className="rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="font-bold text-lg text-gray-950 dark:text-white">
+              커뮤니티 인기글
             </h2>
             <Link
               href="/community"
-              className="text-xs font-bold text-violet-600 dark:text-violet-400 hover:underline"
+              className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
             >
               게시판 이동
             </Link>
           </div>
-          <div className="space-y-3">
+          <div className="divide-y divide-gray-100 dark:divide-gray-800">
             {communityPosts.slice(0, 3).map((post) => (
               <Link
                 key={post.id}
                 href="/community"
-                className="block p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 hover:bg-violet-50/60 dark:hover:bg-violet-950/30 transition-colors"
+                className="block py-3.5 first:pt-0 last:pb-0 group"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-sm line-clamp-1">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="font-semibold text-[15px] text-gray-900 dark:text-gray-100 group-hover:text-indigo-600 line-clamp-1">
                     {post.title}
                   </span>
-                  <span className="text-xs font-bold text-rose-500 shrink-0">
-                    ♥ {post.likeCount}
+                  <span className="text-[13px] font-semibold text-gray-600 dark:text-gray-400 shrink-0">
+                    추천 {post.likeCount}
                   </span>
                 </div>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 line-clamp-1 mt-1">
+                <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-1 mt-1">
                   {post.content}
                 </p>
               </Link>

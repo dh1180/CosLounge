@@ -8,7 +8,6 @@ import {
   ExternalLink,
   Flame,
   Send,
-  Sparkles,
   X,
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
@@ -46,7 +45,7 @@ function ChatRoomInner() {
 
   if (!isLoggedIn || !currentUser) {
     return (
-      <MembersOnlyLockCard label="1:1 실시간 채팅과 매칭 관리는 로그인 후 이용할 수 있습니다" />
+      <MembersOnlyLockCard label="1:1 채팅과 매칭 관리는 로그인 후 이용할 수 있습니다" />
     );
   }
 
@@ -73,11 +72,11 @@ function ChatRoomInner() {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[70vh]">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 min-h-[70vh]">
       {/* Left Room List */}
-      <aside className="lg:col-span-4 rounded-3xl bg-white dark:bg-[#161424] border border-zinc-200/80 dark:border-zinc-800 p-4 space-y-2.5">
-        <h1 className="font-extrabold text-base px-1">
-          내 1:1 매칭 채팅 ({chatRooms.length})
+      <aside className="lg:col-span-4 rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-4 space-y-3">
+        <h1 className="font-bold text-base text-gray-950 dark:text-white px-2">
+          1:1 채팅 ({chatRooms.length})
         </h1>
         <div className="space-y-2">
           {chatRooms.map((room) => {
@@ -89,36 +88,27 @@ function ChatRoomInner() {
                 key={room.id}
                 type="button"
                 onClick={() => setSelectedRoomId(room.id)}
-                className={`w-full text-left rounded-2xl p-3 border transition-all cursor-pointer ${
+                className={`w-full text-left rounded-xl p-3.5 border transition-colors cursor-pointer ${
                   isActive
-                    ? "border-violet-600 bg-violet-50/70 dark:bg-violet-950/40"
-                    : "border-zinc-100 dark:border-zinc-800/80 hover:bg-zinc-50 dark:hover:bg-zinc-900"
+                    ? "border-indigo-600 bg-indigo-50/60 dark:bg-indigo-950/30"
+                    : "border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/60"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className={`w-8 h-8 rounded-full bg-gradient-to-br ${
-                        p?.avatarGradient || "from-violet-500 to-fuchsia-500"
-                      } flex items-center justify-center text-sm text-white shrink-0`}
-                    >
-                      {p?.avatarEmoji || "✨"}
-                    </span>
-                    <span className="font-extrabold text-sm truncate">
-                      {p?.nickname || `@${room.partnerHandle}`}
-                    </span>
-                  </div>
+                  <span className="font-bold text-[15px] text-gray-950 dark:text-white truncate">
+                    {p?.nickname || `@${room.partnerHandle}`}
+                  </span>
                   {room.matchConfirmed && (
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold shrink-0">
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-xs font-bold shrink-0">
                       매칭확정
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] font-bold text-violet-600 dark:text-violet-400 truncate mt-1.5">
+                <p className="text-[13px] font-semibold text-indigo-700 dark:text-indigo-400 truncate mt-1">
                   {room.contextTitle}
                 </p>
                 {lastMsg && (
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
+                  <p className="text-[13px] text-gray-600 dark:text-gray-400 truncate mt-0.5">
                     {lastMsg.body}
                   </p>
                 )}
@@ -128,22 +118,21 @@ function ChatRoomInner() {
         </div>
       </aside>
 
-      {/* Right Active Thread */}
-      <section className="lg:col-span-8 rounded-3xl bg-white dark:bg-[#161424] border border-zinc-200/80 dark:border-zinc-800 flex flex-col overflow-hidden">
+      {/* Right Thread */}
+      <section className="lg:col-span-8 rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 flex flex-col overflow-hidden">
         {!activeRoom ? (
-          <div className="flex-1 flex items-center justify-center p-10 text-sm text-zinc-500">
+          <div className="flex-1 flex items-center justify-center p-10 text-sm text-gray-500">
             진행 중인 채팅방이 없습니다.
           </div>
         ) : (
           <>
-            {/* Thread Header */}
-            <div className="p-4 sm:p-5 border-b border-zinc-100 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="p-5 border-b border-gray-200 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   {partner && (
                     <Link
                       href={`/@${partner.handle}`}
-                      className="font-extrabold text-base hover:text-violet-600"
+                      className="font-bold text-base text-gray-950 dark:text-white hover:text-indigo-600"
                     >
                       {partner.nickname} (@{partner.handle})
                     </Link>
@@ -153,7 +142,7 @@ function ChatRoomInner() {
                 </div>
                 <Link
                   href={activeRoom.contextLink}
-                  className="text-xs text-violet-600 dark:text-violet-400 font-semibold hover:underline block mt-0.5"
+                  className="text-sm text-indigo-600 dark:text-indigo-400 font-medium hover:underline block mt-1"
                 >
                   {activeRoom.contextTitle} →
                 </Link>
@@ -165,9 +154,9 @@ function ChatRoomInner() {
                     href={activeRoom.openChatUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-xs font-bold"
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 text-[13px] font-semibold"
                   >
-                    오픈채팅 <ExternalLink className="w-3 h-3" />
+                    오픈채팅 <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 )}
 
@@ -175,23 +164,23 @@ function ChatRoomInner() {
                   <button
                     type="button"
                     onClick={() => confirmChatMatch(activeRoom.id)}
-                    className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[13px] font-semibold cursor-pointer"
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    매칭 확정하기
+                    <CheckCircle2 className="w-4 h-4" />
+                    매칭 확정
                   </button>
                 ) : activeRoom.reviewedByMe ? (
-                  <span className="px-3 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-500 text-xs font-bold">
-                    ✓ 매너 후기 작성 완료
+                  <span className="px-3 py-2 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 text-[13px] font-semibold">
+                    후기 작성 완료
                   </span>
                 ) : (
                   <button
                     type="button"
                     onClick={() => setReviewModalOpen(true)}
-                    className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-violet-600 text-white text-xs font-extrabold shadow-xs cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-gray-900 hover:bg-gray-800 dark:bg-indigo-600 text-white text-[13px] font-semibold cursor-pointer"
                   >
-                    <Flame className="w-3.5 h-3.5" />
-                    매너 키워드 후기 남기기
+                    <Flame className="w-4 h-4 text-orange-400" />
+                    매너 후기 남기기
                   </button>
                 )}
 
@@ -199,15 +188,11 @@ function ChatRoomInner() {
               </div>
             </div>
 
-            {/* Direct Settlement Notice */}
-            <div className="px-5 py-2 bg-zinc-50 dark:bg-zinc-900/80 border-b border-zinc-100 dark:border-zinc-800 text-[11px] text-zinc-500 flex items-center justify-between gap-2">
-              <span>
-                💡 비용 정산(예약금·대관비 등)은 수수료 없이 당사자 간 직접 입금으로 진행됩니다. 매칭 확정 버튼을 눌러두면 노쇼 방지 및 매너온도 후기 작성이 가능합니다.
-              </span>
+            <div className="px-5 py-3 bg-gray-50 dark:bg-[#111318] border-b border-gray-200 dark:border-gray-800 text-[13px] text-gray-600 dark:text-gray-400">
+              비용 정산(예약금·대관비 등)은 수수료 없이 당사자 간 직접 입금으로 진행됩니다.
             </div>
 
-            {/* Messages Area */}
-            <div className="flex-1 p-5 space-y-3 overflow-y-auto max-h-[460px]">
+            <div className="flex-1 p-5 space-y-4 overflow-y-auto max-h-[460px]">
               {activeRoom.messages.map((msg) => {
                 const isMe = msg.senderHandle === currentUser.handle;
                 return (
@@ -218,22 +203,17 @@ function ChatRoomInner() {
                     }`}
                   >
                     <div
-                      className={`max-w-md rounded-2xl px-4 py-3 text-xs sm:text-sm whitespace-pre-line leading-relaxed ${
+                      className={`max-w-md rounded-2xl px-4 py-3 text-sm whitespace-pre-line leading-relaxed ${
                         msg.isApplicationForm
-                          ? "bg-violet-50 dark:bg-violet-950/60 border border-violet-300 dark:border-violet-700 text-zinc-900 dark:text-zinc-100 font-medium"
+                          ? "bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-gray-900 dark:text-gray-100"
                           : isMe
-                          ? "bg-violet-600 text-white"
-                          : "bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100"
+                          ? "bg-gray-900 dark:bg-indigo-600 text-white"
+                          : "bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100"
                       }`}
                     >
-                      {msg.isApplicationForm && (
-                        <div className="flex items-center gap-1 text-[11px] font-extrabold text-violet-600 dark:text-violet-300 mb-1">
-                          <Sparkles className="w-3.5 h-3.5" /> 코스밋 간편 지원·의뢰 카드
-                        </div>
-                      )}
                       {msg.body}
                     </div>
-                    <span className="text-[10px] text-zinc-400 mt-1 px-1">
+                    <span className="text-xs text-gray-500 mt-1 px-1">
                       {msg.createdAt}
                     </span>
                   </div>
@@ -241,7 +221,6 @@ function ChatRoomInner() {
               })}
             </div>
 
-            {/* Input Form */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -249,20 +228,20 @@ function ChatRoomInner() {
                 sendChatMessage(activeRoom.id, messageInput);
                 setMessageInput("");
               }}
-              className="p-4 border-t border-zinc-100 dark:border-zinc-800 flex items-center gap-2"
+              className="p-4 border-t border-gray-200 dark:border-gray-800 flex items-center gap-2.5"
             >
               <input
                 type="text"
                 value={messageInput}
                 onChange={(e) => setMessageInput(e.target.value)}
-                placeholder="일정, 의상 사이즈, 예약 시간 등을 조율해 보세요..."
-                className="flex-1 rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-4 py-2.5 text-sm focus:outline-none focus:border-violet-500"
+                placeholder="메시지를 입력해 주세요"
+                className="flex-1 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-600"
               />
               <button
                 type="submit"
-                className="px-4 py-2.5 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-indigo-600 text-white text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <Send className="w-3.5 h-3.5" />
+                <Send className="w-4 h-4" />
                 전송
               </button>
             </form>
@@ -272,28 +251,23 @@ function ChatRoomInner() {
 
       {/* Keyword Manner Review Modal */}
       {reviewModalOpen && activeRoom && (
-        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#181526] border border-zinc-200 dark:border-zinc-800 p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-7 shadow-2xl">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-extrabold px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-950 text-rose-600 dark:text-rose-300">
-                매칭 확정자 전용 · 사이버불링 방지 키워드 평가
-              </span>
+              <h3 className="text-lg font-bold">매너 키워드 후기</h3>
               <button
                 onClick={() => setReviewModalOpen(false)}
-                className="p-1 rounded-lg text-zinc-400 hover:text-zinc-700 cursor-pointer"
+                className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <h3 className="text-lg font-extrabold mt-3">
-              @{activeRoom.partnerHandle}님과의 매칭은 어떠셨나요?
-            </h3>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-              선택한 칭찬 키워드가 상대방의 프로필 배지와 매너온도(°C)에 즉시 반영됩니다. (노쇼·비매너 이슈는 우측 상단 비공개 신고로 접수해 주세요)
+            <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
+              @{activeRoom.partnerHandle}님과 함께한 매칭에서 좋았던 점을 선택해 주세요.
             </p>
 
-            <form onSubmit={handleReviewSubmit} className="mt-4 space-y-2">
+            <form onSubmit={handleReviewSubmit} className="mt-5 space-y-2.5">
               {MANNER_KEYWORD_OPTIONS.map((kw) => {
                 const checked = selectedKeywords.includes(kw);
                 return (
@@ -301,32 +275,32 @@ function ChatRoomInner() {
                     key={kw}
                     type="button"
                     onClick={() => toggleKeyword(kw)}
-                    className={`w-full text-left px-4 py-3 rounded-2xl border text-xs font-bold flex items-center justify-between transition-all cursor-pointer ${
+                    className={`w-full text-left px-4 py-3 rounded-xl border text-sm font-semibold flex items-center justify-between transition-colors cursor-pointer ${
                       checked
-                        ? "border-violet-600 bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300"
-                        : "border-zinc-200 dark:border-zinc-800 hover:border-violet-300"
+                        ? "border-indigo-600 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300"
+                        : "border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800"
                     }`}
                   >
-                    <span>✨ {kw}</span>
-                    <span>{checked ? "✓" : "+"}</span>
+                    <span>{kw}</span>
+                    <span>{checked ? "선택됨" : "+"}</span>
                   </button>
                 );
               })}
 
-              <div className="pt-3 flex justify-end gap-2">
+              <div className="pt-3 flex justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setReviewModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 text-xs font-semibold cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-gray-300 dark:border-gray-700 text-sm font-semibold cursor-pointer"
                 >
                   닫기
                 </button>
                 <button
                   type="submit"
                   disabled={selectedKeywords.length === 0}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-violet-600 text-white text-xs font-extrabold disabled:opacity-40 cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold disabled:opacity-40 cursor-pointer"
                 >
-                  매너온도 올려주기 (+{(selectedKeywords.length * 0.2).toFixed(1)}°C)
+                  후기 등록 (+{(selectedKeywords.length * 0.2).toFixed(1)}°C)
                 </button>
               </div>
             </form>
@@ -341,7 +315,7 @@ export default function ChatPage() {
   return (
     <Suspense
       fallback={
-        <div className="p-10 text-center text-sm text-zinc-500">
+        <div className="p-10 text-center text-sm text-gray-500">
           채팅방을 불러오는 중...
         </div>
       }
