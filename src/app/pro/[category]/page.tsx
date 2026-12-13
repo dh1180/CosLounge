@@ -10,6 +10,7 @@ import {
   Clock,
   Hammer,
   MapPin,
+  Pencil,
   Plus,
   Scissors,
   Send,
@@ -17,12 +18,13 @@ import {
   X,
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
-import { PRO_CATEGORY_META, ProCategory } from "@/lib/types";
+import { PRO_CATEGORY_META, ProCategory, ProProfile } from "@/lib/types";
 import {
   MembersOnlyLockCard,
   ReportButton,
   UserInlineCard,
 } from "@/components/UserBadges";
+import { EditProProfileModal } from "@/components/EditProProfileModal";
 
 const ALL_PRO_KEYS: { key: ProCategory; icon: React.ReactNode }[] = [
   { key: "makeup", icon: <Sparkles className="w-4 h-4" /> },
@@ -55,6 +57,7 @@ function ProCategoryInner({ category }: { category: string }) {
 
   const [subTab, setSubTab] = useState<"catalog" | "requests">("catalog");
   const [eventFilter, setEventFilter] = useState<string>(initialEvent);
+  const [editingPro, setEditingPro] = useState<ProProfile | null>(null);
 
   const [reqModalOpen, setReqModalOpen] = useState(false);
   const [reqTitle, setReqTitle] = useState("");
@@ -360,7 +363,23 @@ function ProCategoryInner({ category }: { category: string }) {
                         {owner && (
                           <UserInlineCard user={owner} showAge={false} />
                         )}
-                        <ReportButton targetLabel={pro.title} />
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!isLoggedIn) {
+                                setLoginModalOpen(true);
+                                return;
+                              }
+                              setEditingPro(pro);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--line)] hover:bg-[var(--quiet)] text-xs font-semibold text-[var(--ink)] transition-colors"
+                          >
+                            <Pencil className="w-3.5 h-3.5 text-[var(--accent)]" />
+                            일정 · 단가 수정
+                          </button>
+                          <ReportButton targetLabel={pro.title} />
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -589,6 +608,12 @@ function ProCategoryInner({ category }: { category: string }) {
             </form>
           </div>
         </div>
+      )}
+      {editingPro && (
+        <EditProProfileModal
+          profile={editingPro}
+          onClose={() => setEditingPro(null)}
+        />
       )}
     </div>
   );

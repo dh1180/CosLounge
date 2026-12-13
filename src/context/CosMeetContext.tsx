@@ -46,6 +46,9 @@ interface CosMeetContextValue {
   toggleDarkMode: () => void;
 
   events: CosEvent[];
+  isSyncingEvents: boolean;
+  eventsSyncedAt: string | null;
+  syncOfficialEvents: (silent?: boolean) => Promise<void>;
   users: CosUser[];
   teamPosts: TeamPost[];
   proProfiles: ProProfile[];
@@ -85,6 +88,21 @@ interface CosMeetContextValue {
     availableEventIds: string[];
     availableDatesLabel: string;
   }) => void;
+
+  updateProProfile: (
+    proId: string,
+    patch: {
+      title: string;
+      summary: string;
+      region: string;
+      leadTime: string;
+      basePriceLabel: string;
+      priceItems: { name: string; price: string; detail?: string }[];
+      styleTags: string[];
+      availableEventIds: string[];
+      availableDatesLabel: string;
+    }
+  ) => void;
 
   upsertPromoProfile: (input: {
     handle: string;
@@ -159,7 +177,9 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
   const [isLoginModalOpen, setLoginModalOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
 
-  const [events] = useState<CosEvent[]>(INITIAL_EVENTS);
+  const [events, setEvents] = useState<CosEvent[]>(INITIAL_EVENTS);
+  const [isSyncingEvents, setIsSyncingEvents] = useState(false);
+  const [eventsSyncedAt, setEventsSyncedAt] = useState<string | null>(null);
   const [users, setUsers] = useState<CosUser[]>(INITIAL_USERS);
   const [teamPosts, setTeamPosts] = useState<TeamPost[]>(INITIAL_TEAM_POSTS);
   const [proProfiles, setProProfiles] = useState<ProProfile[]>(
@@ -192,6 +212,54 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       setToast((prev) => (prev === msg ? null : prev));
     }, 3200);
   };
+
+  const syncOfficialEvents = async (silent = false) => {
+    setIsSyncingEvents(true);
+    try {
+      const res = await fetch("/api/events");
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.events) && data.events.length > 0) {
+          setEvents(data.events);
+          setEventsSyncedAt(data.syncedAt || new Date().toISOString());
+          if (!silent) {
+            showToast(
+              `공식 행사 일정 ${data.events.length}건이 최신 상태로 동기화되었습니다.`
+            );
+          }
+        }
+      }
+    } catch {
+      if (!silent) {
+        showToast("공식 사이트 연결이 지연되어 기본 일정으로 표시됩니다.");
+      }
+    } finally {
+      setIsSyncingEvents(false);
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/events")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (
+          !cancelled &&
+          data &&
+          Array.isArray(data.events) &&
+          data.events.length > 0
+        ) {
+          setEvents(data.events);
+          setEventsSyncedAt(data.syncedAt || new Date().toISOString());
+        }
+      })
+      .catch(() => {
+        // Fallback silently to INITIAL_EVENTS
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const currentUser = isLoggedIn
     ? users.find((u) => u.handle === "yuna_cos") ?? users[0]
@@ -365,6 +433,31 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
 
     setProProfiles((prev) => [newProfile, ...prev]);
     showToast("작업자 프로필이 등록되었습니다!");
+  };
+
+  const updateProProfile: CosMeetContextValue["updateProProfile"] = (
+    proId,
+    patch
+  ) => {
+    setProProfiles((prev) =>
+      prev.map((pro) =>
+        pro.id === proId
+          ? {
+              ...pro,
+              title: patch.title,
+              summary: patch.summary,
+              region: patch.region,
+              leadTime: patch.leadTime,
+              basePriceLabel: patch.basePriceLabel,
+              priceItems: patch.priceItems,
+              styleTags: patch.styleTags,
+              availableEventIds: patch.availableEventIds,
+              availableDatesLabel: patch.availableDatesLabel,
+            }
+          : pro
+      )
+    );
+    showToast("작업자 프로필과 예약 가능 일정이 수정되었습니다.");
   };
 
   const upsertPromoProfile: CosMeetContextValue["upsertPromoProfile"] = (
@@ -765,6 +858,9 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
         darkMode,
         toggleDarkMode,
         events,
+        isSyncingEvents,
+        eventsSyncedAt,
+        syncOfficialEvents,
         users,
         teamPosts,
         proProfiles,
@@ -775,6 +871,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
         cycleSlotStatus,
         createTeamPost,
         createProProfile,
+        updateProProfile,
         upsertPromoProfile,
         createClientRequest,
         createCommunityPost,
