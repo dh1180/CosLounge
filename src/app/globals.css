@@ -3,31 +3,44 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #faf9fd;
-  --foreground: #171524;
+  --background: #f7f8fa;
+  --surface: #ffffff;
+  --foreground: #111827;
+  --muted: #4b5563;
+  --border: #e5e7eb;
 }
 
 .dark {
-  --background: #0d0c14;
-  --foreground: #f3f1fa;
+  --background: #0f1117;
+  --surface: #181b23;
+  --foreground: #f3f4f6;
+  --muted: #9ca3af;
+  --border: #2a2f3d;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans), "Pretendard Variable", Pretendard,
-    -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic",
-    sans-serif;
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-noto-sans-kr), -apple-system, BlinkMacSystemFont,
+    "Apple SD Gothic Neo", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+html {
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  line-height: 1.6;
 }
 
-/* Hide horizontal scrollbar for mobile chip strips */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Filter, Plus, Search, Trash2, Users, X } from "lucide-react";
+import { Plus, Search, Trash2, X } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { TeamCard } from "@/components/TeamCard";
 import { SlotRoleType, VisibilityMode } from "@/lib/types";
@@ -95,51 +95,49 @@ export default function TeamBoardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-gray-200 dark:border-gray-800">
         <div>
-          <div className="flex items-center gap-2">
-            <Users className="w-6 h-6 text-violet-600" />
-            <h1 className="text-2xl font-extrabold">팀코 구인 슬롯 보드</h1>
-          </div>
-          <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-            작품·행사별 캐릭터 공석을 실시간으로 확인하고, X 공유용 모집표 이미지를 자동 생성하세요.
+          <h1 className="text-2xl font-bold text-gray-950 dark:text-white">
+            팀코 구인
+          </h1>
+          <p className="text-[15px] text-gray-600 dark:text-gray-400 mt-1.5">
+            작품과 행사별 캐릭터 공석을 확인하고 X 공유용 모집표 이미지를 바로 저장할 수 있습니다.
           </p>
         </div>
 
         <button
           type="button"
           onClick={handleOpenCreate}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-xs sm:text-sm font-bold shadow-sm hover:opacity-95 cursor-pointer shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white text-sm font-semibold cursor-pointer shrink-0"
         >
           <Plus className="w-4 h-4" />
-          새 팀코 모집글 만들기
+          팀코 모집글 작성
         </button>
       </div>
 
-      {/* Filters Panel */}
-      <div className="rounded-3xl bg-white dark:bg-[#161424] border border-zinc-200/80 dark:border-zinc-800 p-4 space-y-3">
-        <div className="flex flex-col sm:flex-row gap-2.5">
+      {/* Filters */}
+      <div className="rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-4 space-y-3.5">
+        <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="작품명(원신, 블루아카 등) 또는 캐릭터 이름 검색..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm focus:outline-none focus:border-violet-500"
+              placeholder="작품명 또는 캐릭터 이름 검색"
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-gray-50 dark:bg-[#111318] border border-gray-200 dark:border-gray-700 text-sm focus:outline-none focus:border-indigo-600"
             />
           </div>
 
           <select
             value={eventFilter}
             onChange={(e) => setEventFilter(e.target.value)}
-            className="px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-semibold"
+            className="px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-[#111318] border border-gray-200 dark:border-gray-700 text-sm font-medium"
           >
-            <option value="all">전체 행사 · 일정</option>
+            <option value="all">전체 행사</option>
             {events.map((ev) => (
               <option key={ev.id} value={ev.id}>
-                🎪 {ev.shortName} ({ev.dateLabel})
+                {ev.shortName} ({ev.dateLabel})
               </option>
             ))}
           </select>
@@ -147,7 +145,7 @@ export default function TeamBoardPage() {
           <select
             value={purposeFilter}
             onChange={(e) => setPurposeFilter(e.target.value)}
-            className="px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-semibold"
+            className="px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-[#111318] border border-gray-200 dark:border-gray-700 text-sm font-medium"
           >
             <option value="all">목적 전체</option>
             <option value="event">행사 팀코</option>
@@ -156,20 +154,19 @@ export default function TeamBoardPage() {
           </select>
         </div>
 
-        <div className="flex items-center justify-between flex-wrap gap-2 pt-1">
-          <div className="flex items-center gap-1.5 text-xs text-zinc-500">
-            <Filter className="w-3.5 h-3.5" />
-            <span>검색 결과 {filteredPosts.length}건</span>
-          </div>
+        <div className="flex items-center justify-between flex-wrap gap-2 text-sm">
+          <span className="text-gray-600 dark:text-gray-400">
+            검색 결과 <strong className="text-gray-900 dark:text-white">{filteredPosts.length}건</strong>
+          </span>
 
-          <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+          <label className="inline-flex items-center gap-2 font-medium text-gray-800 dark:text-gray-200 cursor-pointer">
             <input
               type="checkbox"
               checked={onlyOpenSlots}
               onChange={(e) => setOnlyOpenSlots(e.target.checked)}
-              className="rounded accent-violet-600"
+              className="w-4 h-4 rounded accent-indigo-600"
             />
-            현재 빈자리(공석)가 남아있는 팀코만 보기
+            공석이 남은 팀코만 보기
           </label>
         </div>
       </div>
@@ -183,41 +180,39 @@ export default function TeamBoardPage() {
 
       {/* Create Team Post Modal */}
       {createOpen && (
-        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl rounded-3xl bg-white dark:bg-[#181526] border border-zinc-200 dark:border-zinc-800 p-6 shadow-2xl my-8 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="w-full max-w-2xl rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-7 shadow-2xl my-8 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-extrabold">
-                새 팀코 모집글 & 캐릭터 슬롯 등록
-              </h3>
+              <h3 className="text-xl font-bold">팀코 모집글 작성</h3>
               <button
                 onClick={() => setCreateOpen(false)}
-                className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 cursor-pointer"
+                className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateSubmit} className="mt-4 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <form onSubmit={handleCreateSubmit} className="mt-5 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-xs font-bold mb-1">작품명 (장르)</label>
+                  <label className="block text-sm font-semibold mb-1.5">작품명</label>
                   <input
                     type="text"
                     required
                     value={genre}
                     onChange={(e) => setGenre(e.target.value)}
-                    placeholder="예: 원신, 명조, 하이큐!!"
-                    className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-2 text-sm"
+                    placeholder="예: 원신, 명조, 하이큐"
+                    className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3.5 py-2.5 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold mb-1">연동 행사 선택</label>
+                  <label className="block text-sm font-semibold mb-1.5">연동 행사</label>
                   <select
                     value={eventId}
                     onChange={(e) => setEventId(e.target.value)}
-                    className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3.5 py-2.5 text-sm"
                   >
-                    <option value="none">개별 스튜디오/야외 촬영 (행사 없음)</option>
+                    <option value="none">개별 스튜디오·야외 촬영</option>
                     {events.map((ev) => (
                       <option key={ev.id} value={ev.id}>
                         {ev.shortName} ({ev.dateLabel})
@@ -228,26 +223,26 @@ export default function TeamBoardPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1">모집 제목</label>
+                <label className="block text-sm font-semibold mb-1.5">제목</label>
                 <input
                   type="text"
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="예: 12월 서코 일요일 명조 금주성 팀코원 & 진사님 모십니다!"
-                  className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-2 text-sm"
+                  placeholder="예: 12월 서코 일요일 팀코원 및 전담 사진사 모집합니다"
+                  className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3.5 py-2.5 text-sm"
                 />
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
-                  <label className="block text-xs font-bold mb-1">구분</label>
+                  <label className="block text-sm font-semibold mb-1.5">구분</label>
                   <select
                     value={purpose}
                     onChange={(e) =>
                       setPurpose(e.target.value as "event" | "studio" | "outdoor")
                     }
-                    className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-2.5 py-2 text-xs font-semibold"
+                    className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3 py-2.5 text-sm"
                   >
                     <option value="event">행사 팀코</option>
                     <option value="studio">스튜디오</option>
@@ -255,59 +250,57 @@ export default function TeamBoardPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold mb-1">날짜</label>
+                  <label className="block text-sm font-semibold mb-1.5">날짜</label>
                   <input
                     type="date"
                     value={targetDate}
                     onChange={(e) => setTargetDate(e.target.value)}
-                    className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-2.5 py-2 text-xs font-semibold"
+                    className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3 py-2.5 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold mb-1">연령 조건</label>
+                  <label className="block text-sm font-semibold mb-1.5">연령 조건</label>
                   <select
                     value={ageLimit}
                     onChange={(e) =>
                       setAgeLimit(e.target.value as "all" | "adult_only")
                     }
-                    className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-2.5 py-2 text-xs font-semibold"
+                    className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3 py-2.5 text-sm"
                   >
                     <option value="all">연령 무관</option>
                     <option value="adult_only">성인 한정</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold mb-1">공개 범위</label>
+                  <label className="block text-sm font-semibold mb-1.5">공개 범위</label>
                   <select
                     value={visibility}
                     onChange={(e) =>
                       setVisibility(e.target.value as VisibilityMode)
                     }
-                    className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-2.5 py-2 text-xs font-semibold"
+                    className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3 py-2.5 text-sm"
                   >
-                    <option value="public">전체 공개 (SEO/링크)</option>
+                    <option value="public">전체 공개</option>
                     <option value="members_only">회원만 공개</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1">집결/촬영 지역</label>
+                <label className="block text-sm font-semibold mb-1.5">지역 · 장소</label>
                 <input
                   type="text"
                   required
                   value={region}
                   onChange={(e) => setRegion(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3.5 py-2.5 text-sm"
                 />
               </div>
 
               {/* Dynamic Character Slots Editor */}
-              <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 p-4">
-                <div className="flex items-center justify-between mb-2.5">
-                  <span className="text-xs font-extrabold">
-                    캐릭터 · 진사 · 서포터 슬롯 구성
-                  </span>
+              <div className="rounded-xl bg-gray-50 dark:bg-gray-900/70 border border-gray-200 dark:border-gray-800 p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-sm font-bold">모집 슬롯 구성</span>
                   <button
                     type="button"
                     onClick={() =>
@@ -320,12 +313,12 @@ export default function TeamBoardPage() {
                         },
                       ])
                     }
-                    className="text-xs font-bold text-violet-600 dark:text-violet-400 cursor-pointer"
+                    className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 cursor-pointer"
                   >
                     + 슬롯 추가
                   </button>
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {draftSlots.map((slot, idx) => (
                     <div key={idx} className="flex items-center gap-2">
                       <input
@@ -341,7 +334,7 @@ export default function TeamBoardPage() {
                           )
                         }
                         placeholder="캐릭터명 또는 역할"
-                        className="flex-1 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs"
+                        className="flex-1 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#181b23] px-3 py-2 text-sm"
                         required
                       />
                       <select
@@ -358,7 +351,7 @@ export default function TeamBoardPage() {
                             )
                           )
                         }
-                        className="rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1.5 text-xs"
+                        className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#181b23] px-2.5 py-2 text-sm"
                       >
                         <option value="cosplayer">코스어</option>
                         <option value="photographer">사진사</option>
@@ -378,10 +371,10 @@ export default function TeamBoardPage() {
                             )
                           )
                         }
-                        className="rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1.5 text-xs font-bold"
+                        className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#181b23] px-2.5 py-2 text-sm font-semibold"
                       >
-                        <option value="open">공석(모집)</option>
-                        <option value="filled">확정(본인/내정)</option>
+                        <option value="open">공석</option>
+                        <option value="filled">확정</option>
                       </select>
                       {draftSlots.length > 1 && (
                         <button
@@ -391,7 +384,7 @@ export default function TeamBoardPage() {
                               prev.filter((_, i) => i !== idx)
                             )
                           }
-                          className="p-1.5 text-zinc-400 hover:text-rose-500 cursor-pointer"
+                          className="p-2 text-gray-400 hover:text-rose-600 cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -402,30 +395,30 @@ export default function TeamBoardPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1">상세 안내</label>
+                <label className="block text-sm font-semibold mb-1.5">상세 안내</label>
                 <textarea
                   rows={3}
                   required
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="집결 시간, 대관비 엔빵 여부, 의상·가발 기준, 분위기(즐코/퀄코) 등을 적어주세요."
-                  className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-2 text-sm"
+                  placeholder="집결 시간, 대관비 분담, 의상·가발 기준 등을 적어주세요."
+                  className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3.5 py-2.5 text-sm"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2.5 pt-2">
                 <button
                   type="button"
                   onClick={() => setCreateOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 text-xs font-semibold cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-gray-300 dark:border-gray-700 text-sm font-semibold cursor-pointer"
                 >
                   취소
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-xs font-bold cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer"
                 >
-                  등록하고 모집표 생성하기
+                  등록하기
                 </button>
               </div>
             </form>

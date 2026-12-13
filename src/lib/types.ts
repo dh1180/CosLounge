@@ -191,37 +191,37 @@ export const PRO_CATEGORY_META: Record<
     label: "메쿠사 (메이크업)",
     shortLabel: "메쿠사",
     description: "행사 현장·샵 코스프레 전문 메이크업 및 특수 분장",
-    accentBg: "from-rose-500 to-pink-500",
-    accentText: "text-rose-600 dark:text-rose-400",
+    accentBg: "bg-indigo-600",
+    accentText: "text-indigo-700 dark:text-indigo-300",
     badgeClass:
-      "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800",
+      "bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-200 dark:border-rose-800",
   },
   photo: {
     label: "사진사 (진사)",
     shortLabel: "사진사",
-    description: "행사 스냅, 자연광·호리존 스튜디오, 야외 로케이션 촬영 및 보정",
-    accentBg: "from-violet-600 to-indigo-500",
-    accentText: "text-violet-600 dark:text-violet-400",
+    description: "행사 스냅, 자연광·호리존 스튜디오, 야외 로케이션 촬영",
+    accentBg: "bg-indigo-600",
+    accentText: "text-indigo-700 dark:text-indigo-300",
     badgeClass:
-      "bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800",
+      "bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-200 dark:border-indigo-800",
   },
   wig: {
     label: "가발 세팅",
     shortLabel: "가발 세팅",
-    description: "캐릭터 맞춤형 커팅, 조형 세팅, 그라데이션 염색 및 수선",
-    accentBg: "from-amber-500 to-orange-500",
-    accentText: "text-amber-600 dark:text-amber-400",
+    description: "캐릭터 맞춤 커팅, 조형 세팅, 그라데이션 염색 및 수선",
+    accentBg: "bg-indigo-600",
+    accentText: "text-indigo-700 dark:text-indigo-300",
     badgeClass:
-      "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800",
+      "bg-amber-50 text-amber-900 border-amber-200 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-800",
   },
   craft: {
     label: "의상·소품 수주",
     shortLabel: "의상·소품 수주",
-    description: "맞춤 의상 제작, EVA 갑주·무기 조형, 3D 프린팅 및 LED 소품",
-    accentBg: "from-emerald-500 to-teal-500",
-    accentText: "text-emerald-600 dark:text-emerald-400",
+    description: "맞춤 의상 제작, EVA 갑주·무기 조형, 3D 프린팅 소품",
+    accentBg: "bg-indigo-600",
+    accentText: "text-indigo-700 dark:text-indigo-300",
     badgeClass:
-      "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800",
+      "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-800",
   },
 };
 

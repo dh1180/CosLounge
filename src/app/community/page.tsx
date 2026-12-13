@@ -6,7 +6,6 @@ import {
   Calendar,
   Heart,
   MessageCircle,
-  MessageSquareHeart,
   Plus,
   Send,
   X,
@@ -20,11 +19,11 @@ import {
 } from "@/components/UserBadges";
 
 const BOARD_TABS: { key: "all" | CommunityBoardType; label: string }[] = [
-  { key: "all", label: "전체 글" },
-  { key: "gallery", label: "📸 코스 갤러리" },
-  { key: "tips", label: "💡 질문·팁 노하우" },
-  { key: "review", label: "🎪 행사 후기" },
-  { key: "free", label: "💬 자유 수다" },
+  { key: "all", label: "전체" },
+  { key: "gallery", label: "코스 갤러리" },
+  { key: "tips", label: "질문 · 팁" },
+  { key: "review", label: "행사 후기" },
+  { key: "free", label: "자유 수다" },
 ];
 
 export default function CommunityPage() {
@@ -47,7 +46,6 @@ export default function CommunityPage() {
     {}
   );
 
-  // Create Post Modal
   const [writeOpen, setWriteOpen] = useState(false);
   const [board, setBoard] = useState<CommunityBoardType>("free");
   const [title, setTitle] = useState("");
@@ -80,15 +78,13 @@ export default function CommunityPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-gray-200 dark:border-gray-800">
         <div>
-          <div className="flex items-center gap-2">
-            <MessageSquareHeart className="w-6 h-6 text-violet-600" />
-            <h1 className="text-2xl font-extrabold">커뮤니티 & 행사 캘린더</h1>
-          </div>
-          <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-            촬영본 자랑부터 가발·메이크업 꿀팁, 행사장 후기까지 자유롭게 나누세요. (중고 거래 분쟁 방지를 위해 장터는 운영하지 않습니다)
+          <h1 className="text-2xl font-bold text-gray-950 dark:text-white">
+            커뮤니티
+          </h1>
+          <p className="text-[15px] text-gray-600 dark:text-gray-400 mt-1.5">
+            촬영본 공유, 메이크업·가발 노하우, 행사장 후기를 자유롭게 나누세요.
           </p>
         </div>
 
@@ -101,42 +97,42 @@ export default function CommunityPage() {
             }
             setWriteOpen(true);
           }}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-xs sm:text-sm font-bold shadow-sm cursor-pointer shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-indigo-600 text-white text-sm font-semibold cursor-pointer shrink-0"
         >
           <Plus className="w-4 h-4" />
-          커뮤니티 글쓰기
+          글쓰기
         </button>
       </div>
 
-      {/* Upcoming Events Mini Calendar Strip */}
-      <div className="rounded-3xl bg-white dark:bg-[#161424] border border-zinc-200/80 dark:border-zinc-800 p-4">
-        <div className="flex items-center justify-between mb-2.5">
-          <span className="text-xs font-extrabold flex items-center gap-1.5">
-            <Calendar className="w-4 h-4 text-violet-600" />
-            다가오는 국내 코스프레 행사 일정
+      {/* Upcoming Events Summary */}
+      <div className="rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-5">
+        <div className="flex items-center justify-between mb-3">
+          <span className="text-sm font-bold flex items-center gap-1.5 text-gray-900 dark:text-white">
+            <Calendar className="w-4 h-4 text-indigo-600" />
+            국내 행사 일정
           </span>
           <Link
             href="/"
-            className="text-[11px] font-bold text-violet-600 dark:text-violet-400 hover:underline"
+            className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
           >
-            행사별 팀코·스태프 연동 보기 →
+            행사별 팀코 보기 →
           </Link>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {events.map((ev) => (
             <div
               key={ev.id}
-              className="rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-100 dark:border-zinc-800 p-3"
+              className="rounded-xl bg-gray-50 dark:bg-[#111318] border border-gray-100 dark:border-gray-800 p-3.5"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-extrabold text-violet-700 dark:text-violet-300">
+              <div className="flex items-center justify-between text-sm">
+                <span className="font-bold text-gray-900 dark:text-white">
                   {ev.shortName}
                 </span>
-                <span className="text-[11px] font-semibold text-zinc-500">
+                <span className="text-[13px] text-gray-600 dark:text-gray-400">
                   {ev.dateLabel}
                 </span>
               </div>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1 truncate">
+              <p className="text-[13px] text-gray-600 dark:text-gray-400 mt-1 truncate">
                 {ev.venue}
               </p>
             </div>
@@ -151,10 +147,10 @@ export default function CommunityPage() {
             key={tab.key}
             type="button"
             onClick={() => setBoardFilter(tab.key)}
-            className={`px-4 py-2 rounded-full text-xs font-extrabold border shrink-0 transition-all cursor-pointer ${
+            className={`px-4 py-2 rounded-lg text-sm font-semibold border shrink-0 transition-colors cursor-pointer ${
               boardFilter === tab.key
-                ? "bg-violet-600 text-white border-violet-600 shadow-xs"
-                : "bg-white dark:bg-[#161424] border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-violet-300"
+                ? "bg-gray-900 text-white border-gray-900 dark:bg-indigo-600 dark:border-indigo-600"
+                : "bg-white dark:bg-[#181b23] border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
             }`}
           >
             {tab.label}
@@ -173,7 +169,7 @@ export default function CommunityPage() {
             return (
               <MembersOnlyLockCard
                 key={post.id}
-                label="작성자가 로그인 회원 전용으로 등록한 커뮤니티 게시글입니다"
+                label="작성자가 로그인 회원 전용으로 등록한 게시글입니다"
               />
             );
           }
@@ -181,67 +177,49 @@ export default function CommunityPage() {
           return (
             <article
               key={post.id}
-              className="rounded-3xl bg-white dark:bg-[#161424] border border-zinc-200/80 dark:border-zinc-800 p-5 sm:p-6 space-y-4 shadow-2xs"
+              className="rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-6 space-y-4"
             >
               <div className="flex items-start justify-between gap-3">
                 {author ? (
                   <UserInlineCard user={author} showAge={false} />
                 ) : (
-                  <span className="text-xs font-bold">@{post.authorHandle}</span>
+                  <span className="text-sm font-semibold">@{post.authorHandle}</span>
                 )}
                 <div className="flex items-center gap-3">
-                  <span className="text-xs text-zinc-400">{post.createdAt}</span>
+                  <span className="text-[13px] text-gray-500">{post.createdAt}</span>
                   <ReportButton targetLabel={post.title} />
                 </div>
               </div>
 
               <div>
-                <h2 className="text-base sm:text-lg font-extrabold">
+                <h2 className="text-lg font-bold text-gray-950 dark:text-white leading-snug">
                   {post.title}
                 </h2>
-                <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-300 mt-2 leading-relaxed whitespace-pre-line">
+                <p className="text-[15px] text-gray-700 dark:text-gray-300 mt-2.5 leading-relaxed whitespace-pre-line">
                   {post.content}
                 </p>
               </div>
 
-              {post.thumbnailGradient && (
-                <div
-                  className={`h-48 sm:h-56 rounded-2xl bg-gradient-to-br ${post.thumbnailGradient} p-5 flex flex-col justify-end text-white shadow-inner`}
-                >
-                  <span className="text-[11px] font-bold uppercase tracking-widest opacity-80">
-                    CosMeet Gallery Showcase
-                  </span>
-                  <p className="text-lg font-extrabold">
-                    {post.thumbnailLabel || post.title}
-                  </p>
-                </div>
-              )}
-
-              <div className="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
-                <div className="flex flex-wrap gap-1.5">
+              <div className="flex items-center justify-between flex-wrap gap-3 pt-3 border-t border-gray-100 dark:border-gray-800">
+                <div className="flex flex-wrap gap-2 text-[13px] text-gray-600 dark:text-gray-400">
                   {post.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 text-[11px] font-semibold"
-                    >
-                      #{tag}
-                    </span>
+                    <span key={tag}>#{tag}</span>
                   ))}
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5">
                   <button
                     type="button"
                     onClick={() => toggleCommunityLike(post.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold border cursor-pointer ${
                       post.likedByMe
-                        ? "bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800"
-                        : "border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300"
+                        ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800"
+                        : "border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300"
                     }`}
                   >
                     <Heart
-                      className={`w-3.5 h-3.5 ${
-                        post.likedByMe ? "fill-rose-500 text-rose-500" : ""
+                      className={`w-4 h-4 ${
+                        post.likedByMe ? "fill-rose-600 text-rose-600" : ""
                       }`}
                     />
                     {post.likeCount}
@@ -252,41 +230,38 @@ export default function CommunityPage() {
                     onClick={() =>
                       setOpenCommentsId(isCommentsOpen ? null : post.id)
                     }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 text-xs font-bold text-zinc-600 dark:text-zinc-300 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-gray-200 dark:border-gray-700 text-sm font-semibold text-gray-700 dark:text-gray-300 cursor-pointer"
                   >
-                    <MessageCircle className="w-3.5 h-3.5" />
+                    <MessageCircle className="w-4 h-4" />
                     댓글 {post.comments.length}
                   </button>
                 </div>
               </div>
 
-              {/* Comments Drawer */}
               {isCommentsOpen && (
-                <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 p-4 space-y-3">
+                <div className="rounded-xl bg-gray-50 dark:bg-[#111318] border border-gray-100 dark:border-gray-800 p-4 space-y-3.5">
                   {post.comments.length === 0 ? (
-                    <p className="text-xs text-zinc-400">
-                      첫 댓글을 남겨보세요!
-                    </p>
+                    <p className="text-sm text-gray-500">첫 댓글을 남겨보세요.</p>
                   ) : (
                     post.comments.map((c) => {
                       const cUser = getUserByHandle(c.authorHandle);
                       return (
                         <div
                           key={c.id}
-                          className="text-xs space-y-0.5 pb-2 border-b border-zinc-200/60 dark:border-zinc-800 last:border-none last:pb-0"
+                          className="text-sm space-y-1 pb-3 border-b border-gray-200/70 dark:border-gray-800 last:border-none last:pb-0"
                         >
                           <div className="flex items-center justify-between">
                             <Link
                               href={`/@${c.authorHandle}`}
-                              className="font-bold text-violet-700 dark:text-violet-300 hover:underline"
+                              className="font-bold text-gray-900 dark:text-white hover:text-indigo-600"
                             >
                               {cUser ? cUser.nickname : `@${c.authorHandle}`}
                             </Link>
-                            <span className="text-[11px] text-zinc-400">
+                            <span className="text-xs text-gray-500">
                               {c.createdAt}
                             </span>
                           </div>
-                          <p className="text-zinc-700 dark:text-zinc-300">
+                          <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
                             {c.body}
                           </p>
                         </div>
@@ -313,14 +288,14 @@ export default function CommunityPage() {
                           [post.id]: e.target.value,
                         }))
                       }
-                      placeholder="따뜻한 댓글을 입력해 주세요..."
-                      className="flex-1 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
+                      placeholder="댓글을 입력해 주세요"
+                      className="flex-1 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#181b23] px-3.5 py-2 text-sm"
                     />
                     <button
                       type="submit"
-                      className="px-3.5 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                      className="px-4 py-2 rounded-xl bg-gray-900 dark:bg-indigo-600 text-white text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      <Send className="w-3 h-3" />
+                      <Send className="w-3.5 h-3.5" />
                       등록
                     </button>
                   </form>
@@ -333,43 +308,43 @@ export default function CommunityPage() {
 
       {/* Write Modal */}
       {writeOpen && (
-        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-[#181526] border border-zinc-200 dark:border-zinc-800 p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-7 shadow-2xl">
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-extrabold">커뮤니티 새 글 작성</h3>
+              <h3 className="text-xl font-bold">커뮤니티 글 작성</h3>
               <button
                 onClick={() => setWriteOpen(false)}
-                className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 cursor-pointer"
+                className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleWriteSubmit} className="mt-4 space-y-3">
-              <div className="grid grid-cols-2 gap-2.5">
+            <form onSubmit={handleWriteSubmit} className="mt-5 space-y-4">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold mb-1">게시판</label>
+                  <label className="block text-sm font-semibold mb-1.5">게시판</label>
                   <select
                     value={board}
                     onChange={(e) =>
                       setBoard(e.target.value as CommunityBoardType)
                     }
-                    className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-2 text-xs font-semibold"
+                    className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3.5 py-2.5 text-sm"
                   >
-                    <option value="free">💬 자유 수다</option>
-                    <option value="gallery">📸 코스 갤러리</option>
-                    <option value="tips">💡 질문·팁 노하우</option>
-                    <option value="review">🎪 행사 후기</option>
+                    <option value="free">자유 수다</option>
+                    <option value="gallery">코스 갤러리</option>
+                    <option value="tips">질문 · 팁</option>
+                    <option value="review">행사 후기</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold mb-1">공개 범위</label>
+                  <label className="block text-sm font-semibold mb-1.5">공개 범위</label>
                   <select
                     value={visibility}
                     onChange={(e) =>
                       setVisibility(e.target.value as VisibilityMode)
                     }
-                    className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-2 text-xs font-semibold"
+                    className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3.5 py-2.5 text-sm"
                   >
                     <option value="public">전체 공개</option>
                     <option value="members_only">회원만 공개</option>
@@ -378,53 +353,51 @@ export default function CommunityPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1">제목</label>
+                <label className="block text-sm font-semibold mb-1.5">제목</label>
                 <input
                   type="text"
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="제목을 입력해 주세요"
-                  className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3.5 py-2.5 text-sm"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1">내용</label>
+                <label className="block text-sm font-semibold mb-1.5">내용</label>
                 <textarea
                   rows={4}
                   required
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
-                  placeholder="코스프레 사진 후기, 메이크업·가발 질문, 행사 팁 등을 자유롭게 공유해 주세요!"
-                  className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3.5 py-2.5 text-sm"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1">
-                  태그 (쉼표로 구분)
+                <label className="block text-sm font-semibold mb-1.5">
+                  태그 (쉼표 구분)
                 </label>
                 <input
                   type="text"
                   value={tagsText}
                   onChange={(e) => setTagsText(e.target.value)}
-                  placeholder="예: 서코후기, 가발셋팅, 원신"
-                  className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-2 text-xs"
+                  placeholder="예: 서코후기, 가발세팅"
+                  className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3.5 py-2.5 text-sm"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2.5 pt-2">
                 <button
                   type="button"
                   onClick={() => setWriteOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 text-xs font-semibold cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-gray-300 dark:border-gray-700 text-sm font-semibold cursor-pointer"
                 >
                   취소
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer"
                 >
                   등록하기
                 </button>
