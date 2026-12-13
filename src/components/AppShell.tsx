@@ -68,6 +68,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       active: pathname === "/",
     },
     {
+      href: "/events",
+      label: "행사 일정",
+      icon: <CalendarDays className="w-5 h-5" />,
+      active: pathname.startsWith("/events"),
+    },
+    {
       href: "/team",
       label: "팀코 구인",
       icon: <Users className="w-5 h-5" />,
@@ -91,7 +97,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       icon: <MessageSquare className="w-5 h-5" />,
       active: pathname.startsWith("/community"),
     },
+    {
+      href: "/partner",
+      label: "작업자 입점",
+      icon: <Briefcase className="w-5 h-5" />,
+      active: pathname.startsWith("/partner"),
+    },
   ];
+
+  const mobileNavItems = navItems.filter(
+    (item) => item.href !== "/events" && item.href !== "/partner"
+  );
 
   return (
     <div className="min-h-screen flex flex-col cm-app text-gray-900 dark:text-gray-100">
@@ -192,7 +208,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Mobile Bottom Tab Bar */}
       <nav className="lg:hidden fixed cm-bottom bottom-0 inset-x-0 z-40 bg-white dark:bg-[#181b23] border-t border-gray-200 dark:border-gray-800 px-2 py-2">
         <div className="grid grid-cols-5 gap-1">
-          {navItems.map((item) => (
+          {mobileNavItems.map((item) => (
             <Link
               key={item.href}
               href={item.href}

@@ -1,7 +1,8 @@
 "use client";
 
-import React, { use, useState } from "react";
+import React, { Suspense, use, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Calendar,
   Camera,
@@ -29,12 +30,10 @@ const ALL_PRO_KEYS: { key: ProCategory; icon: React.ReactNode }[] = [
   { key: "craft", icon: <Hammer className="w-4 h-4" /> },
 ];
 
-export default function ProCategoryPage({
-  params,
-}: {
-  params: Promise<{ category: string }>;
-}) {
-  const { category } = use(params);
+function ProCategoryInner({ category }: { category: string }) {
+  const searchParams = useSearchParams();
+  const initialEvent = searchParams.get("event") || "all";
+
   const validCategory: ProCategory =
     category === "photo" || category === "wig" || category === "craft"
       ? category
@@ -54,7 +53,7 @@ export default function ProCategoryPage({
   } = useCosMeet();
 
   const [subTab, setSubTab] = useState<"catalog" | "requests">("catalog");
-  const [eventFilter, setEventFilter] = useState<string>("all");
+  const [eventFilter, setEventFilter] = useState<string>(initialEvent);
 
   const [reqModalOpen, setReqModalOpen] = useState(false);
   const [reqTitle, setReqTitle] = useState("");
@@ -592,5 +591,24 @@ export default function ProCategoryPage({
         </div>
       )}
     </div>
+  );
+}
+
+export default function ProCategoryPage({
+  params,
+}: {
+  params: Promise<{ category: string }>;
+}) {
+  const { category } = use(params);
+  return (
+    <Suspense
+      fallback={
+        <div className="p-10 text-center text-sm text-gray-500">
+          전문 직군 정보를 불러오는 중...
+        </div>
+      }
+    >
+      <ProCategoryInner category={category} />
+    </Suspense>
   );
 }
