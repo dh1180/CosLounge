@@ -2,6 +2,7 @@
 
 import React, { use } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   ArrowUpCircle,
   Copy,
@@ -18,6 +19,7 @@ import {
   MannerTempPill,
   MembersOnlyLockCard,
   ReportButton,
+  UserAvatar,
   XVerifiedBadge,
 } from "@/components/UserBadges";
 import { TeamCard } from "@/components/TeamCard";
@@ -46,15 +48,15 @@ export default function UserHandleProfilePage({
 
   if (!profileUser) {
     return (
-      <div className="rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-10 text-center">
+      <div className="cm-panel p-12 text-center">
         <p className="font-bold text-base">
           @{cleanHandle} 사용자를 찾을 수 없습니다.
         </p>
         <Link
           href="/promo"
-          className="inline-block mt-4 px-4 py-2.5 rounded-xl bg-gray-900 text-white text-sm font-semibold"
+          className="inline-block mt-4 px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--surface)] text-sm font-semibold"
         >
-          계정 홍보 목록 보기
+          코스친소 목록 보기
         </Link>
       </div>
     );
@@ -70,6 +72,11 @@ export default function UserHandleProfilePage({
   const userPros = proProfiles.filter(
     (p) => p.userHandle === profileUser.handle
   );
+
+  const coverUrl =
+    profileUser.showcasePhotos.find((p) => p.imageUrl)?.imageUrl ||
+    userPros.find((p) => p.coverImage)?.coverImage ||
+    "/images/gallery-rooftop.jpg";
 
   const handleCopyProfileLink = async () => {
     const url = `${window.location.origin}/@${profileUser.handle}`;
@@ -98,177 +105,188 @@ export default function UserHandleProfilePage({
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      {/* Main Creator Profile Card */}
-      <section className="rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-6 sm:p-8">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div className="flex items-start gap-4">
-            <div className="w-16 h-16 rounded-full bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 flex items-center justify-center text-2xl font-bold shrink-0">
-              {profileUser.nickname.slice(0, 1)}
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-2xl font-bold text-gray-950 dark:text-white">
-                  {profileUser.nickname}
-                </h1>
-                <span className="text-sm font-medium text-gray-500">
-                  @{profileUser.handle}
-                </span>
-                {profileUser.xVerified && (
-                  <XVerifiedBadge handle={profileUser.xHandle} />
-                )}
-              </div>
-              <div className="flex items-center gap-2 mt-1.5 flex-wrap text-sm text-gray-600 dark:text-gray-400">
-                <span className="font-semibold text-indigo-700 dark:text-indigo-400">
-                  {profileUser.roles.map((r) => ROLE_LABEL_MAP[r]).join(" · ")}
-                </span>
-                <span>·</span>
-                <span>
-                  {profileUser.ageGroup === "adult" ? "성인" : "학생(미성년)"}
-                </span>
-                <span>·</span>
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-gray-400" />
-                  {profileUser.region}
-                </span>
-              </div>
-            </div>
-          </div>
+      {/* Postype-style Editorial Profile Header */}
+      <section className="cm-panel overflow-hidden">
+        <div className="relative h-36 sm:h-44 bg-[var(--quiet)]">
+          <Image
+            src={coverUrl}
+            alt={`${profileUser.nickname} 커버`}
+            fill
+            sizes="(max-width: 960px) 100vw, 896px"
+            className="object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
+        </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              onClick={handleCopyProfileLink}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-300 dark:border-gray-700 text-sm font-semibold hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer"
-            >
-              <Copy className="w-4 h-4" />
-              링크 복사
-            </button>
+        <div className="p-6 sm:p-7">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            <div className="flex items-start gap-4">
+              <div className="-mt-12 relative z-10 rounded-full p-1 bg-[var(--surface)]">
+                <UserAvatar nickname={profileUser.nickname} size="lg" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h1 className="text-2xl font-bold text-[var(--ink)]">
+                    {profileUser.nickname}
+                  </h1>
+                  <span className="text-sm text-[var(--muted)]">
+                    @{profileUser.handle}
+                  </span>
+                  {profileUser.xVerified && (
+                    <XVerifiedBadge handle={profileUser.xHandle} />
+                  )}
+                </div>
+                <div className="flex items-center gap-2 mt-1 flex-wrap text-[13.5px] text-[var(--sub)]">
+                  <span className="font-semibold text-[var(--accent)]">
+                    {profileUser.roles.map((r) => ROLE_LABEL_MAP[r]).join(" · ")}
+                  </span>
+                  <span>·</span>
+                  <span>
+                    {profileUser.ageGroup === "adult" ? "성인" : "학생(미성년)"}
+                  </span>
+                  <span>·</span>
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-[var(--muted)]" />
+                    {profileUser.region}
+                  </span>
+                </div>
+              </div>
+            </div>
 
-            {isMe ? (
-              <>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={handleCopyProfileLink}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--line)] hover:bg-[var(--quiet)] text-xs font-semibold text-[var(--ink)] transition-colors"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                링크 복사
+              </button>
+
+              {isMe ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateUserVisibility(
+                        profileUser.handle,
+                        profileUser.visibility === "public"
+                          ? "members_only"
+                          : "public"
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--line)] hover:bg-[var(--quiet)] text-xs font-semibold text-[var(--ink)]"
+                  >
+                    {profileUser.visibility === "public" ? (
+                      <>
+                        <Globe className="w-3.5 h-3.5 text-emerald-600" />
+                        전체 공개
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="w-3.5 h-3.5 text-amber-600" />
+                        회원만 공개
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => bumpUserPromo(profileUser.handle)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-xs font-semibold transition-colors"
+                  >
+                    <ArrowUpCircle className="w-3.5 h-3.5" />
+                    상단 끌올
+                  </button>
+                </>
+              ) : (
                 <button
                   type="button"
                   onClick={() =>
-                    updateUserVisibility(
-                      profileUser.handle,
-                      profileUser.visibility === "public"
-                        ? "members_only"
-                        : "public"
-                    )
+                    openApplicationModal({
+                      contextType: "promo",
+                      contextTitle: `[프로필 문의] @${profileUser.handle}`,
+                      contextLink: `/@${profileUser.handle}`,
+                      partnerHandle: profileUser.handle,
+                      presetRoleOrOption: "코스친소 교류 / 작업·팀코 문의",
+                      openChatUrl: profileUser.openChatUrl,
+                    })
                   }
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-300 dark:border-gray-700 text-sm font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-xs font-semibold transition-colors"
                 >
-                  {profileUser.visibility === "public" ? (
-                    <>
-                      <Globe className="w-4 h-4 text-emerald-600" />
-                      전체 공개
-                    </>
-                  ) : (
-                    <>
-                      <Lock className="w-4 h-4 text-amber-600" />
-                      회원만 공개
-                    </>
-                  )}
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  1:1 채팅
                 </button>
-                <button
-                  type="button"
-                  onClick={() => bumpUserPromo(profileUser.handle)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gray-900 dark:bg-indigo-600 text-white text-sm font-semibold cursor-pointer"
-                >
-                  <ArrowUpCircle className="w-4 h-4" />
-                  상단 끌올
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() =>
-                  openApplicationModal({
-                    contextType: "promo",
-                    contextTitle: `[프로필 문의] @${profileUser.handle}`,
-                    contextLink: `/@${profileUser.handle}`,
-                    partnerHandle: profileUser.handle,
-                    presetRoleOrOption: "코스친소 교류 / 작업·팀코 문의",
-                    openChatUrl: profileUser.openChatUrl,
-                  })
-                }
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gray-900 dark:bg-indigo-600 text-white text-sm font-semibold cursor-pointer"
-              >
-                <MessageCircle className="w-4 h-4" />
-                1:1 채팅
-              </button>
-            )}
-          </div>
-        </div>
-
-        <p className="mt-5 text-[15px] text-gray-800 dark:text-gray-200 leading-relaxed">
-          {profileUser.bio}
-        </p>
-
-        <div className="mt-5 pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between flex-wrap gap-3">
-          <div className="flex items-center gap-2.5 flex-wrap text-sm font-medium text-gray-700 dark:text-gray-300">
-            {profileUser.xHandle && (
-              <span className="px-3 py-1 rounded-lg bg-gray-100 dark:bg-gray-800">
-                X {profileUser.xHandle}
-              </span>
-            )}
-            {profileUser.instaHandle && (
-              <span className="px-3 py-1 rounded-lg bg-gray-100 dark:bg-gray-800">
-                Instagram {profileUser.instaHandle}
-              </span>
-            )}
-            {profileUser.openChatUrl && (
-              <a
-                href={profileUser.openChatUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-gray-100 dark:bg-gray-800 hover:underline"
-              >
-                오픈채팅 <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
+              )}
+            </div>
           </div>
 
-          {!isMe && <ReportButton targetLabel={`@${profileUser.handle}`} />}
+          <p className="mt-4 text-[14.5px] text-[var(--ink)] leading-relaxed">
+            {profileUser.bio}
+          </p>
+
+          <div className="mt-4 pt-4 border-t border-[var(--line)] flex items-center justify-between flex-wrap gap-3">
+            <div className="flex items-center gap-2 flex-wrap text-xs font-medium text-[var(--sub)]">
+              {profileUser.xHandle && (
+                <span className="px-2.5 py-1 rounded-md bg-[var(--quiet)]">
+                  X {profileUser.xHandle}
+                </span>
+              )}
+              {profileUser.instaHandle && (
+                <span className="px-2.5 py-1 rounded-md bg-[var(--quiet)]">
+                  Instagram {profileUser.instaHandle}
+                </span>
+              )}
+              {profileUser.openChatUrl && (
+                <a
+                  href={profileUser.openChatUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--quiet)] hover:text-[var(--ink)]"
+                >
+                  오픈채팅 <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+            </div>
+
+            {!isMe && <ReportButton targetLabel={`@${profileUser.handle}`} />}
+          </div>
         </div>
       </section>
 
-      {/* Manner Temp & Tendency Sheet */}
-      <section className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <div className="rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-6 space-y-4">
+      {/* Manner Temp & Tendency */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="cm-panel p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <span className="text-base font-bold flex items-center gap-1.5">
-              <Flame className="w-4 h-4 text-orange-500" />
+            <span className="text-[15px] font-bold text-[var(--ink)] flex items-center gap-1.5">
+              <Flame className="w-4 h-4 text-amber-500" />
               매너온도
             </span>
             <MannerTempPill temp={profileUser.mannerTemp} />
           </div>
 
           <div>
-            <div className="flex justify-between text-xs text-gray-500 mb-1.5">
+            <div className="tnum flex justify-between text-xs text-[var(--muted)] mb-1.5">
               <span>기본 36.5°C</span>
-              <span className="font-semibold text-gray-900 dark:text-white">
+              <span className="font-semibold text-[var(--ink)]">
                 현재 {profileUser.mannerTemp.toFixed(1)}°C
               </span>
             </div>
-            <div className="h-2 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
+            <div className="h-2 rounded-full bg-[var(--quiet)] overflow-hidden">
               <div
-                className="h-full rounded-full bg-indigo-600"
+                className="h-full rounded-full bg-[var(--accent)]"
                 style={{ width: `${tempPercent}%` }}
               />
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="divide-y divide-[var(--line)]">
             {profileUser.mannerBadges.map((b) => (
               <div
                 key={b.label}
-                className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-[#111318] text-sm"
+                className="py-2.5 first:pt-1 last:pb-0 flex items-center justify-between text-[13.5px]"
               >
-                <span className="font-medium text-gray-800 dark:text-gray-200">
-                  {b.label}
-                </span>
-                <span className="font-bold text-indigo-600 dark:text-indigo-400">
+                <span className="text-[var(--ink)]">{b.label}</span>
+                <span className="tnum font-bold text-[var(--accent)]">
                   {b.count}회
                 </span>
               </div>
@@ -276,68 +294,109 @@ export default function UserHandleProfilePage({
           </div>
         </div>
 
-        <div className="rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-6 space-y-4">
-          <h2 className="text-base font-bold">코스친소 성향표</h2>
-          <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-[#111318] px-4 py-3 rounded-xl border border-gray-100 dark:border-gray-800">
+        <div className="cm-panel p-5 sm:p-6 space-y-3.5">
+          <h2 className="text-[15px] font-bold text-[var(--ink)]">
+            코스친소 성향표
+          </h2>
+          <p className="text-sm font-semibold text-[var(--ink)] leading-snug">
             {profileUser.tendency.headline}
           </p>
 
-          <div className="text-sm space-y-3">
+          <dl className="pt-2 border-t border-[var(--line)] text-[13.5px] space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-gray-500">추구 스타일</span>
-              <span className="font-semibold">
+              <dt className="text-[var(--muted)]">추구 스타일</dt>
+              <dd className="font-semibold text-[var(--ink)]">
                 {profileUser.tendency.playStyle}
-              </span>
+              </dd>
             </div>
             <div>
-              <span className="text-gray-500 block mb-1.5">주력 장르</span>
-              <div className="flex flex-wrap gap-1.5">
+              <dt className="text-[var(--muted)] mb-1.5">주력 장르</dt>
+              <dd className="flex flex-wrap gap-1.5">
                 {profileUser.mainGenres.map((g) => (
                   <span
                     key={g}
-                    className="px-2.5 py-1 rounded-md bg-gray-100 dark:bg-gray-800 text-[13px] font-medium"
+                    className="px-2.5 py-0.5 rounded-md bg-[var(--quiet)] text-xs font-medium text-[var(--ink)]"
                   >
                     {g}
                   </span>
                 ))}
-              </div>
+              </dd>
             </div>
-            <div className="pt-2 border-t border-gray-100 dark:border-gray-800">
-              <span className="text-gray-500 block mb-1">참고 · 주의 안내</span>
-              <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
+            <div className="pt-2 border-t border-[var(--line)]">
+              <dt className="text-[var(--muted)] mb-1">참고 · 주의 안내</dt>
+              <dd className="text-[var(--sub)] leading-relaxed">
                 {profileUser.tendency.avoidNotes}
-              </p>
+              </dd>
             </div>
-          </div>
+          </dl>
         </div>
       </section>
+
+      {/* Representative Photography Showcase (Real Images Only) */}
+      {profileUser.showcasePhotos.some((p) => p.imageUrl) && (
+        <section className="space-y-3">
+          <h2 className="font-bold text-base text-[var(--ink)]">
+            대표 촬영 · 작업 갤러리
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {profileUser.showcasePhotos
+              .filter((p) => p.imageUrl)
+              .map((photo, idx) => (
+                <figure key={idx} className="cm-panel overflow-hidden">
+                  <div className="relative aspect-[16/10] bg-[var(--quiet)]">
+                    <Image
+                      src={photo.imageUrl!}
+                      alt={photo.title}
+                      fill
+                      sizes="(max-width: 640px) 100vw, 440px"
+                      className="object-cover"
+                    />
+                  </div>
+                  <figcaption className="p-4">
+                    <span className="text-xs font-semibold text-[var(--accent)]">
+                      {photo.genre}
+                    </span>
+                    <p className="font-bold text-sm text-[var(--ink)] mt-0.5">
+                      {photo.title}
+                    </p>
+                    <p className="text-xs text-[var(--sub)] mt-0.5">
+                      {photo.caption}
+                    </p>
+                  </figcaption>
+                </figure>
+              ))}
+          </div>
+        </section>
+      )}
 
       {/* Active Pro Portfolios */}
       {userPros.length > 0 && (
         <section className="space-y-3">
-          <h2 className="font-bold text-lg">운영 중인 전문 영업 프로필</h2>
+          <h2 className="font-bold text-base text-[var(--ink)]">
+            운영 중인 영업 프로필
+          </h2>
           {userPros.map((pro) => {
             const meta = PRO_CATEGORY_META[pro.category];
             return (
               <Link
                 key={pro.id}
                 href={`/pro/${pro.category}`}
-                className="block rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-6 hover:border-indigo-400 transition-colors"
+                className="cm-panel p-5 flex items-center justify-between gap-4 hover:border-[var(--line-strong)] transition-colors"
               >
-                <div className="flex items-center justify-between">
-                  <span
-                    className={`px-2.5 py-1 rounded-lg text-[13px] font-semibold border ${meta.badgeClass}`}
-                  >
+                <div className="min-w-0">
+                  <span className="text-xs font-bold text-[var(--accent)]">
                     {meta.shortLabel}
                   </span>
-                  <span className="font-bold text-base text-gray-950 dark:text-white">
-                    {pro.basePriceLabel}
-                  </span>
+                  <h3 className="font-bold text-[15px] text-[var(--ink)] mt-1 truncate">
+                    {pro.title}
+                  </h3>
+                  <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium mt-1">
+                    {pro.availableDatesLabel}
+                  </p>
                 </div>
-                <h3 className="font-bold text-[17px] mt-3">{pro.title}</h3>
-                <p className="text-sm text-emerald-700 dark:text-emerald-400 font-medium mt-1.5">
-                  예약 가능: {pro.availableDatesLabel}
-                </p>
+                <span className="tnum font-extrabold text-[15px] text-[var(--ink)] shrink-0">
+                  {pro.basePriceLabel}
+                </span>
               </Link>
             );
           })}
@@ -347,7 +406,9 @@ export default function UserHandleProfilePage({
       {/* Hosted Team Cosplays */}
       {userTeams.length > 0 && (
         <section className="space-y-3">
-          <h2 className="font-bold text-lg">모집 중인 팀코</h2>
+          <h2 className="font-bold text-base text-[var(--ink)]">
+            모집 중인 팀코
+          </h2>
           <div className="grid grid-cols-1 gap-4">
             {userTeams.map((post) => (
               <TeamCard key={post.id} post={post} />
