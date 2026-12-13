@@ -1,6 +1,7 @@
 "use client";
 
 import React, { use, useState } from "react";
+import { TeamCover } from "@/components/TeamCard";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -77,6 +78,7 @@ export default function TeamDetailPage({
           {/* Left 8 Cols: Description + Structured Slot List */}
           <div className="lg:col-span-8 space-y-5">
             <div className="cm-panel p-6 sm:p-7">
+              <div className="detail-cover"><TeamCover post={post} /></div>
               <div className="flex items-center gap-2 flex-wrap text-[13px] font-semibold">
                 <span className="px-2.5 py-0.5 rounded-md bg-[var(--wash)] text-[var(--accent)] font-bold">
                   {post.genre}

@@ -79,10 +79,10 @@ export default function AccountPromoPage() {
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
         <div>
           <h1 className="text-2xl font-bold text-[var(--ink)] tracking-tight">
-            코스친소 · 계정 홍보
+            코스친소
           </h1>
           <p className="text-sm text-[var(--sub)] mt-1">
-            성향과 주력 장르로 잘 맞는 코스어·작업자를 찾고 내 고유 프로필 링크를 홍보하세요.
+            같은 작품을 좋아하는 코스어와 작업자를 만나보세요.
           </p>
         </div>
 
@@ -173,7 +173,7 @@ export default function AccountPromoPage() {
       </div>
 
       {/* Cards Grid (Flat hierarchy, zero card-ception) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
         {filteredUsers.map((user) => {
           const isLocked = user.visibility === "members_only" && !isLoggedIn;
 
@@ -206,7 +206,7 @@ export default function AccountPromoPage() {
                         caption: featuredPhoto.caption,
                       })
                     }
-                    className="relative aspect-[16/10] w-full bg-[var(--quiet)] overflow-hidden group block text-left"
+                    className="relative aspect-[4/3] w-full bg-[var(--quiet)] overflow-hidden group block text-left"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
