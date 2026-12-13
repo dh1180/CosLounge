@@ -43,11 +43,13 @@ export interface CosUser {
   bumpedAt: string;
   tendency: UserTendency;
   showcasePhotos: {
+    id?: string;
     title: string;
     genre: string;
     gradient: string;
     imageUrl?: string;
     caption: string;
+    createdAt?: string;
   }[];
 }
 
@@ -156,8 +158,12 @@ export interface CommunityPost {
   thumbnailGradient?: string;
   thumbnailLabel?: string;
   imageUrl?: string;
+  imageUrls?: string[];
   likeCount: number;
   likedByMe?: boolean;
+  repostCount?: number;
+  repostedByMe?: boolean;
+  bookmarkedByMe?: boolean;
   visibility: VisibilityMode;
   createdAt: string;
   comments: CommunityComment[];

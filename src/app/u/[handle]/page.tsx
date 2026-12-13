@@ -1,6 +1,6 @@
 "use client";
 
-import React, { use } from "react";
+import React, { use, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -9,9 +9,12 @@ import {
   ExternalLink,
   Flame,
   Globe,
+  ImagePlus,
   Lock,
   MapPin,
   MessageCircle,
+  Trash2,
+  X,
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { PRO_CATEGORY_META, ROLE_LABEL_MAP } from "@/lib/types";
@@ -23,6 +26,14 @@ import {
   XVerifiedBadge,
 } from "@/components/UserBadges";
 import { TeamCard } from "@/components/TeamCard";
+import { ImageLightbox } from "@/components/ImageLightbox";
+
+const PRESET_SAMPLES = [
+  { label: "오페라 스튜디오", url: "/images/gallery-opera.jpg" },
+  { label: "루프탑 스냅", url: "/images/gallery-rooftop.jpg" },
+  { label: "메이크업 작업", url: "/images/pro-makeup.jpg" },
+  { label: "가발 세팅", url: "/images/pro-wig.jpg" },
+];
 
 export default function UserHandleProfilePage({
   params,
@@ -31,6 +42,7 @@ export default function UserHandleProfilePage({
 }) {
   const { handle } = use(params);
   const cleanHandle = decodeURIComponent(handle).replace(/^@/, "");
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const {
     isLoggedIn,
@@ -40,9 +52,25 @@ export default function UserHandleProfilePage({
     proProfiles,
     bumpUserPromo,
     updateUserVisibility,
+    addUserPortfolioPhoto,
+    removeUserPortfolioPhoto,
     openApplicationModal,
     showToast,
   } = useCosMeet();
+
+  const [activeTab, setActiveTab] = useState<"portfolio" | "about" | "activity">(
+    "portfolio"
+  );
+  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+
+  // Upload portfolio modal state
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [photoTitle, setPhotoTitle] = useState("");
+  const [photoGenre, setPhotoGenre] = useState("");
+  const [photoCaption, setPhotoCaption] = useState("");
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState(
+    "/images/gallery-opera.jpg"
+  );
 
   const profileUser = getUserByHandle(cleanHandle);
 
@@ -73,10 +101,40 @@ export default function UserHandleProfilePage({
     (p) => p.userHandle === profileUser.handle
   );
 
+  const portfolioPhotos = profileUser.showcasePhotos.filter((p) => p.imageUrl);
+
   const coverUrl =
-    profileUser.showcasePhotos.find((p) => p.imageUrl)?.imageUrl ||
+    portfolioPhotos[0]?.imageUrl ||
     userPros.find((p) => p.coverImage)?.coverImage ||
     "/images/gallery-rooftop.jpg";
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setPhotoPreviewUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleUploadSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!photoTitle.trim() || !photoPreviewUrl) return;
+    addUserPortfolioPhoto(profileUser.handle, {
+      title: photoTitle.trim(),
+      genre: photoGenre.trim() || "포트폴리오",
+      caption: photoCaption.trim(),
+      imageUrl: photoPreviewUrl,
+    });
+    setUploadOpen(false);
+    setPhotoTitle("");
+    setPhotoGenre("");
+    setPhotoCaption("");
+    setActiveTab("portfolio");
+  };
 
   const handleCopyProfileLink = async () => {
     const url = `${window.location.origin}/@${profileUser.handle}`;
@@ -105,7 +163,7 @@ export default function UserHandleProfilePage({
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      {/* Postype-style Editorial Profile Header */}
+      {/* Editorial Profile Header */}
       <section className="cm-panel overflow-hidden">
         <div className="relative h-36 sm:h-44 bg-[var(--quiet)]">
           <Image
@@ -251,170 +309,419 @@ export default function UserHandleProfilePage({
             {!isMe && <ReportButton targetLabel={`@${profileUser.handle}`} />}
           </div>
         </div>
-      </section>
 
-      {/* Manner Temp & Tendency */}
-      <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="cm-panel p-5 sm:p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <span className="text-[15px] font-bold text-[var(--ink)] flex items-center gap-1.5">
-              <Flame className="w-4 h-4 text-[var(--accent)]" />
-              매너온도
+        {/* Profile Sub-Navigation Tabs (X / Postype Style) */}
+        <div className="px-6 border-t border-[var(--line)] flex items-center gap-6 overflow-x-auto no-scrollbar">
+          <button
+            type="button"
+            onClick={() => setActiveTab("portfolio")}
+            className={`py-3.5 text-sm font-semibold border-b-2 transition-colors shrink-0 ${
+              activeTab === "portfolio"
+                ? "border-[var(--ink)] text-[var(--ink)] font-bold"
+                : "border-transparent text-[var(--sub)] hover:text-[var(--ink)]"
+            }`}
+          >
+            포트폴리오 · 사진{" "}
+            <span className="tnum text-xs text-[var(--muted)] ml-1">
+              {portfolioPhotos.length}
             </span>
-            <MannerTempPill temp={profileUser.mannerTemp} />
-          </div>
-
-          <div>
-            <div className="tnum flex justify-between text-xs text-[var(--muted)] mb-1.5">
-              <span>기본 36.5°C</span>
-              <span className="font-semibold text-[var(--ink)]">
-                현재 {profileUser.mannerTemp.toFixed(1)}°C
-              </span>
-            </div>
-            <div className="h-2 rounded-full bg-[var(--quiet)] overflow-hidden">
-              <div
-                className="h-full rounded-full bg-[var(--accent)]"
-                style={{ width: `${tempPercent}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="divide-y divide-[var(--line)]">
-            {profileUser.mannerBadges.map((b) => (
-              <div
-                key={b.label}
-                className="py-2.5 first:pt-1 last:pb-0 flex items-center justify-between text-[13.5px]"
-              >
-                <span className="text-[var(--ink)]">{b.label}</span>
-                <span className="tnum font-bold text-[var(--accent)]">
-                  {b.count}회
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="cm-panel p-5 sm:p-6 space-y-3.5">
-          <h2 className="text-[15px] font-bold text-[var(--ink)]">
-            코스친소 성향표
-          </h2>
-          <p className="text-sm font-semibold text-[var(--ink)] leading-snug">
-            {profileUser.tendency.headline}
-          </p>
-
-          <dl className="pt-2 border-t border-[var(--line)] text-[13.5px] space-y-2.5">
-            <div className="flex items-center justify-between">
-              <dt className="text-[var(--muted)]">추구 스타일</dt>
-              <dd className="font-semibold text-[var(--ink)]">
-                {profileUser.tendency.playStyle}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[var(--muted)] mb-1.5">주력 장르</dt>
-              <dd className="flex flex-wrap gap-1.5">
-                {profileUser.mainGenres.map((g) => (
-                  <span
-                    key={g}
-                    className="px-2.5 py-0.5 rounded-md bg-[var(--quiet)] text-xs font-medium text-[var(--ink)]"
-                  >
-                    {g}
-                  </span>
-                ))}
-              </dd>
-            </div>
-            <div className="pt-2 border-t border-[var(--line)]">
-              <dt className="text-[var(--muted)] mb-1">참고 · 주의 안내</dt>
-              <dd className="text-[var(--sub)] leading-relaxed">
-                {profileUser.tendency.avoidNotes}
-              </dd>
-            </div>
-          </dl>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("about")}
+            className={`py-3.5 text-sm font-semibold border-b-2 transition-colors shrink-0 ${
+              activeTab === "about"
+                ? "border-[var(--ink)] text-[var(--ink)] font-bold"
+                : "border-transparent text-[var(--sub)] hover:text-[var(--ink)]"
+            }`}
+          >
+            성향표 · 매너온도
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("activity")}
+            className={`py-3.5 text-sm font-semibold border-b-2 transition-colors shrink-0 ${
+              activeTab === "activity"
+                ? "border-[var(--ink)] text-[var(--ink)] font-bold"
+                : "border-transparent text-[var(--sub)] hover:text-[var(--ink)]"
+            }`}
+          >
+            모집 팀코 · 작업자 프로필{" "}
+            <span className="tnum text-xs text-[var(--muted)] ml-1">
+              {userTeams.length + userPros.length}
+            </span>
+          </button>
         </div>
       </section>
 
-      {/* Representative Photography Showcase (Real Images Only) */}
-      {profileUser.showcasePhotos.some((p) => p.imageUrl) && (
-        <section className="space-y-3">
-          <h2 className="font-bold text-base text-[var(--ink)]">
-            대표 촬영 · 작업 갤러리
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {profileUser.showcasePhotos
-              .filter((p) => p.imageUrl)
-              .map((photo, idx) => (
-                <figure key={idx} className="cm-panel overflow-hidden">
-                  <div className="relative aspect-[16/10] bg-[var(--quiet)]">
-                    <Image
+      {/* TAB 1: Portfolio & Photo Gallery (With Live Uploader + Lightbox) */}
+      {activeTab === "portfolio" && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-bold text-base text-[var(--ink)]">
+                포트폴리오 · 작업물 갤러리
+              </h2>
+              <p className="text-xs text-[var(--sub)] mt-0.5">
+                사진을 클릭하면 큰 화면으로 자세히 볼 수 있습니다.
+              </p>
+            </div>
+
+            {isMe && (
+              <button
+                type="button"
+                onClick={() => setUploadOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold shrink-0 transition-colors"
+              >
+                <ImagePlus className="w-4 h-4" />
+                작업물 · 사진 올리기
+              </button>
+            )}
+          </div>
+
+          {portfolioPhotos.length === 0 ? (
+            <div className="cm-panel p-12 text-center space-y-3">
+              <p className="text-sm text-[var(--sub)]">
+                아직 등록된 작업물이나 코스프레 사진이 없습니다.
+              </p>
+              {isMe && (
+                <button
+                  type="button"
+                  onClick={() => setUploadOpen(true)}
+                  className="px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--surface)] text-xs font-semibold"
+                >
+                  첫 포트폴리오 사진 올리기
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {portfolioPhotos.map((photo, idx) => (
+                <figure
+                  key={photo.id || idx}
+                  className="cm-panel overflow-hidden group flex flex-col"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setLightboxIdx(idx)}
+                    className="relative aspect-[4/3] bg-[var(--quiet)] overflow-hidden text-left w-full"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
                       src={photo.imageUrl!}
                       alt={photo.title}
-                      fill
-                      sizes="(max-width: 640px) 100vw, 440px"
-                      className="object-cover"
+                      className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                     />
-                  </div>
-                  <figcaption className="p-4">
-                    <span className="text-xs font-semibold text-[var(--accent)]">
-                      {photo.genre}
-                    </span>
-                    <p className="font-bold text-sm text-[var(--ink)] mt-0.5">
-                      {photo.title}
-                    </p>
-                    <p className="text-xs text-[var(--sub)] mt-0.5">
-                      {photo.caption}
-                    </p>
+                  </button>
+                  <figcaption className="p-3.5 flex items-start justify-between gap-2 flex-1">
+                    <div className="min-w-0">
+                      <span className="text-[11px] font-bold text-[var(--accent)]">
+                        {photo.genre}
+                      </span>
+                      <p className="font-bold text-sm text-[var(--ink)] mt-0.5 line-clamp-1">
+                        {photo.title}
+                      </p>
+                      {photo.caption && (
+                        <p className="text-xs text-[var(--sub)] mt-0.5 line-clamp-1">
+                          {photo.caption}
+                        </p>
+                      )}
+                    </div>
+                    {isMe && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          removeUserPortfolioPhoto(profileUser.handle, idx)
+                        }
+                        title="삭제"
+                        className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--accent)] shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </figcaption>
                 </figure>
               ))}
-          </div>
+            </div>
+          )}
         </section>
       )}
 
-      {/* Active Pro Portfolios */}
-      {userPros.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="font-bold text-base text-[var(--ink)]">
-            작업자 프로필
-          </h2>
-          {userPros.map((pro) => {
-            const meta = PRO_CATEGORY_META[pro.category];
-            return (
-              <Link
-                key={pro.id}
-                href={`/pro/${pro.category}`}
-                className="cm-panel p-5 flex items-center justify-between gap-4 hover:border-[var(--line-strong)] transition-colors"
-              >
-                <div className="min-w-0">
-                  <span className="text-xs font-bold text-[var(--accent)]">
-                    {meta.shortLabel}
-                  </span>
-                  <h3 className="font-bold text-[15px] text-[var(--ink)] mt-1 truncate">
-                    {pro.title}
-                  </h3>
-                  <p className="text-xs text-[var(--sub)] font-medium mt-1">
-                    {pro.availableDatesLabel}
-                  </p>
-                </div>
-                <span className="tnum font-extrabold text-[15px] text-[var(--ink)] shrink-0">
-                  {pro.basePriceLabel}
+      {/* TAB 2: Tendency & Manner Temp */}
+      {activeTab === "about" && (
+        <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="cm-panel p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[15px] font-bold text-[var(--ink)] flex items-center gap-1.5">
+                <Flame className="w-4 h-4 text-[var(--accent)]" />
+                매너온도
+              </span>
+              <MannerTempPill temp={profileUser.mannerTemp} />
+            </div>
+
+            <div>
+              <div className="tnum flex justify-between text-xs text-[var(--muted)] mb-1.5">
+                <span>기본 36.5°C</span>
+                <span className="font-semibold text-[var(--ink)]">
+                  현재 {profileUser.mannerTemp.toFixed(1)}°C
                 </span>
-              </Link>
-            );
-          })}
+              </div>
+              <div className="h-2 rounded-full bg-[var(--quiet)] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[var(--accent)]"
+                  style={{ width: `${tempPercent}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="divide-y divide-[var(--line)]">
+              {profileUser.mannerBadges.map((b) => (
+                <div
+                  key={b.label}
+                  className="py-2.5 first:pt-1 last:pb-0 flex items-center justify-between text-[13.5px]"
+                >
+                  <span className="text-[var(--ink)]">{b.label}</span>
+                  <span className="tnum font-bold text-[var(--accent)]">
+                    {b.count}회
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="cm-panel p-5 sm:p-6 space-y-3.5">
+            <h2 className="text-[15px] font-bold text-[var(--ink)]">
+              코스친소 성향표
+            </h2>
+            <p className="text-sm font-semibold text-[var(--ink)] leading-snug">
+              {profileUser.tendency.headline}
+            </p>
+
+            <dl className="pt-2 border-t border-[var(--line)] text-[13.5px] space-y-2.5">
+              <div className="flex items-center justify-between">
+                <dt className="text-[var(--muted)]">추구 스타일</dt>
+                <dd className="font-semibold text-[var(--ink)]">
+                  {profileUser.tendency.playStyle}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[var(--muted)] mb-1.5">주력 장르</dt>
+                <dd className="flex flex-wrap gap-1.5">
+                  {profileUser.mainGenres.map((g) => (
+                    <span
+                      key={g}
+                      className="px-2.5 py-0.5 rounded-md bg-[var(--quiet)] text-xs font-medium text-[var(--ink)]"
+                    >
+                      {g}
+                    </span>
+                  ))}
+                </dd>
+              </div>
+              <div className="pt-2 border-t border-[var(--line)]">
+                <dt className="text-[var(--muted)] mb-1">참고 · 주의 안내</dt>
+                <dd className="text-[var(--sub)] leading-relaxed">
+                  {profileUser.tendency.avoidNotes}
+                </dd>
+              </div>
+            </dl>
+          </div>
         </section>
       )}
 
-      {/* Hosted Team Cosplays */}
-      {userTeams.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="font-bold text-base text-[var(--ink)]">
-            모집 중인 팀코
-          </h2>
-          <div className="grid grid-cols-1 gap-4">
-            {userTeams.map((post) => (
-              <TeamCard key={post.id} post={post} />
-            ))}
+      {/* TAB 3: Hosted Teams & Pro Profiles */}
+      {activeTab === "activity" && (
+        <div className="space-y-6">
+          {userPros.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="font-bold text-base text-[var(--ink)]">
+                작업자 프로필
+              </h2>
+              {userPros.map((pro) => {
+                const meta = PRO_CATEGORY_META[pro.category];
+                return (
+                  <Link
+                    key={pro.id}
+                    href={`/pro/${pro.category}`}
+                    className="cm-panel p-5 flex items-center justify-between gap-4 hover:border-[var(--line-strong)] transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <span className="text-xs font-bold text-[var(--accent)]">
+                        {meta.shortLabel}
+                      </span>
+                      <h3 className="font-bold text-[15px] text-[var(--ink)] mt-1 truncate">
+                        {pro.title}
+                      </h3>
+                      <p className="text-xs text-[var(--sub)] font-medium mt-1">
+                        {pro.availableDatesLabel}
+                      </p>
+                    </div>
+                    <span className="tnum font-extrabold text-[15px] text-[var(--ink)] shrink-0">
+                      {pro.basePriceLabel}
+                    </span>
+                  </Link>
+                );
+              })}
+            </section>
+          )}
+
+          {userTeams.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="font-bold text-base text-[var(--ink)]">
+                모집 중인 팀코
+              </h2>
+              <div className="grid grid-cols-1 gap-4">
+                {userTeams.map((post) => (
+                  <TeamCard key={post.id} post={post} />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {userPros.length === 0 && userTeams.length === 0 && (
+            <div className="cm-panel p-10 text-center text-sm text-[var(--sub)]">
+              현재 진행 중인 팀코나 작업자 프로필이 없습니다.
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Upload Portfolio Photo Modal */}
+      {uploadOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto">
+          <div className="w-full max-w-lg rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-6 sm:p-7 shadow-2xl my-8">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-[var(--ink)]">
+                프로필 포트폴리오 · 사진 올리기
+              </h3>
+              <button
+                type="button"
+                onClick={() => setUploadOpen(false)}
+                className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)]"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleUploadSubmit} className="mt-5 space-y-4">
+              {/* Preview + Local File Picker */}
+              <div>
+                <div className="relative aspect-[16/10] rounded-xl overflow-hidden bg-[var(--quiet)] border border-[var(--line)]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={photoPreviewUrl}
+                    alt="미리보기"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="mt-2.5 flex items-center justify-between gap-2 flex-wrap">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleFileChange}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--line-strong)] hover:bg-[var(--quiet)] text-xs font-semibold text-[var(--ink)]"
+                  >
+                    <ImagePlus className="w-3.5 h-3.5 text-[var(--accent)]" />
+                    내 기기에서 사진 선택
+                  </button>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {PRESET_SAMPLES.map((s) => (
+                      <button
+                        key={s.url}
+                        type="button"
+                        onClick={() => setPhotoPreviewUrl(s.url)}
+                        className={`px-2 py-1 rounded-md text-[11px] font-semibold border ${
+                          photoPreviewUrl === s.url
+                            ? "border-[var(--accent)] bg-[var(--wash)] text-[var(--accent)]"
+                            : "border-[var(--line)] text-[var(--sub)]"
+                        }`}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--sub)] mb-1">
+                    작업물 / 사진 제목
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={photoTitle}
+                    onChange={(e) => setPhotoTitle(e.target.value)}
+                    placeholder="예: 푸리나 오페라 스튜디오 선행컷"
+                    className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--sub)] mb-1">
+                    작품명 / 분야 태그
+                  </label>
+                  <input
+                    type="text"
+                    value={photoGenre}
+                    onChange={(e) => setPhotoGenre(e.target.value)}
+                    placeholder="예: 원신, 메이크업, 가발 세팅"
+                    className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--sub)] mb-1">
+                  설명 · 크레딧 (선택)
+                </label>
+                <input
+                  type="text"
+                  value={photoCaption}
+                  onChange={(e) => setPhotoCaption(e.target.value)}
+                  placeholder="예: Photo by @lumen_snap · 홍대 자연광 스튜디오"
+                  className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2 text-sm"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setUploadOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-[var(--line-strong)] text-sm font-semibold"
+                >
+                  취소
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-semibold"
+                >
+                  포트폴리오에 올리기
+                </button>
+              </div>
+            </form>
           </div>
-        </section>
+        </div>
+      )}
+
+      {/* Fullscreen Lightbox Viewer */}
+      {lightboxIdx !== null && (
+        <ImageLightbox
+          items={portfolioPhotos.map((p) => ({
+            imageUrl: p.imageUrl!,
+            title: p.title,
+            genre: p.genre,
+            caption: p.caption,
+          }))}
+          index={lightboxIdx}
+          onChangeIndex={setLightboxIdx}
+          onClose={() => setLightboxIdx(null)}
+        />
       )}
     </div>
   );

@@ -1,405 +1,687 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import {
+  Bookmark,
+  Globe,
+  Hash,
   Heart,
+  ImagePlus,
+  Lock,
   MessageCircle,
-  Plus,
+  Repeat2,
   Send,
+  Share2,
   X,
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
-import { CommunityBoardType, VisibilityMode } from "@/lib/types";
+import { CommunityBoardType, ROLE_LABEL_MAP, VisibilityMode } from "@/lib/types";
 import {
   MembersOnlyLockCard,
   ReportButton,
-  UserInlineCard,
+  UserAvatar,
+  XVerifiedBadge,
 } from "@/components/UserBadges";
+import { ImageLightbox, LightboxItem } from "@/components/ImageLightbox";
 
-const BOARD_TABS: { key: "all" | CommunityBoardType; label: string }[] = [
-  { key: "all", label: "전체" },
-  { key: "gallery", label: "코스 갤러리" },
+const FEED_TABS: { key: "all" | CommunityBoardType; label: string }[] = [
+  { key: "all", label: "추천" },
+  { key: "gallery", label: "코스 사진" },
   { key: "tips", label: "질문 · 팁" },
   { key: "review", label: "행사 후기" },
-  { key: "free", label: "자유 수다" },
+  { key: "free", label: "자유" },
 ];
 
 export default function CommunityPage() {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const {
     isLoggedIn,
+    currentUser,
     setLoginModalOpen,
+    users,
     communityPosts,
     getUserByHandle,
     createCommunityPost,
     toggleCommunityLike,
+    toggleCommunityRepost,
+    toggleCommunityBookmark,
     addCommunityComment,
+    showToast,
   } = useCosMeet();
 
   const [boardFilter, setBoardFilter] = useState<"all" | CommunityBoardType>(
     "all"
   );
-  const [openCommentsId, setOpenCommentsId] = useState<string | null>("cm-1");
-  const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>(
-    {}
-  );
+  const [activeTag, setActiveTag] = useState<string | null>(null);
+  const [openThreadId, setOpenThreadId] = useState<string | null>("cm-1");
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
 
-  const [writeOpen, setWriteOpen] = useState(false);
-  const [board, setBoard] = useState<CommunityBoardType>("free");
-  const [title, setTitle] = useState("");
-  const [content, setContent] = useState("");
-  const [tagsText, setTagsText] = useState("");
-  const [visibility, setVisibility] = useState<VisibilityMode>("public");
+  // Inline X-style Composer state
+  const [composerText, setComposerText] = useState("");
+  const [composerBoard, setComposerBoard] =
+    useState<CommunityBoardType>("gallery");
+  const [composerVisibility, setComposerVisibility] =
+    useState<VisibilityMode>("public");
+  const [attachedImages, setAttachedImages] = useState<string[]>([]);
 
-  const filteredPosts = communityPosts.filter((p) =>
-    boardFilter === "all" ? true : p.board === boardFilter
-  );
+  // Lightbox state
+  const [lightboxItems, setLightboxItems] = useState<LightboxItem[]>([]);
+  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
 
-  const handleWriteSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const parsedTags = tagsText
-      .split(",")
-      .map((t) => t.trim().replace(/^#/, ""))
-      .filter(Boolean);
-    createCommunityPost({
-      board,
-      title,
-      content,
-      tags: parsedTags.length > 0 ? parsedTags : ["코스밋"],
-      visibility,
+  // Compute trending hashtags from posts
+  const tagCounts = new Map<string, number>();
+  communityPosts.forEach((p) => {
+    p.tags.forEach((t) => {
+      tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
     });
-    setWriteOpen(false);
-    setTitle("");
-    setContent("");
-    setTagsText("");
+  });
+  const trendingTags = Array.from(tagCounts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6);
+
+  const filteredPosts = communityPosts.filter((p) => {
+    if (boardFilter !== "all" && p.board !== boardFilter) return false;
+    if (activeTag && !p.tags.includes(activeTag)) return false;
+    return true;
+  });
+
+  const handleAttachFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []).slice(
+      0,
+      4 - attachedImages.length
+    );
+    files.forEach((file) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === "string") {
+          setAttachedImages((prev) =>
+            prev.length < 4 ? [...prev, reader.result as string] : prev
+          );
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+    e.target.value = "";
+  };
+
+  const handlePublish = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isLoggedIn) {
+      setLoginModalOpen(true);
+      return;
+    }
+    const trimmed = composerText.trim();
+    if (!trimmed && attachedImages.length === 0) return;
+
+    const extractedTags = Array.from(
+      trimmed.matchAll(/#([가-힣A-Za-z0-9_]{1,18})/g)
+    ).map((m) => m[1]);
+
+    const lines = trimmed.split(/\r?\n/).filter(Boolean);
+    const title = lines[0]?.slice(0, 60) || "새 코스프레 포스트";
+
+    createCommunityPost({
+      board: attachedImages.length > 0 ? "gallery" : composerBoard,
+      title,
+      content: trimmed,
+      tags: extractedTags.length > 0 ? extractedTags : ["코스밋"],
+      imageUrls: attachedImages,
+      visibility: composerVisibility,
+    });
+
+    setComposerText("");
+    setAttachedImages([]);
+  };
+
+  const openPostMediaLightbox = (
+    images: string[],
+    clickedIndex: number,
+    title: string
+  ) => {
+    setLightboxItems(
+      images.map((url) => ({
+        imageUrl: url,
+        title,
+      }))
+    );
+    setLightboxIdx(clickedIndex);
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
-        <div>
-          <h1 className="text-2xl font-bold text-[var(--ink)] tracking-tight">
-            커뮤니티
-          </h1>
-          <p className="text-sm text-[var(--sub)] mt-1">
-            촬영본 공유, 메이크업·가발 노하우, 행사장 후기를 자유롭게 나누세요.
-          </p>
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      {/* Main X-Style Timeline Column */}
+      <section className="lg:col-span-8 cm-panel overflow-hidden">
+        {/* Sticky Underline Feed Tabs */}
+        <div className="border-b border-[var(--line)] px-4 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-5">
+            {FEED_TABS.map((tab) => {
+              const active = boardFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setBoardFilter(tab.key)}
+                  className={`py-3.5 text-sm border-b-2 transition-colors shrink-0 ${
+                    active
+                      ? "border-[var(--ink)] text-[var(--ink)] font-bold"
+                      : "border-transparent text-[var(--sub)] hover:text-[var(--ink)] font-medium"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {activeTag && (
+            <button
+              type="button"
+              onClick={() => setActiveTag(null)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--wash)] text-[var(--accent)] text-xs font-bold shrink-0"
+            >
+              #{activeTag}
+              <X className="w-3 h-3" />
+            </button>
+          )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            if (!isLoggedIn) {
-              setLoginModalOpen(true);
-              return;
-            }
-            setWriteOpen(true);
-          }}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-[13.5px] font-semibold shrink-0 transition-colors"
+        {/* Inline X-Style Composer */}
+        <form
+          onSubmit={handlePublish}
+          className="p-4 sm:p-5 border-b border-[var(--line)] flex items-start gap-3"
         >
-          <Plus className="w-4 h-4" />
-          글쓰기
-        </button>
-      </div>
+          <UserAvatar
+            nickname={currentUser?.nickname || "유나"}
+            size="md"
+          />
 
-      {/* Board Category Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-        {BOARD_TABS.map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            onClick={() => setBoardFilter(tab.key)}
-            className={`px-3.5 py-1.5 rounded-lg text-[13px] font-semibold border shrink-0 transition-colors ${
-              boardFilter === tab.key
-                ? "bg-[var(--ink)] text-[var(--surface)] border-[var(--ink)]"
-                : "bg-[var(--surface)] border-[var(--line)] text-[var(--sub)] hover:text-[var(--ink)]"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+          <div className="flex-1 min-w-0">
+            <textarea
+              rows={2}
+              value={composerText}
+              onChange={(e) => setComposerText(e.target.value)}
+              onFocus={() => {
+                if (!isLoggedIn) setLoginModalOpen(true);
+              }}
+              placeholder="코스 사진, 행사 근황, 메이크업·가발 꿀팁을 남겨보세요 (#태그 자동 인식)"
+              className="w-full resize-none bg-transparent text-[15px] text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none leading-relaxed"
+            />
 
-      {/* Editorial Feed */}
-      <div className="space-y-4">
-        {filteredPosts.map((post) => {
-          const author = getUserByHandle(post.authorHandle);
-          const isLocked = post.visibility === "members_only" && !isLoggedIn;
-          const isCommentsOpen = openCommentsId === post.id;
-
-          if (isLocked) {
-            return (
-              <MembersOnlyLockCard
-                key={post.id}
-                label="작성자가 로그인 회원 전용으로 등록한 게시글입니다"
-              />
-            );
-          }
-
-          return (
-            <article key={post.id} className="cm-panel p-6 space-y-4">
-              <div className="flex items-start justify-between gap-3">
-                {author ? (
-                  <UserInlineCard user={author} showAge={false} />
-                ) : (
-                  <span className="text-sm font-semibold">
-                    @{post.authorHandle}
-                  </span>
-                )}
-                <div className="flex items-center gap-3">
-                  <span className="text-xs text-[var(--muted)]">
-                    {post.createdAt}
-                  </span>
-                  <ReportButton targetLabel={post.title} />
-                </div>
-              </div>
-
-              <div>
-                <h2 className="text-[17px] font-bold text-[var(--ink)] leading-snug">
-                  {post.title}
-                </h2>
-                <p className="text-[14.5px] text-[var(--sub)] mt-2 leading-relaxed whitespace-pre-line">
-                  {post.content}
-                </p>
-              </div>
-
-              {post.imageUrl && (
-                <div className="relative aspect-[16/9] rounded-xl overflow-hidden bg-[var(--quiet)] border border-[var(--line)]">
-                  <Image
-                    src={post.imageUrl}
-                    alt={post.title}
-                    fill
-                    sizes="(max-width: 768px) 100vw, 760px"
-                    className="object-cover"
-                  />
-                </div>
-              )}
-
-              <div className="flex items-center justify-between flex-wrap gap-3 pt-3 border-t border-[var(--line)]">
-                <div className="flex flex-wrap gap-1.5 text-xs text-[var(--sub)]">
-                  {post.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="px-2 py-0.5 rounded-md bg-[var(--quiet)] font-medium"
-                    >
-                      #{tag}
-                    </span>
-                  ))}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => toggleCommunityLike(post.id)}
-                    className={`tnum inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-semibold border transition-colors ${
-                      post.likedByMe
-                        ? "bg-[var(--wash)] text-[var(--accent)] border-[var(--accent)]/30"
-                        : "border-[var(--line)] text-[var(--sub)] hover:text-[var(--ink)]"
-                    }`}
+            {/* Attached Multi-Photo Preview Grid */}
+            {attachedImages.length > 0 && (
+              <div
+                className={`mt-2.5 grid gap-2 ${
+                  attachedImages.length === 1 ? "grid-cols-1" : "grid-cols-2"
+                }`}
+              >
+                {attachedImages.map((src, idx) => (
+                  <div
+                    key={idx}
+                    className="relative aspect-[16/10] rounded-xl overflow-hidden border border-[var(--line)] bg-[var(--quiet)]"
                   >
-                    <Heart
-                      className={`w-3.5 h-3.5 ${
-                        post.likedByMe ? "fill-[var(--accent)]" : ""
-                      }`}
-                    />
-                    {post.likeCount}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setOpenCommentsId(isCommentsOpen ? null : post.id)
-                    }
-                    className="tnum inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--line)] text-[13px] font-semibold text-[var(--sub)] hover:text-[var(--ink)] transition-colors"
-                  >
-                    <MessageCircle className="w-3.5 h-3.5" />
-                    댓글 {post.comments.length}
-                  </button>
-                </div>
-              </div>
-
-              {isCommentsOpen && (
-                <div className="pt-4 border-t border-[var(--line)] space-y-3">
-                  {post.comments.length === 0 ? (
-                    <p className="text-[13px] text-[var(--muted)]">
-                      첫 댓글을 남겨보세요.
-                    </p>
-                  ) : (
-                    <div className="divide-y divide-[var(--line)]">
-                      {post.comments.map((c) => {
-                        const cUser = getUserByHandle(c.authorHandle);
-                        return (
-                          <div
-                            key={c.id}
-                            className="py-2.5 first:pt-0 last:pb-0 text-[13.5px] space-y-1"
-                          >
-                            <div className="flex items-center justify-between">
-                              <Link
-                                href={`/@${c.authorHandle}`}
-                                className="font-bold text-[var(--ink)] hover:text-[var(--accent)]"
-                              >
-                                {cUser ? cUser.nickname : `@${c.authorHandle}`}
-                              </Link>
-                              <span className="text-xs text-[var(--muted)]">
-                                {c.createdAt}
-                              </span>
-                            </div>
-                            <p className="text-[var(--sub)] leading-relaxed">
-                              {c.body}
-                            </p>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const draft = commentDrafts[post.id] || "";
-                      if (!draft.trim()) return;
-                      addCommunityComment(post.id, draft.trim());
-                      setCommentDrafts((prev) => ({ ...prev, [post.id]: "" }));
-                    }}
-                    className="flex items-center gap-2 pt-1"
-                  >
-                    <input
-                      type="text"
-                      value={commentDrafts[post.id] || ""}
-                      onChange={(e) =>
-                        setCommentDrafts((prev) => ({
-                          ...prev,
-                          [post.id]: e.target.value,
-                        }))
-                      }
-                      placeholder="댓글을 입력해 주세요"
-                      className="flex-1 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2 text-sm"
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={src}
+                      alt={`첨부 이미지 ${idx + 1}`}
+                      className="w-full h-full object-cover"
                     />
                     <button
-                      type="submit"
-                      className="px-3.5 py-2 rounded-lg bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
+                      type="button"
+                      onClick={() =>
+                        setAttachedImages((prev) =>
+                          prev.filter((_, i) => i !== idx)
+                        )
+                      }
+                      aria-label="이미지 제거"
+                      className="absolute top-2 right-2 p-1 rounded-full bg-black/70 text-white hover:bg-black"
                     >
-                      <Send className="w-3.5 h-3.5" />
-                      등록
+                      <X className="w-3.5 h-3.5" />
                     </button>
-                  </form>
-                </div>
-              )}
-            </article>
-          );
-        })}
-      </div>
-
-      {/* Write Modal */}
-      {writeOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-7 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xl font-bold text-[var(--ink)]">
-                커뮤니티 글 작성
-              </h3>
-              <button
-                onClick={() => setWriteOpen(false)}
-                className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)]"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleWriteSubmit} className="mt-5 space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-semibold mb-1.5">
-                    게시판
-                  </label>
-                  <select
-                    value={board}
-                    onChange={(e) =>
-                      setBoard(e.target.value as CommunityBoardType)
-                    }
-                    className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
-                  >
-                    <option value="free">자유 수다</option>
-                    <option value="gallery">코스 갤러리</option>
-                    <option value="tips">질문 · 팁</option>
-                    <option value="review">행사 후기</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold mb-1.5">
-                    공개 범위
-                  </label>
-                  <select
-                    value={visibility}
-                    onChange={(e) =>
-                      setVisibility(e.target.value as VisibilityMode)
-                    }
-                    className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
-                  >
-                    <option value="public">전체 공개</option>
-                    <option value="members_only">회원만 공개</option>
-                  </select>
-                </div>
+                  </div>
+                ))}
               </div>
+            )}
 
-              <div>
-                <label className="block text-sm font-semibold mb-1.5">
-                  제목
-                </label>
+            {/* Composer Toolbar */}
+            <div className="mt-3 pt-3 border-t border-[var(--line)] flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <input
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleAttachFiles}
+                  className="hidden"
                 />
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold mb-1.5">
-                  내용
-                </label>
-                <textarea
-                  rows={4}
-                  required
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold mb-1.5">
-                  태그 (쉼표 구분)
-                </label>
-                <input
-                  type="text"
-                  value={tagsText}
-                  onChange={(e) => setTagsText(e.target.value)}
-                  placeholder="예: 서코후기, 가발세팅"
-                  className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2.5 pt-2">
                 <button
                   type="button"
-                  onClick={() => setWriteOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-[var(--line-strong)] text-sm font-semibold"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={attachedImages.length >= 4}
+                  title="사진 첨부 (최대 4장)"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-[var(--wash)] text-[var(--accent)] text-xs font-semibold disabled:opacity-40 transition-colors"
                 >
-                  취소
+                  <ImagePlus className="w-4 h-4" />
+                  사진
                 </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-semibold"
+
+                <select
+                  value={composerBoard}
+                  onChange={(e) =>
+                    setComposerBoard(e.target.value as CommunityBoardType)
+                  }
+                  className="px-2.5 py-1.5 rounded-lg bg-[var(--quiet)] text-xs font-semibold text-[var(--sub)]"
                 >
-                  등록하기
+                  <option value="gallery">코스 사진</option>
+                  <option value="tips">질문 · 팁</option>
+                  <option value="review">행사 후기</option>
+                  <option value="free">자유</option>
+                </select>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setComposerVisibility((prev) =>
+                      prev === "public" ? "members_only" : "public"
+                    )
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--quiet)] text-xs font-semibold text-[var(--sub)] hover:text-[var(--ink)]"
+                >
+                  {composerVisibility === "public" ? (
+                    <>
+                      <Globe className="w-3.5 h-3.5" /> 전체 공개
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="w-3.5 h-3.5" /> 회원만
+                    </>
+                  )}
                 </button>
               </div>
-            </form>
+
+              <button
+                type="submit"
+                disabled={!composerText.trim() && attachedImages.length === 0}
+                className="px-4 py-1.5 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-40 text-white text-[13px] font-bold transition-colors"
+              >
+                게시하기
+              </button>
+            </div>
+          </div>
+        </form>
+
+        {/* Continuous Timeline Feed */}
+        <div className="divide-y divide-[var(--line)]">
+          {filteredPosts.length === 0 ? (
+            <div className="p-12 text-center text-sm text-[var(--sub)]">
+              조건에 맞는 포스트가 아직 없습니다.
+            </div>
+          ) : (
+            filteredPosts.map((post) => {
+              const author = getUserByHandle(post.authorHandle);
+              const isLocked = post.visibility === "members_only" && !isLoggedIn;
+              const isThreadOpen = openThreadId === post.id;
+              const mediaList =
+                post.imageUrls && post.imageUrls.length > 0
+                  ? post.imageUrls
+                  : post.imageUrl
+                  ? [post.imageUrl]
+                  : [];
+
+              if (isLocked) {
+                return (
+                  <div key={post.id} className="p-4">
+                    <MembersOnlyLockCard label="로그인한 회원에게만 공개된 포스트입니다" />
+                  </div>
+                );
+              }
+
+              return (
+                <article
+                  key={post.id}
+                  className="p-4 sm:p-5 hover:bg-[var(--quiet)]/30 transition-colors"
+                >
+                  <div className="flex items-start gap-3">
+                    <Link
+                      href={`/@${post.authorHandle}`}
+                      className="shrink-0 mt-0.5"
+                    >
+                      <UserAvatar
+                        nickname={author?.nickname || post.authorHandle}
+                        size="md"
+                      />
+                    </Link>
+
+                    <div className="flex-1 min-w-0">
+                      {/* Author Header Line (X-Style) */}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                          <Link
+                            href={`/@${post.authorHandle}`}
+                            className="font-bold text-[14.5px] text-[var(--ink)] hover:underline truncate"
+                          >
+                            {author?.nickname || post.authorHandle}
+                          </Link>
+                          {author?.xVerified && (
+                            <XVerifiedBadge handle={author.xHandle} />
+                          )}
+                          <span className="text-xs text-[var(--muted)] truncate">
+                            @{post.authorHandle}
+                          </span>
+                          <span className="text-xs text-[var(--muted)]">
+                            · {post.createdAt}
+                          </span>
+                        </div>
+                        <ReportButton targetLabel={post.title} />
+                      </div>
+
+                      {/* Post Body */}
+                      <div className="mt-1.5 space-y-1">
+                        {post.title && !post.content.startsWith(post.title) && (
+                          <p className="font-bold text-[15px] text-[var(--ink)] leading-snug">
+                            {post.title}
+                          </p>
+                        )}
+                        <p className="text-[14.5px] text-[var(--ink)] leading-relaxed whitespace-pre-line">
+                          {post.content}
+                        </p>
+                      </div>
+
+                      {/* Clickable Hashtags */}
+                      {post.tags.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {post.tags.map((tag) => (
+                            <button
+                              key={tag}
+                              type="button"
+                              onClick={() =>
+                                setActiveTag(activeTag === tag ? null : tag)
+                              }
+                              className="text-[13px] font-medium text-[var(--accent)] hover:underline"
+                            >
+                              #{tag}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* X-Style Multi-Photo Media Grid */}
+                      {mediaList.length > 0 && (
+                        <div
+                          className={`mt-3 grid gap-1.5 rounded-2xl overflow-hidden border border-[var(--line)] ${
+                            mediaList.length === 1
+                              ? "grid-cols-1"
+                              : "grid-cols-2"
+                          }`}
+                        >
+                          {mediaList.map((imgUrl, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() =>
+                                openPostMediaLightbox(
+                                  mediaList,
+                                  idx,
+                                  post.title
+                                )
+                              }
+                              className={`relative bg-[var(--quiet)] overflow-hidden block w-full ${
+                                mediaList.length === 1
+                                  ? "aspect-[16/10]"
+                                  : "aspect-[4/3]"
+                              }`}
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={imgUrl}
+                                alt={`${post.title} 사진 ${idx + 1}`}
+                                className="w-full h-full object-cover hover:scale-[1.02] transition-transform duration-200"
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* X-Style Action Bar */}
+                      <div className="mt-3 flex items-center justify-between max-w-md text-[var(--muted)]">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpenThreadId(isThreadOpen ? null : post.id)
+                          }
+                          className={`tnum inline-flex items-center gap-1.5 text-xs font-semibold hover:text-[var(--ink)] transition-colors ${
+                            isThreadOpen ? "text-[var(--ink)]" : ""
+                          }`}
+                        >
+                          <MessageCircle className="w-4 h-4" />
+                          <span>{post.comments.length}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => toggleCommunityRepost(post.id)}
+                          className={`tnum inline-flex items-center gap-1.5 text-xs font-semibold hover:text-[var(--accent)] transition-colors ${
+                            post.repostedByMe ? "text-[var(--accent)]" : ""
+                          }`}
+                        >
+                          <Repeat2 className="w-4 h-4" />
+                          <span>{post.repostCount ?? 0}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => toggleCommunityLike(post.id)}
+                          className={`tnum inline-flex items-center gap-1.5 text-xs font-semibold hover:text-[var(--accent)] transition-colors ${
+                            post.likedByMe ? "text-[var(--accent)]" : ""
+                          }`}
+                        >
+                          <Heart
+                            className={`w-4 h-4 ${
+                              post.likedByMe ? "fill-[var(--accent)]" : ""
+                            }`}
+                          />
+                          <span>{post.likeCount}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => toggleCommunityBookmark(post.id)}
+                          aria-label="북마크"
+                          className={`inline-flex items-center hover:text-[var(--accent)] transition-colors ${
+                            post.bookmarkedByMe ? "text-[var(--accent)]" : ""
+                          }`}
+                        >
+                          <Bookmark
+                            className={`w-4 h-4 ${
+                              post.bookmarkedByMe ? "fill-[var(--accent)]" : ""
+                            }`}
+                          />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            showToast("포스트 링크가 클립보드에 복사되었습니다.")
+                          }
+                          aria-label="공유"
+                          className="inline-flex items-center hover:text-[var(--ink)] transition-colors"
+                        >
+                          <Share2 className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      {/* Inline Threaded Replies */}
+                      {isThreadOpen && (
+                        <div className="mt-3.5 pt-3 border-t border-[var(--line)] space-y-3">
+                          {post.comments.map((c) => {
+                            const cUser = getUserByHandle(c.authorHandle);
+                            return (
+                              <div
+                                key={c.id}
+                                className="flex items-start gap-2.5 text-[13.5px]"
+                              >
+                                <UserAvatar
+                                  nickname={cUser?.nickname || c.authorHandle}
+                                  size="sm"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5">
+                                    <Link
+                                      href={`/@${c.authorHandle}`}
+                                      className="font-bold text-[var(--ink)] hover:underline"
+                                    >
+                                      {cUser ? cUser.nickname : c.authorHandle}
+                                    </Link>
+                                    <span className="text-xs text-[var(--muted)]">
+                                      @{c.authorHandle} · {c.createdAt}
+                                    </span>
+                                  </div>
+                                  <p className="text-[var(--ink)] mt-0.5 leading-relaxed">
+                                    {c.body}
+                                  </p>
+                                </div>
+                              </div>
+                            );
+                          })}
+
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              const draft = replyDrafts[post.id] || "";
+                              if (!draft.trim()) return;
+                              addCommunityComment(post.id, draft.trim());
+                              setReplyDrafts((prev) => ({
+                                ...prev,
+                                [post.id]: "",
+                              }));
+                            }}
+                            className="flex items-center gap-2 pt-1"
+                          >
+                            <input
+                              type="text"
+                              value={replyDrafts[post.id] || ""}
+                              onChange={(e) =>
+                                setReplyDrafts((prev) => ({
+                                  ...prev,
+                                  [post.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="답글 게시하기"
+                              className="flex-1 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-1.5 text-sm focus:outline-none focus:border-[var(--ink)]"
+                            />
+                            <button
+                              type="submit"
+                              className="px-3.5 py-1.5 rounded-full bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-xs font-semibold inline-flex items-center gap-1 transition-colors"
+                            >
+                              <Send className="w-3 h-3" />
+                              답글
+                            </button>
+                          </form>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })
+          )}
+        </div>
+      </section>
+
+      {/* Right X-Style Sticky Sidebar: Trends & Creator Portfolios */}
+      <aside className="lg:col-span-4 lg:sticky lg:top-20 space-y-4">
+        {/* Trending Cosplay Tags */}
+        <div className="cm-panel p-5">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-bold text-[15px] text-[var(--ink)] flex items-center gap-1.5">
+              <Hash className="w-4 h-4 text-[var(--accent)]" />
+              코스밋 실시간 태그
+            </h2>
+            {activeTag && (
+              <button
+                type="button"
+                onClick={() => setActiveTag(null)}
+                className="text-xs font-semibold text-[var(--sub)] hover:text-[var(--ink)]"
+              >
+                전체
+              </button>
+            )}
+          </div>
+          <div className="space-y-1">
+            {trendingTags.map(([tag, cnt]) => (
+              <button
+                key={tag}
+                type="button"
+                onClick={() => setActiveTag(activeTag === tag ? null : tag)}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-left transition-colors ${
+                  activeTag === tag
+                    ? "bg-[var(--wash)] text-[var(--accent)]"
+                    : "hover:bg-[var(--quiet)] text-[var(--ink)]"
+                }`}
+              >
+                <span className="font-semibold text-sm">#{tag}</span>
+                <span className="tnum text-xs text-[var(--muted)]">
+                  포스트 {cnt}
+                </span>
+              </button>
+            ))}
           </div>
         </div>
+
+        {/* Recommended Portfolios to Browse */}
+        <div className="cm-panel p-5">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-bold text-[15px] text-[var(--ink)]">
+              포트폴리오 구경하기
+            </h2>
+            <Link
+              href="/promo"
+              className="text-xs font-semibold text-[var(--sub)] hover:text-[var(--ink)]"
+            >
+              더보기
+            </Link>
+          </div>
+          <div className="space-y-3">
+            {users.slice(0, 4).map((u) => (
+              <div
+                key={u.id}
+                className="flex items-center justify-between gap-2.5"
+              >
+                <Link
+                  href={`/@${u.handle}`}
+                  className="flex items-center gap-2.5 min-w-0 group"
+                >
+                  <UserAvatar nickname={u.nickname} size="sm" />
+                  <div className="min-w-0">
+                    <p className="text-[13.5px] font-bold text-[var(--ink)] group-hover:text-[var(--accent)] truncate">
+                      {u.nickname}
+                    </p>
+                    <p className="text-xs text-[var(--muted)] truncate">
+                      {u.roles.map((r) => ROLE_LABEL_MAP[r]).join(" · ")}
+                    </p>
+                  </div>
+                </Link>
+                <Link
+                  href={`/@${u.handle}`}
+                  className="px-2.5 py-1 rounded-full border border-[var(--line-strong)] hover:bg-[var(--quiet)] text-xs font-semibold text-[var(--ink)] shrink-0"
+                >
+                  보기
+                </Link>
+              </div>
+            ))}
+          </div>
+        </div>
+      </aside>
+
+      {/* Media Lightbox */}
+      {lightboxIdx !== null && (
+        <ImageLightbox
+          items={lightboxItems}
+          index={lightboxIdx}
+          onChangeIndex={setLightboxIdx}
+          onClose={() => setLightboxIdx(null)}
+        />
       )}
     </div>
   );
