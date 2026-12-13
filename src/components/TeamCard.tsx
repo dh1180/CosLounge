@@ -1,5 +1,7 @@
 "use client";
 
+import { SaveButton } from "@/components/SaveButton";
+
 import { useState } from "react";
 import Link from "next/link";
 import { CalendarDays, ChevronDown, Lock, Share2 } from "lucide-react";
@@ -25,7 +27,7 @@ export function TeamCover({ post }: { post: TeamPost }) {
 }
 
 export function TeamCard({ post }: { post: TeamPost }) {
-  const { isLoggedIn, events, getUserByHandle } = useCosMeet();
+  const { isLoggedIn, currentUser, events, getUserByHandle } = useCosMeet();
   const [shareOpen, setShareOpen] = useState(false);
   const author = getUserByHandle(post.authorHandle);
   const event = events.find((e) => e.id === post.eventId);
@@ -38,6 +40,7 @@ export function TeamCard({ post }: { post: TeamPost }) {
 
   return (
     <article className="casting">
+      <SaveButton item={"team:" + post.id} title={post.title} compact />
       <Link href={href} className="casting-link" title={post.title}>
         <div className="casting-art">
           <TeamCover post={post} />
@@ -82,7 +85,7 @@ export function TeamCard({ post }: { post: TeamPost }) {
       </details>
       <footer>
         <button type="button" onClick={() => setShareOpen(true)}><Share2 size={16} /> 모집표</button>
-        <Link href={href}>{open.length ? "지원하기" : "상세 보기"}</Link>
+        <Link href={href}>{currentUser?.handle === post.authorHandle ? "모집 관리" : open.length ? "지원하기" : "상세 보기"}</Link>
       </footer>
       {shareOpen && <ShareCardModal post={post} event={event} onClose={() => setShareOpen(false)} />}
     </article>

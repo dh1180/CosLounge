@@ -1,15 +1,7 @@
 import type { Metadata } from "next";
-import { Noto_Sans_KR } from "next/font/google";
 import "./globals.css";
 import { CosMeetProvider } from "@/context/CosMeetContext";
 import { AppShell } from "@/components/AppShell";
-
-const notoSansKr = Noto_Sans_KR({
-  variable: "--font-noto-sans-kr",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "코스밋 (CosMeet) — 팀코 구인 · 메쿠 · 사진 · 가발 · 수주 · 코스친소",
@@ -23,7 +15,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="ko" className={`${notoSansKr.variable} h-full`}>
+    <html lang="ko" className="h-full">
       <head>
         <link
           rel="stylesheet"

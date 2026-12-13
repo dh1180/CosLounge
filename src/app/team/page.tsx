@@ -3,6 +3,7 @@
 import React, { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ClipboardPaste, Plus, Search, Trash2, X } from "lucide-react";
+import { useEventFields } from "@/context/useEventFields";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { TeamCard } from "@/components/TeamCard";
 import { QuickImportModal } from "@/components/QuickImportModal";
@@ -19,6 +20,7 @@ function TeamBoardInner() {
     isLoggedIn,
     setLoginModalOpen,
     createTeamPost,
+    showToast,
   } = useCosMeet();
 
   const [eventFilter, setEventFilter] = useState<string>(initialEvent);
@@ -30,10 +32,8 @@ function TeamBoardInner() {
   const [createOpen, setCreateOpen] = useState<boolean>(false);
   const [title, setTitle] = useState("");
   const [genre, setGenre] = useState("");
-  const [eventId, setEventId] = useState("ev-seoko-12");
+  const { eventId, event, selectEvent, date: targetDate, setDate: setTargetDate, region, setRegion } = useEventFields(events);
   const [purpose, setPurpose] = useState<"event" | "studio" | "outdoor">("event");
-  const [targetDate, setTargetDate] = useState("2026-12-26");
-  const [region, setRegion] = useState("서울/수도권 (일산 킨텍스)");
   const [ageLimit, setAgeLimit] = useState<"all" | "adult_only">("all");
   const [visibility, setVisibility] = useState<VisibilityMode>("public");
   const [description, setDescription] = useState("");
@@ -72,13 +72,21 @@ function TeamBoardInner() {
       setLoginModalOpen(true);
       return;
     }
+    if (!title && !genre && !targetDate) {
+      const type = purposeFilter === "studio" || purposeFilter === "outdoor" ? purposeFilter : "event";
+      setPurpose(type);
+      selectEvent(type === "event" ? events.find(ev => ev.id === eventFilter)?.id ?? events[0]?.id ?? "none" : "none");
+    }
     setCreateOpen(true);
   };
 
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const validSlots = draftSlots.filter((s) => s.characterName.trim());
-    if (validSlots.length === 0) return;
+    if (validSlots.length === 0 || !title.trim() || !genre.trim() || !region.trim() || !description.trim()) {
+      showToast("제목, 작품명, 장소, 설명과 모집 배역을 확인해 주세요.");
+      return;
+    }
     const newId = createTeamPost({
       title,
       genre,
@@ -247,7 +255,11 @@ function TeamBoardInner() {
                   </label>
                   <select
                     value={eventId}
-                    onChange={(e) => setEventId(e.target.value)}
+                    onChange={(e) => {
+                      const id = e.target.value;
+                      selectEvent(id);
+                      setPurpose(id === "none" ? "studio" : "event");
+                    }}
                     className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
                   >
                     <option value="none">개별 스튜디오·야외 촬영</option>
@@ -281,9 +293,12 @@ function TeamBoardInner() {
                   </label>
                   <select
                     value={purpose}
-                    onChange={(e) =>
-                      setPurpose(e.target.value as "event" | "studio" | "outdoor")
-                    }
+                    onChange={(e) => {
+                      const next = e.target.value as typeof purpose;
+                      setPurpose(next);
+                      if (next !== "event") selectEvent("none");
+                      else selectEvent(events.find(ev => ev.id === eventFilter)?.id ?? events[0]?.id ?? "none");
+                    }}
                     className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2.5 text-sm"
                   >
                     <option value="event">행사 팀코</option>
@@ -296,7 +311,7 @@ function TeamBoardInner() {
                     날짜
                   </label>
                   <input
-                    type="date"
+                    type="date" required min={event?.startDate} max={event?.endDate}
                     value={targetDate}
                     onChange={(e) => setTargetDate(e.target.value)}
                     className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2.5 text-sm"

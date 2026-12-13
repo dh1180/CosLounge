@@ -1,5 +1,7 @@
 "use client";
 
+import { SaveButton } from "@/components/SaveButton";
+
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -52,6 +54,7 @@ function Spotlight({ events, onPick }: { events: CosEvent[]; onPick: (id: string
             </button>
           )}
           <Link href={`/events#${event.id}`}>행사 안내</Link>
+          <SaveButton item={"event:" + event.id} title={event.title} compact />
         </div>
       </div>
       {events.length > 1 && (
@@ -71,6 +74,7 @@ function Spotlight({ events, onPick }: { events: CosEvent[]; onPick: (id: string
 
 export default function HomePage() {
   const {
+    currentUser,
     isLoggedIn,
     events,
     teamPosts,
@@ -160,7 +164,7 @@ export default function HomePage() {
             <option value="all">모든 행사</option>
             {events.map((ev) => <option key={ev.id} value={ev.id}>{ev.shortName} · {ev.dateLabel}</option>)}
           </select>
-          <Link href={isTeams ? "/team" : "/pro/makeup"}>
+          <Link href={(isTeams ? "/team" : "/pro/makeup") + (activeEvent ? "?event=" + encodeURIComponent(activeEvent.id) : "")}>
             {isTeams ? "팀코 게시판" : "직군별 보기"} <ChevronRight size={16} />
           </Link>
         </div>
@@ -182,7 +186,8 @@ export default function HomePage() {
               }
               return (
                 <article className="casting" key={pro.id}>
-                  <Link href={`/pro/${pro.category}`} className="casting-link">
+                  <SaveButton item={"pro:" + pro.id} title={pro.title} compact />
+                  <Link href={`/pro/${pro.category}${activeEvent ? "?event=" + encodeURIComponent(activeEvent.id) : ""}#${pro.id}`} className="casting-link">
                     <div className="casting-art">
                       {pro.coverImage && (
                         <Image src={pro.coverImage} alt="" fill sizes="(max-width: 640px) 100vw, 400px" />
@@ -199,14 +204,17 @@ export default function HomePage() {
                         {owner.nickname} <MannerTempPill temp={owner.mannerTemp} />
                       </Link>
                     )}
-                    <button className="inquire" onClick={() => openApplicationModal({
+                    {currentUser?.handle === (pro.createdBy ?? pro.userHandle) ? (
+                      <Link href={`/pro/${pro.category}#${pro.id}`}>프로필 관리</Link>
+                    ) : <button className="inquire" onClick={() => openApplicationModal({
                       contextType: "pro",
-                      contextTitle: `[${meta.shortLabel} 문의] ${pro.title}`,
-                      contextLink: `/pro/${pro.category}`,
+                      contextTitle: `[${meta.shortLabel} 의뢰] ${pro.title}`,
+                      contextLink: `/pro/${pro.category}#${pro.id}`,
+                      schedule: activeEvent?.shortName,
                       partnerHandle: pro.userHandle,
                       presetRoleOrOption: pro.priceItems[0]?.name,
                       openChatUrl: owner?.openChatUrl,
-                    })}>예약 문의</button>
+                    })}>예약 문의</button>}
                   </footer>
                 </article>
               );

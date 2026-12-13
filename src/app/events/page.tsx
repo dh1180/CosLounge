@@ -1,10 +1,14 @@
 "use client";
 
+import { SaveButton } from "@/components/SaveButton";
+
 import React, { useState } from "react";
+import { downloadEvent } from "@/lib/calendar";
 import Link from "next/link";
 import {
   Calendar,
   Copy,
+  CalendarPlus,
   ExternalLink,
   Info,
   MapPin,
@@ -137,7 +141,7 @@ export default function EventsHubPage() {
       <div className="space-y-4">
         {filteredEvents.map((ev) => {
           const dday = computeDDayLabel(ev.startDate, ev.endDate);
-          const evTeams = teamPosts.filter((t) => t.eventId === ev.id);
+          const evTeams = teamPosts.filter((t) => t.eventId === ev.id && t.slots.some(s => s.status === "open"));
           const openTeamSlots = evTeams.reduce(
             (sum, post) =>
               sum + post.slots.filter((s) => s.status === "open").length,
@@ -250,6 +254,11 @@ export default function EventsHubPage() {
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
+                  <SaveButton item={"event:" + ev.id} title={ev.title} />
+                  <button type="button" className="save-button" onClick={() => downloadEvent(ev)}
+                    title="캘린더에 추가할 .ics 파일 다운로드">
+                    <CalendarPlus size={17} /> 일정 받기
+                  </button>
                   <button
                     type="button"
                     onClick={() =>
@@ -289,10 +298,10 @@ export default function EventsHubPage() {
       <div className="flex items-start gap-2.5 px-1 text-xs text-[var(--muted)]">
         <Info className="w-4 h-4 shrink-0 mt-0.5" />
         <p>
-          행사 일정은 코믹월드·일러스타 페스·AGF·플레이엑스포 등 공식 사이트 API 동기화(`/api/events`)를 통해 6월 이후 하반기 일정까지 자동 수집·갱신됩니다.
+          일정 받기를 누르면 캘린더용 파일(.ics)이 다운로드됩니다. 방문 전 주최 측 공지에서 날짜와 장소를 확인하세요.
           {eventsSyncedAt && (
             <span className="tnum ml-1.5 text-[var(--sub)]">
-              (최근 동기화:{" "}
+              (최근 조회:{" "}
               {new Date(eventsSyncedAt).toLocaleTimeString("ko-KR", {
                 hour: "2-digit",
                 minute: "2-digit",

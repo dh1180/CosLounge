@@ -1,5 +1,7 @@
 "use client";
 
+import { SaveButton } from "@/components/SaveButton";
+
 import React, { Suspense, use, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -17,6 +19,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { useEventFields } from "@/context/useEventFields";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { PRO_CATEGORY_META, ProCategory, ProProfile } from "@/lib/types";
 import {
@@ -46,6 +49,7 @@ function ProCategoryInner({ category }: { category: string }) {
 
   const {
     isLoggedIn,
+    currentUser,
     setLoginModalOpen,
     events,
     proProfiles,
@@ -62,9 +66,8 @@ function ProCategoryInner({ category }: { category: string }) {
   const [reqModalOpen, setReqModalOpen] = useState(false);
   const [reqTitle, setReqTitle] = useState("");
   const [reqGenreChar, setReqGenreChar] = useState("");
-  const [reqEventId, setReqEventId] = useState("ev-seoko-12");
-  const [reqDate, setReqDate] = useState("2026-12-26");
-  const [reqRegion, setReqRegion] = useState("일산 킨텍스 / 서울");
+  const { eventId: reqEventId, event, selectEvent, date: reqDate, setDate: setReqDate,
+    region: reqRegion, setRegion: setReqRegion } = useEventFields(events);
   const [reqBudget, setReqBudget] = useState("50,000원 내외");
   const [reqDesc, setReqDesc] = useState("");
 
@@ -95,6 +98,7 @@ function ProCategoryInner({ category }: { category: string }) {
       description: reqDesc,
     });
     setReqModalOpen(false);
+    selectEvent("none");
     setReqTitle("");
     setReqGenreChar("");
     setReqDesc("");
@@ -185,6 +189,7 @@ function ProCategoryInner({ category }: { category: string }) {
                 setLoginModalOpen(true);
                 return;
               }
+              if (!reqTitle && !reqDesc) selectEvent(eventFilter);
               setReqModalOpen(true);
             }}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-sm font-semibold shrink-0 transition-colors"
@@ -216,9 +221,10 @@ function ProCategoryInner({ category }: { category: string }) {
                 );
               }
 
+              const canEdit = currentUser?.handle === (pro.createdBy ?? pro.userHandle);
               return (
                 <article
-                  key={pro.id}
+                  key={pro.id} id={pro.id}
                   className="cm-panel overflow-hidden"
                 >
                   <div className="grid grid-cols-1 lg:grid-cols-12">
@@ -234,6 +240,7 @@ function ProCategoryInner({ category }: { category: string }) {
                             className="object-cover"
                           />
                         )}
+                        <SaveButton item={"pro:" + pro.id} title={pro.title} compact />
                         <div className="absolute top-3.5 left-3.5 flex items-center gap-1.5">
                           <span className="px-2.5 py-1 rounded-md bg-[var(--surface)]/95 backdrop-blur-xs text-xs font-bold text-[var(--ink)] shadow-xs">
                             {meta.shortLabel}
@@ -318,13 +325,14 @@ function ProCategoryInner({ category }: { category: string }) {
                                 <span className="tnum font-bold text-sm text-[var(--ink)]">
                                   {item.price}
                                 </span>
-                                <button
+                                {!canEdit && <button
                                   type="button"
                                   onClick={() =>
                                     openApplicationModal({
                                       contextType: "pro",
                                       contextTitle: `[${meta.shortLabel} 의뢰] ${pro.title}`,
-                                      contextLink: `/pro/${validCategory}`,
+                                      contextLink: `/pro/${validCategory}#${pro.id}`,
+                                      schedule: events.find(e => e.id === eventFilter)?.shortName,
                                       partnerHandle: pro.userHandle,
                                       presetRoleOrOption: `${item.name} (${item.price})`,
                                       openChatUrl: owner?.openChatUrl,
@@ -333,7 +341,7 @@ function ProCategoryInner({ category }: { category: string }) {
                                   className="px-3 py-1.5 rounded-lg bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-xs font-semibold transition-colors"
                                 >
                                   의뢰
-                                </button>
+                                </button>}
                               </div>
                             </div>
                           ))}
@@ -345,21 +353,17 @@ function ProCategoryInner({ category }: { category: string }) {
                           <UserInlineCard user={owner} showAge={false} />
                         )}
                         <div className="flex items-center gap-3">
+                          {canEdit && (
                           <button
                             type="button"
-                            onClick={() => {
-                              if (!isLoggedIn) {
-                                setLoginModalOpen(true);
-                                return;
-                              }
-                              setEditingPro(pro);
-                            }}
+                            onClick={() => setEditingPro(pro)}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--line)] hover:bg-[var(--quiet)] text-xs font-semibold text-[var(--ink)] transition-colors"
                           >
                             <Pencil className="w-3.5 h-3.5 text-[var(--accent)]" />
                             일정 · 단가 수정
                           </button>
-                          <ReportButton targetLabel={pro.title} />
+                          )}
+                          {!canEdit && <ReportButton targetLabel={pro.title} />}
                         </div>
                       </div>
                     </div>
@@ -437,6 +441,7 @@ function ProCategoryInner({ category }: { category: string }) {
                           contextTitle: `[${meta.shortLabel} 구인 제안] ${req.title}`,
                           contextLink: `/pro/${validCategory}`,
                           partnerHandle: req.authorHandle,
+                          schedule: req.targetDate,
                           presetRoleOrOption: `${meta.shortLabel} 포트폴리오 제안 (${req.budgetText})`,
                           openChatUrl: author?.openChatUrl,
                         })
@@ -520,7 +525,7 @@ function ProCategoryInner({ category }: { category: string }) {
                   </label>
                   <select
                     value={reqEventId}
-                    onChange={(e) => setReqEventId(e.target.value)}
+                    onChange={(e) => selectEvent(e.target.value)}
                     className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
                   >
                     <option value="none">개인 일정</option>
@@ -536,7 +541,7 @@ function ProCategoryInner({ category }: { category: string }) {
                     희망 날짜
                   </label>
                   <input
-                    type="date"
+                    type="date" required min={event?.startDate} max={event?.endDate}
                     value={reqDate}
                     onChange={(e) => setReqDate(e.target.value)}
                     className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"

@@ -50,7 +50,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: "Pretendard Variable", Pretendard, var(--font-noto-sans-kr),
+  --font-sans: "Pretendard Variable", Pretendard, "Noto Sans KR", "Malgun Gothic",
     -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
@@ -558,4 +558,88 @@ body {
   .feature-tag { color: white; }
 
   .scene-window .lanterns { left: 90%; transform: translate(-90%, -40%); }
+}
+
+/* Saved items and application form */
+.saved-link, .save-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  min-width: 36px;
+}
+.saved-link[aria-current], .save-button[aria-pressed=true] { color: var(--accent); }
+.save-button {
+  border-radius: 10px;
+  color: var(--sub);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 7px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 6px;
+  flex: none;
+}
+.save-button:hover { color: var(--accent); background: var(--wash); }
+.save-button.compact { width: 38px; height: 38px; border-radius: 50%; padding: 0; }
+.casting { position: relative; }
+.casting > .save-button, .relative > .save-button.compact {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  box-shadow: 0 2px 12px #101d3526;
+  border: 0;
+}
+.feature-cta .save-button.compact {
+  background: #07132388;
+  color: white;
+  border: 1px solid #ffffff80;
+}
+.feature-cta .save-button[aria-pressed=true] { background: white; color: #2356df; }
+.site-main article[id] { scroll-margin-top: 100px; }
+.site-main article[id]:target { outline: 2px solid var(--accent); outline-offset: -2px; }
+.shelf { max-width: 900px; margin: 12px auto; }
+.shelf p { font-size: 15px; color: var(--sub); margin-top: 5px; }
+.shelf-tabs { display: flex; gap: 8px; overflow: auto; padding: 5px; margin: 22px -5px 12px; }
+.shelf-tabs button {
+  padding: 9px 16px;
+  border-radius: 24px;
+  background: var(--quiet);
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+.shelf-tabs [aria-pressed=true] { background: var(--ink); color: var(--surface); }
+.shelf article { display: flex; gap: 12px; align-items: center; border-top: 1px solid var(--line); padding: 20px 0; }
+.shelf article > div { flex: 1; min-width: 0; }
+.shelf small { display: block; color: var(--accent); font-weight: 650; margin-bottom: 4px; }
+.shelf h2 { font-size: 18px; font-weight: 700; line-height: 1.45; }
+.shelf a:hover h2 { color: var(--accent); }
+.shelf .empty-results a { display: inline-flex; align-items: center; color: var(--accent); margin-top: 16px; }
+.application-dialog {
+  width: min(32rem, calc(100% - 28px));
+  margin: auto;
+  max-height: 90dvh;
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.application-dialog::backdrop { background: #080e20a6; backdrop-filter: blur(3px); }
+body:has(.application-dialog[open]) { overflow: hidden; }
+@media (max-width: 640px) {
+  .saved-link { min-width: 32px; }
+  .shelf article { flex-wrap: wrap; align-items: flex-start; }
+  .shelf article > div { flex-basis: calc(100% - 60px); }
+  .shelf article button:not(.compact) { order: 1; }
+  .application-dialog > div { padding: 18px; }
+  .application-dialog input, .application-dialog textarea { font-size: 16px; }
+}
+@media (max-width: 380px) {
+  .feature-cta { gap: 10px; }
+  .site-tools .site-user { margin-left: 0; gap: 0; }
+  .site-profile > span:first-child { width: 28px; height: 28px; }
+  .site-tools { gap: 0; }
+  .site-tools > button:not([aria-label]) { padding-inline: 6px; }
+  .cm-brand { font-size: 20px; }
 }

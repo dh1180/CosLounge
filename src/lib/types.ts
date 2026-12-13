@@ -105,6 +105,7 @@ export interface PriceItem {
 }
 
 export interface ProProfile {
+  createdBy?: string;
   id: string;
   userHandle: string;
   category: ProCategory;
