@@ -7,6 +7,7 @@ import {
   ArrowUpCircle,
   Camera,
   Copy,
+  Crop,
   ExternalLink,
   Flame,
   Globe,
@@ -30,6 +31,7 @@ import {
 import { TeamCard } from "@/components/TeamCard";
 import { ImageLightbox } from "@/components/ImageLightbox";
 import { EditProProfileModal } from "@/components/EditProProfileModal";
+import { ImageCropperModal } from "@/components/ImageCropperModal";
 
 const PRESET_SAMPLES = [
   { label: "오페라 스튜디오", url: "/images/gallery-opera.jpg" },
@@ -68,6 +70,10 @@ export default function UserHandleProfilePage({
   );
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [editingPro, setEditingPro] = useState<ProProfile | null>(null);
+  const [cropSession, setCropSession] = useState<{
+    src: string;
+    target: "avatar" | "portfolio";
+  } | null>(null);
 
   // Upload portfolio modal state
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -120,7 +126,7 @@ export default function UserHandleProfilePage({
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
-        updateUserAvatar(profileUser.handle, reader.result);
+        setCropSession({ src: reader.result, target: "avatar" });
       }
     };
     reader.readAsDataURL(file);
@@ -133,10 +139,11 @@ export default function UserHandleProfilePage({
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
-        setPhotoPreviewUrl(reader.result);
+        setCropSession({ src: reader.result, target: "portfolio" });
       }
     };
     reader.readAsDataURL(file);
+    e.target.value = "";
   };
 
   const handleUploadSubmit = (e: React.FormEvent) => {
@@ -660,13 +667,26 @@ export default function UserHandleProfilePage({
             <form onSubmit={handleUploadSubmit} className="mt-5 space-y-4">
               {/* Preview + Local File Picker */}
               <div>
-                <div className="relative aspect-[16/10] rounded-xl overflow-hidden bg-[var(--quiet)] border border-[var(--line)]">
+                <div className="relative aspect-[4/3] rounded-xl overflow-hidden bg-[var(--quiet)] border border-[var(--line)]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={photoPreviewUrl}
                     alt="미리보기"
                     className="w-full h-full object-cover"
                   />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCropSession({
+                        src: photoPreviewUrl,
+                        target: "portfolio",
+                      })
+                    }
+                    className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/70 hover:bg-black/85 text-white text-xs font-semibold backdrop-blur-xs transition-colors"
+                  >
+                    <Crop className="w-3.5 h-3.5" />
+                    표시 영역 조정
+                  </button>
                 </div>
                 <div className="mt-2.5 flex items-center justify-between gap-2 flex-wrap">
                   <input
@@ -782,6 +802,28 @@ export default function UserHandleProfilePage({
         <EditProProfileModal
           profile={editingPro}
           onClose={() => setEditingPro(null)}
+        />
+      )}
+
+      {cropSession && (
+        <ImageCropperModal
+          imageSrc={cropSession.src}
+          shape={cropSession.target === "avatar" ? "circle" : "rect"}
+          aspect={cropSession.target === "avatar" ? 1 : 4 / 3}
+          title={
+            cropSession.target === "avatar"
+              ? "프로필 사진 표시 영역 조정"
+              : "포트폴리오 사진 표시 영역 조정"
+          }
+          onCancel={() => setCropSession(null)}
+          onConfirm={(croppedUrl) => {
+            if (cropSession.target === "avatar") {
+              updateUserAvatar(profileUser.handle, croppedUrl);
+            } else {
+              setPhotoPreviewUrl(croppedUrl);
+            }
+            setCropSession(null);
+          }}
         />
       )}
     </div>
