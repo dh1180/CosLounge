@@ -194,6 +194,7 @@ export default function CommunityPage() {
         >
           <UserAvatar
             nickname={currentUser?.nickname || "유나"}
+            avatarUrl={currentUser?.avatarUrl}
             size="md"
           />
 
@@ -349,6 +350,7 @@ export default function CommunityPage() {
                     >
                       <UserAvatar
                         nickname={author?.nickname || post.authorHandle}
+                        avatarUrl={author?.avatarUrl}
                         size="md"
                       />
                     </Link>
@@ -523,6 +525,7 @@ export default function CommunityPage() {
                               >
                                 <UserAvatar
                                   nickname={cUser?.nickname || c.authorHandle}
+                                  avatarUrl={cUser?.avatarUrl}
                                   size="sm"
                                 />
                                 <div className="min-w-0 flex-1">
@@ -652,7 +655,11 @@ export default function CommunityPage() {
                   href={`/@${u.handle}`}
                   className="flex items-center gap-2.5 min-w-0 group"
                 >
-                  <UserAvatar nickname={u.nickname} size="sm" />
+                  <UserAvatar
+                    nickname={u.nickname}
+                    avatarUrl={u.avatarUrl}
+                    size="sm"
+                  />
                   <div className="min-w-0">
                     <p className="text-[13.5px] font-bold text-[var(--ink)] group-hover:text-[var(--accent)] truncate">
                       {u.nickname}

@@ -287,7 +287,11 @@ export default function HomePage() {
                           href={`/@${owner.handle}`}
                           className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--ink)] hover:text-[var(--accent)] min-w-0"
                         >
-                          <UserAvatar nickname={owner.nickname} size="sm" />
+                          <UserAvatar
+                            nickname={owner.nickname}
+                            avatarUrl={owner.avatarUrl}
+                            size="sm"
+                          />
                           <span className="truncate">{owner.nickname}</span>
                           <MannerTempPill temp={owner.mannerTemp} />
                         </Link>
@@ -448,7 +452,11 @@ export default function HomePage() {
                   href={`/@${u.handle}`}
                   className="flex items-center gap-2.5 py-2.5 first:pt-1 last:pb-0 group"
                 >
-                  <UserAvatar nickname={u.nickname} size="sm" />
+                  <UserAvatar
+                    nickname={u.nickname}
+                    avatarUrl={u.avatarUrl}
+                    size="sm"
+                  />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[13px] font-bold text-[var(--ink)] group-hover:text-[var(--accent)] truncate">
