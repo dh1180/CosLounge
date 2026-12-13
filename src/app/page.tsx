@@ -12,13 +12,17 @@ import {
   Scissors,
   Search,
   Sparkles,
+  UserCheck,
   Users,
   X,
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { PRO_CATEGORY_META, ProCategory } from "@/lib/types";
 import { TeamCard } from "@/components/TeamCard";
-import { MannerTempPill, XVerifiedBadge } from "@/components/UserBadges";
+import {
+  MannerTempPill,
+  UserAvatar,
+} from "@/components/UserBadges";
 
 const PRO_QUICK_CARDS: {
   key: ProCategory;
@@ -28,6 +32,16 @@ const PRO_QUICK_CARDS: {
   { key: "photo", icon: <Camera className="w-4 h-4" /> },
   { key: "wig", icon: <Scissors className="w-4 h-4" /> },
   { key: "craft", icon: <Hammer className="w-4 h-4" /> },
+];
+
+const QUICK_NAV_CHIPS = [
+  { href: "/team", label: "팀코 구인", icon: <Users className="w-3.5 h-3.5" /> },
+  { href: "/pro/makeup", label: "메쿠사", icon: <Sparkles className="w-3.5 h-3.5" /> },
+  { href: "/pro/photo", label: "사진사", icon: <Camera className="w-3.5 h-3.5" /> },
+  { href: "/pro/wig", label: "가발 세팅", icon: <Scissors className="w-3.5 h-3.5" /> },
+  { href: "/pro/craft", label: "의상·소품 수주", icon: <Hammer className="w-3.5 h-3.5" /> },
+  { href: "/events", label: "공식 행사 일정", icon: <Calendar className="w-3.5 h-3.5" /> },
+  { href: "/promo", label: "코스친소", icon: <UserCheck className="w-3.5 h-3.5" /> },
 ];
 
 export default function HomePage() {
@@ -80,41 +94,49 @@ export default function HomePage() {
 
   return (
     <div className="cm-home">
-      {/* Editorial Hero Banner */}
+      {/* Compact Editorial Season Banner (Crepe / Postype proportion) */}
       <section className="cm-hero">
-        <div className="max-w-lg">
-          <div className="cm-hero-eyebrow">Cosplay Matching & Commission</div>
+        <div className="max-w-md">
+          <div className="cm-hero-eyebrow">12월 서코 · 1월 일페 시즌 오픈</div>
           <h1>
-            함께 뛸 팀코와 작업자,
+            행사 일정에 맞춰
             <br />
-            행사 일정에 맞춰 바로 연결하세요
+            팀코와 작업자를 한 번에
           </h1>
           <p className="cm-hero-copy">
-            서코·일페 팀코 공석 확인부터 메쿠사·사진사·가발·수주 예약, X 공유용 모집표 이미지 생성까지 한곳에서 정리합니다.
+            실시간 캐릭터 공석 확인, 메쿠·사진·가발·수주 예약, X 공유용 모집표 이미지 저장까지 지원합니다.
           </p>
           <div className="cm-hero-actions">
             <Link
               href="/team"
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#141418] text-white dark:bg-white dark:text-[#141418] text-sm font-semibold hover:opacity-90 transition-opacity"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#141418] text-white dark:bg-white dark:text-[#141418] text-[13.5px] font-semibold hover:opacity-90 transition-opacity"
             >
               팀코 구인 보기
               <ArrowRight className="w-4 h-4" />
             </Link>
             <Link
               href="/events"
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/90 dark:bg-[#161922]/90 border border-[#e7cdd9] dark:border-[#4b2d41] text-[var(--ink)] text-sm font-semibold hover:bg-white transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white/95 dark:bg-[#161922]/95 border border-[#e7cdd9] dark:border-[#4b2d41] text-[var(--ink)] text-[13.5px] font-semibold hover:bg-white transition-colors"
             >
               공식 행사 일정
-            </Link>
-            <Link
-              href="/partner"
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/90 dark:bg-[#161922]/90 border border-[#e7cdd9] dark:border-[#4b2d41] text-[var(--sub)] hover:text-[var(--ink)] hover:bg-white text-sm font-semibold transition-colors"
-            >
-              작업자 무료 입점
             </Link>
           </div>
         </div>
       </section>
+
+      {/* KREAM / Crepe Style Quick Category Strip */}
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+        {QUICK_NAV_CHIPS.map((chip) => (
+          <Link
+            key={chip.href}
+            href={chip.href}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[var(--line)] bg-[var(--surface)] hover:border-[var(--ink)] text-[13px] font-semibold text-[var(--ink)] shrink-0 transition-colors"
+          >
+            <span className="text-[var(--sub)]">{chip.icon}</span>
+            {chip.label}
+          </Link>
+        ))}
+      </div>
 
       {/* Main 2-Column Marketplace Layout */}
       <div className="cm-layout">
@@ -128,7 +150,6 @@ export default function HomePage() {
                 aria-pressed={isTeams}
                 onClick={() => setBoard("teams")}
               >
-                <Users className="w-4.5 h-4.5" />
                 팀코 모집
               </button>
               <button
@@ -137,7 +158,6 @@ export default function HomePage() {
                 aria-pressed={!isTeams}
                 onClick={() => setBoard("pros")}
               >
-                <Camera className="w-4.5 h-4.5" />
                 작업자 예약
               </button>
             </div>
@@ -157,13 +177,13 @@ export default function HomePage() {
           </div>
 
           {/* Result Status Row */}
-          <div className="flex items-center justify-between gap-2 my-4 text-sm">
+          <div className="flex items-center justify-between gap-2 my-3.5 text-[13.5px]">
             <div className="flex items-center gap-2 flex-wrap">
               {activeEvent && (
                 <button
                   type="button"
                   onClick={() => setSelectedEventId("all")}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--wash)] text-[var(--accent)] text-xs font-bold"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--wash)] text-[var(--accent)] text-xs font-bold"
                 >
                   {activeEvent.shortName}
                   <X className="w-3.5 h-3.5" />
@@ -181,7 +201,7 @@ export default function HomePage() {
               href={isTeams ? "/team" : "/pro/makeup"}
               className="inline-flex items-center gap-0.5 text-[13px] font-semibold text-[var(--sub)] hover:text-[var(--ink)]"
             >
-              {isTeams ? "팀코 전체 보기" : "직군별 보기"}
+              {isTeams ? "전체 보기" : "직군별 보기"}
               <ChevronRight className="w-4 h-4" />
             </Link>
           </div>
@@ -190,7 +210,7 @@ export default function HomePage() {
           {count === 0 ? (
             <div className="cm-panel p-12 text-center space-y-3">
               <p className="text-sm font-medium text-[var(--sub)]">
-                선택한 조건에 맞는 {isTeams ? "모집 중인 팀이" : "작업자가"} 아직 없습니다.
+                선택한 조건에 맞는 {isTeams ? "모집 중인 팀이" : "작업자가"} 없습니다.
               </p>
               <button
                 type="button"
@@ -204,13 +224,12 @@ export default function HomePage() {
               </button>
             </div>
           ) : isTeams ? (
-            <div className="space-y-4">
+            <div className="space-y-3.5">
               {filteredTeams.map((post) => (
                 <TeamCard key={post.id} post={post} />
               ))}
             </div>
           ) : (
-            /* Crepe-style Visual Editorial Pro Grid */
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {filteredPros.map((pro) => {
                 const owner = getUserByHandle(pro.userHandle);
@@ -235,44 +254,41 @@ export default function HomePage() {
                           />
                         )}
                         <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                          <span className="px-2.5 py-1 rounded-md bg-[var(--surface)]/95 backdrop-blur-xs text-[12px] font-bold text-[var(--ink)] shadow-xs">
+                          <span className="px-2 py-0.5 rounded-md bg-[var(--surface)]/95 text-[11px] font-bold text-[var(--ink)] shadow-xs">
                             {meta.shortLabel}
                           </span>
                           {pro.isBoosted && (
-                            <span className="px-2 py-1 rounded-md bg-[var(--accent)] text-white text-[11px] font-bold">
+                            <span className="px-2 py-0.5 rounded-md bg-[var(--accent)] text-white text-[11px] font-bold">
                               추천
                             </span>
                           )}
                         </div>
                       </Link>
 
-                      <div className="p-4 sm:p-5">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <Link
-                            href={`/pro/${pro.category}`}
-                            className="font-bold text-[15px] text-[var(--ink)] hover:text-[var(--accent)] line-clamp-2 leading-snug"
-                          >
-                            {pro.title}
-                          </Link>
-                        </div>
-
-                        <p className="tnum text-base font-extrabold text-[var(--ink)] mt-2.5">
+                      <div className="p-4">
+                        <Link
+                          href={`/pro/${pro.category}`}
+                          className="font-bold text-[15px] text-[var(--ink)] hover:text-[var(--accent)] line-clamp-2 leading-snug"
+                        >
+                          {pro.title}
+                        </Link>
+                        <p className="tnum text-[15px] font-extrabold text-[var(--ink)] mt-2">
                           {pro.basePriceLabel}
                         </p>
-                        <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium mt-1.5 line-clamp-1">
+                        <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium mt-1 line-clamp-1">
                           {pro.availableDatesLabel}
                         </p>
                       </div>
                     </div>
 
-                    <div className="px-4 sm:px-5 py-3.5 border-t border-[var(--line)] flex items-center justify-between gap-2">
+                    <div className="px-4 py-3 border-t border-[var(--line)] flex items-center justify-between gap-2">
                       {owner ? (
                         <Link
                           href={`/@${owner.handle}`}
                           className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--ink)] hover:text-[var(--accent)] min-w-0"
                         >
+                          <UserAvatar nickname={owner.nickname} size="sm" />
                           <span className="truncate">{owner.nickname}</span>
-                          {owner.xVerified && <XVerifiedBadge />}
                           <MannerTempPill temp={owner.mannerTemp} />
                         </Link>
                       ) : (
@@ -307,10 +323,10 @@ export default function HomePage() {
 
         {/* Right Sticky Sidebar */}
         <aside className="cm-sidebar">
-          {/* Event Calendar Panel */}
-          <div className="cm-panel p-5">
-            <div className="flex items-center justify-between mb-3.5">
-              <h2 className="text-[15px] font-bold text-[var(--ink)] inline-flex items-center gap-1.5">
+          {/* Official Event Calendar */}
+          <div className="cm-panel p-4">
+            <div className="flex items-center justify-between mb-3 px-1">
+              <h2 className="text-sm font-bold text-[var(--ink)] inline-flex items-center gap-1.5">
                 <Calendar className="w-4 h-4 text-[var(--accent)]" />
                 공식 행사 일정
               </h2>
@@ -318,19 +334,19 @@ export default function HomePage() {
                 href="/events"
                 className="text-xs font-semibold text-[var(--sub)] hover:text-[var(--ink)]"
               >
-                전체 · 가이드
+                전체 보기
               </Link>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               <button
                 type="button"
                 className="cm-cal-item justify-between"
                 aria-pressed={!activeEvent}
                 onClick={() => setSelectedEventId("all")}
               >
-                <span className="text-sm font-semibold text-[var(--ink)]">
-                  전체 행사 일정
+                <span className="text-[13.5px] font-semibold text-[var(--ink)]">
+                  전체 행사
                 </span>
                 <span className="tnum text-xs font-bold px-2 py-0.5 rounded-md bg-[var(--quiet)] text-[var(--sub)]">
                   {events.length}
@@ -353,31 +369,31 @@ export default function HomePage() {
                       <span className="text-[10px] font-semibold opacity-80 leading-none">
                         {Number(ev.startDate.slice(5, 7))}월
                       </span>
-                      <span className="text-base font-extrabold leading-tight mt-0.5">
+                      <span className="text-[15px] font-extrabold leading-tight mt-0.5">
                         {ev.startDate.slice(-2)}
                       </span>
                     </time>
                     <span className="min-w-0 flex-1">
-                      <strong className="block text-sm font-bold text-[var(--ink)] truncate">
+                      <strong className="block text-[13.5px] font-bold text-[var(--ink)] truncate">
                         {ev.shortName}
                       </strong>
                       <span className="block text-xs text-[var(--sub)] truncate mt-0.5">
                         {ev.venue}
                       </span>
                     </span>
-                    <ChevronRight className="w-4 h-4 text-[var(--muted)] shrink-0" />
+                    <ChevronRight className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* 4 Specialized Pro Categories Panel */}
-          <div className="cm-panel p-5">
-            <h2 className="text-[15px] font-bold text-[var(--ink)] mb-3">
-              전문 직군별 탐색
+          {/* 4 Specialized Pro Categories */}
+          <div className="cm-panel p-4">
+            <h2 className="text-sm font-bold text-[var(--ink)] mb-2.5 px-1">
+              전문 직군
             </h2>
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               {PRO_QUICK_CARDS.map(({ key, icon }) => {
                 const meta = PRO_CATEGORY_META[key];
                 const cnt = proProfiles.filter((p) => p.category === key).length;
@@ -385,13 +401,13 @@ export default function HomePage() {
                   <Link
                     key={key}
                     href={`/pro/${key}`}
-                    className="flex items-center justify-between gap-3 px-2.5 py-2.5 rounded-xl hover:bg-[var(--quiet)] transition-colors group"
+                    className="flex items-center justify-between gap-3 px-2 py-2 rounded-lg hover:bg-[var(--quiet)] transition-colors group"
                   >
-                    <div className="flex items-center gap-3">
-                      <span className="w-8 h-8 rounded-lg bg-[var(--wash)] text-[var(--accent)] flex items-center justify-center">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-7 h-7 rounded-lg bg-[var(--quiet)] text-[var(--sub)] group-hover:bg-[var(--wash)] group-hover:text-[var(--accent)] flex items-center justify-center transition-colors">
                         {icon}
                       </span>
-                      <span className="text-sm font-semibold text-[var(--ink)] group-hover:text-[var(--accent)] transition-colors">
+                      <span className="text-[13.5px] font-semibold text-[var(--ink)]">
                         {meta.shortLabel}
                       </span>
                     </div>
@@ -405,17 +421,17 @@ export default function HomePage() {
             </div>
             <Link
               href="/partner"
-              className="mt-3.5 pt-3 border-t border-[var(--line)] flex items-center justify-between text-xs font-semibold text-[var(--accent)] hover:underline"
+              className="mt-3 pt-3 border-t border-[var(--line)] flex items-center justify-between px-1 text-xs font-semibold text-[var(--accent)] hover:underline"
             >
-              <span>작업자 초기 무료 입점 안내</span>
+              <span>작업자 무료 입점 안내</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
-          {/* Recent Account Promo Strip */}
-          <div className="cm-panel p-5">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-[15px] font-bold text-[var(--ink)]">
+          {/* Recent Account Promo */}
+          <div className="cm-panel p-4">
+            <div className="flex items-center justify-between mb-2.5 px-1">
+              <h2 className="text-sm font-bold text-[var(--ink)]">
                 최근 코스친소
               </h2>
               <Link
@@ -430,19 +446,22 @@ export default function HomePage() {
                 <Link
                   key={u.id}
                   href={`/@${u.handle}`}
-                  className="block py-2.5 first:pt-0 last:pb-0 group"
+                  className="flex items-center gap-2.5 py-2.5 first:pt-1 last:pb-0 group"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[13px] font-bold text-[var(--ink)] group-hover:text-[var(--accent)]">
-                      {u.nickname}
-                    </span>
-                    <span className="text-[11px] text-[var(--muted)]">
-                      {u.bumpedAt}
-                    </span>
+                  <UserAvatar nickname={u.nickname} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[13px] font-bold text-[var(--ink)] group-hover:text-[var(--accent)] truncate">
+                        {u.nickname}
+                      </span>
+                      <span className="text-[11px] text-[var(--muted)] shrink-0">
+                        {u.bumpedAt}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[var(--sub)] truncate mt-0.5">
+                      {u.tendency.headline}
+                    </p>
                   </div>
-                  <p className="text-xs text-[var(--sub)] truncate mt-0.5">
-                    {u.tendency.headline}
-                  </p>
                 </Link>
               ))}
             </div>

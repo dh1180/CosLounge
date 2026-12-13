@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
+import { UserAvatar } from "@/components/UserBadges";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -186,9 +187,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   aria-label={`${currentUser.nickname} 프로필`}
                   className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-[var(--quiet)] hover:bg-[var(--line)]/60 text-[13px] font-semibold text-[var(--ink)] transition-colors"
                 >
-                  <span className="w-6 h-6 rounded-full bg-[var(--ink)] text-[var(--surface)] flex items-center justify-center text-xs font-bold">
-                    {currentUser.nickname.slice(0, 1)}
-                  </span>
+                  <UserAvatar nickname={currentUser.nickname} size="sm" />
                   <span className="hidden sm:inline">{currentUser.nickname}</span>
                 </Link>
                 <button

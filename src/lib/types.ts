@@ -46,6 +46,7 @@ export interface CosUser {
     title: string;
     genre: string;
     gradient: string;
+    imageUrl?: string;
     caption: string;
   }[];
 }
@@ -154,6 +155,7 @@ export interface CommunityPost {
   tags: string[];
   thumbnailGradient?: string;
   thumbnailLabel?: string;
+  imageUrl?: string;
   likeCount: number;
   likedByMe?: boolean;
   visibility: VisibilityMode;

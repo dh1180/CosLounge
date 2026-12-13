@@ -16,6 +16,7 @@ import { ProCategory, ROLE_LABEL_MAP } from "@/lib/types";
 import {
   MannerTempPill,
   MembersOnlyLockCard,
+  UserAvatar,
   XVerifiedBadge,
 } from "@/components/UserBadges";
 import { QuickImportModal } from "@/components/QuickImportModal";
@@ -32,7 +33,6 @@ export default function AccountPromoPage() {
   } = useCosMeet();
 
   const [quickImportOpen, setQuickImportOpen] = useState(false);
-
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [ageFilter, setAgeFilter] = useState<string>("all");
   const [styleFilter, setStyleFilter] = useState<string>("all");
@@ -74,17 +74,17 @@ export default function AccountPromoPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-gray-200 dark:border-gray-800">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
         <div>
-          <h1 className="text-2xl font-bold text-gray-950 dark:text-white">
-            계정 홍보 · 코스친소
+          <h1 className="text-2xl font-bold text-[var(--ink)] tracking-tight">
+            코스친소 · 계정 홍보
           </h1>
-          <p className="text-[15px] text-gray-600 dark:text-gray-400 mt-1.5">
-            성향표와 주력 장르로 잘 맞는 코스어와 작업자를 찾고 내 고유 프로필 링크를 홍보하세요.
+          <p className="text-sm text-[var(--sub)] mt-1">
+            성향과 주력 장르로 잘 맞는 코스어·작업자를 찾고 내 고유 프로필 링크를 홍보하세요.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => {
@@ -94,48 +94,48 @@ export default function AccountPromoPage() {
               }
               setQuickImportOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100/70 text-sm font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] hover:bg-[var(--quiet)] text-[13.5px] font-semibold text-[var(--ink)] transition-colors"
           >
-            <ClipboardPaste className="w-4 h-4" />
-            X 트친소 10초 등록
+            <ClipboardPaste className="w-4 h-4 text-[var(--accent)]" />
+            X 트친소 불러오기
           </button>
           <button
             type="button"
             onClick={handleCopyMyUrl}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#181b23] text-sm font-semibold hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--quiet)] text-[13.5px] font-semibold text-[var(--sub)] hover:text-[var(--ink)] transition-colors"
           >
-            <Copy className="w-4 h-4" />
-            /@{currentUser?.handle || "yuna_cos"} 복사
+            <Copy className="w-3.5 h-3.5" />
+            /@{currentUser?.handle || "yuna_cos"}
           </button>
           <button
             type="button"
             onClick={() => bumpUserPromo(currentUser?.handle || "yuna_cos")}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-indigo-600 text-white text-sm font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-[13.5px] font-semibold transition-colors"
           >
             <ArrowUpCircle className="w-4 h-4" />
-            내 카드 상단 끌올
+            상단 끌올
           </button>
         </div>
       </div>
 
       {/* Filters */}
-      <div className="rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+      <div className="cm-panel p-4">
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
           <div className="relative sm:col-span-2">
-            <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[var(--muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={genreQuery}
               onChange={(e) => setGenreQuery(e.target.value)}
               placeholder="주력 장르 또는 닉네임 검색"
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-gray-50 dark:bg-[#111318] border border-gray-200 dark:border-gray-700 text-sm focus:outline-none focus:border-indigo-600"
+              className="w-full pl-10 pr-4 py-2 rounded-lg bg-[var(--quiet)] border border-transparent focus:border-[var(--ink)] focus:bg-[var(--surface)] text-sm focus:outline-none transition-colors"
             />
           </div>
 
           <select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
-            className="px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-[#111318] border border-gray-200 dark:border-gray-700 text-sm font-medium"
+            className="px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-sm font-medium text-[var(--ink)]"
           >
             <option value="all">역할 전체</option>
             <option value="cosplayer">코스어</option>
@@ -149,7 +149,7 @@ export default function AccountPromoPage() {
             <select
               value={styleFilter}
               onChange={(e) => setStyleFilter(e.target.value)}
-              className="px-3 py-2.5 rounded-xl bg-gray-50 dark:bg-[#111318] border border-gray-200 dark:border-gray-700 text-sm font-medium"
+              className="px-2.5 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-sm font-medium text-[var(--ink)]"
             >
               <option value="all">성향 전체</option>
               <option value="즐코 위주">즐코</option>
@@ -160,7 +160,7 @@ export default function AccountPromoPage() {
             <select
               value={ageFilter}
               onChange={(e) => setAgeFilter(e.target.value)}
-              className="px-3 py-2.5 rounded-xl bg-gray-50 dark:bg-[#111318] border border-gray-200 dark:border-gray-700 text-sm font-medium"
+              className="px-2.5 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-sm font-medium text-[var(--ink)]"
             >
               <option value="all">연령 전체</option>
               <option value="adult">성인</option>
@@ -170,7 +170,7 @@ export default function AccountPromoPage() {
         </div>
       </div>
 
-      {/* Cards Grid */}
+      {/* Cards Grid (Flat hierarchy, zero card-ception) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {filteredUsers.map((user) => {
           const isLocked = user.visibility === "members_only" && !isLoggedIn;
@@ -185,33 +185,31 @@ export default function AccountPromoPage() {
           }
 
           return (
-            <div
+            <article
               key={user.id}
-              className="rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-6 flex flex-col justify-between gap-5"
+              className="cm-panel p-5 sm:p-6 flex flex-col justify-between gap-4 hover:border-[var(--line-strong)] transition-colors"
             >
               <div>
                 <div className="flex items-start justify-between gap-3">
                   <Link
                     href={`/@${user.handle}`}
-                    className="flex items-center gap-3.5 group"
+                    className="flex items-center gap-3 group min-w-0"
                   >
-                    <div className="w-12 h-12 rounded-full bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 flex items-center justify-center text-base font-bold shrink-0">
-                      {user.nickname.slice(0, 1)}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-base text-gray-950 dark:text-white group-hover:text-indigo-600">
+                    <UserAvatar nickname={user.nickname} size="md" />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-bold text-[15px] text-[var(--ink)] group-hover:text-[var(--accent)] truncate">
                           {user.nickname}
                         </span>
-                        <span className="text-[13px] text-gray-500">
+                        <span className="text-xs text-[var(--muted)]">
                           @{user.handle}
                         </span>
                         {user.xVerified && (
                           <XVerifiedBadge handle={user.xHandle} />
                         )}
                       </div>
-                      <div className="flex items-center gap-2 mt-1 flex-wrap text-[13px] text-gray-600 dark:text-gray-400">
-                        <span className="font-semibold text-indigo-700 dark:text-indigo-400">
+                      <div className="flex items-center gap-1.5 mt-0.5 flex-wrap text-xs text-[var(--sub)]">
+                        <span className="font-semibold text-[var(--accent)]">
                           {user.roles.map((r) => ROLE_LABEL_MAP[r]).join(" · ")}
                         </span>
                         <span>·</span>
@@ -220,64 +218,60 @@ export default function AccountPromoPage() {
                         </span>
                         <MannerTempPill temp={user.mannerTemp} />
                         {user.visibility === "members_only" && (
-                          <Lock className="w-3.5 h-3.5 text-gray-400" />
+                          <Lock className="w-3 h-3 text-[var(--muted)]" />
                         )}
                       </div>
                     </div>
                   </Link>
 
-                  <span className="text-[13px] text-gray-500 shrink-0">
+                  <span className="text-xs text-[var(--muted)] shrink-0">
                     {user.bumpedAt}
                   </span>
                 </div>
 
-                <p className="mt-4 font-semibold text-[15px] text-gray-950 dark:text-white leading-snug">
+                <p className="mt-4 font-semibold text-[15px] text-[var(--ink)] leading-snug">
                   {user.tendency.headline}
                 </p>
 
-                <div className="mt-4 rounded-xl bg-gray-50 dark:bg-[#111318] border border-gray-100 dark:border-gray-800 p-4 space-y-2.5 text-sm">
-                  <div className="flex items-center justify-between">
-                    <span className="text-gray-500">활동 성향</span>
-                    <span className="font-semibold text-gray-900 dark:text-gray-100">
+                {/* Clean Key-Value Tendency Rows (No nested card box) */}
+                <dl className="mt-4 pt-3.5 border-t border-[var(--line)] space-y-2 text-[13px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-[var(--muted)]">활동 성향</dt>
+                    <dd className="font-semibold text-[var(--ink)]">
                       {user.tendency.playStyle}
-                    </span>
+                    </dd>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-gray-500">활동 지역</span>
-                    <span className="inline-flex items-center gap-1 font-medium text-gray-800 dark:text-gray-200">
-                      <MapPin className="w-3.5 h-3.5 text-gray-400" />
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-[var(--muted)]">활동 지역</dt>
+                    <dd className="inline-flex items-center gap-1 font-medium text-[var(--sub)]">
+                      <MapPin className="w-3.5 h-3.5 text-[var(--muted)]" />
                       {user.region}
-                    </span>
+                    </dd>
                   </div>
-                  <div className="pt-2 border-t border-gray-200/70 dark:border-gray-800">
-                    <span className="text-xs font-semibold text-gray-500 block mb-1.5">
-                      주력 장르
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {user.mainGenres.map((g) => (
-                        <span
-                          key={g}
-                          className="px-2.5 py-0.5 rounded-md bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-700 text-[13px] font-medium"
-                        >
-                          {g}
-                        </span>
-                      ))}
-                    </div>
+                  <div className="pt-1.5 flex flex-wrap gap-1.5">
+                    {user.mainGenres.map((g) => (
+                      <span
+                        key={g}
+                        className="px-2 py-0.5 rounded-md bg-[var(--quiet)] text-xs font-medium text-[var(--ink)]"
+                      >
+                        {g}
+                      </span>
+                    ))}
                   </div>
-                </div>
+                </dl>
               </div>
 
-              <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between gap-2">
-                <span className="text-[13px] text-gray-500 truncate">
+              <div className="pt-3.5 border-t border-[var(--line)] flex items-center justify-between gap-2">
+                <span className="text-xs text-[var(--muted)] truncate">
                   {user.xHandle ? `X ${user.xHandle}` : ""}
                 </span>
 
                 <div className="flex items-center gap-2 shrink-0">
                   <Link
                     href={`/@${user.handle}`}
-                    className="px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 text-[13px] font-semibold"
+                    className="px-3 py-1.5 rounded-lg border border-[var(--line)] hover:bg-[var(--quiet)] text-xs font-semibold text-[var(--ink)] transition-colors"
                   >
-                    프로필 보기
+                    프로필
                   </Link>
                   <button
                     type="button"
@@ -291,17 +285,18 @@ export default function AccountPromoPage() {
                         openChatUrl: user.openChatUrl,
                       })
                     }
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-indigo-600 text-white text-[13px] font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-xs font-semibold transition-colors"
                   >
                     <MessageCircle className="w-3.5 h-3.5" />
                     인사하기
                   </button>
                 </div>
               </div>
-            </div>
+            </article>
           );
         })}
       </div>
+
       {quickImportOpen && (
         <QuickImportModal
           mode="promo"
