@@ -1,36 +1,37 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 코스밋 (CosMeet)
 
-## Getting Started
+흩어져 있던 국내 코스프레 **팀코 구인 · 4대 전문 직군(메쿠사 · 사진사 · 가발 세팅 · 의상/소품 수주) 영업·구인 · 계정 홍보(코스친소) · 커뮤니티 & 행사 캘린더**를 하나로 잇는 모바일 퍼스트 크리에이터 플랫폼입니다.
 
-First, run the development server:
+## 주요 기능 (Phase 1 MVP 프로토타입)
+
+- **국내 행사 일정 캘린더 연동 탐색 (`/`)**
+  - 서코, 일페, 부코, 플레이엑스포 등 행사 선택 시 해당 행사의 **모집 중인 팀코**와 **예약 가능한 전문 작업자**를 즉시 필터링
+- **팀코 구인 슬롯 보드 (`/team`, `/team/[id]`)**
+  - 캐릭터 · 전담 사진사 · 서포터 단위 `공석` / `조율중` / `확정` 슬롯 실시간 관리
+  - **X(트위터) 공유용 팀코 모집표 PNG 이미지(1200×675) 자동 생성** 및 트윗 문구 복사
+- **4대 전문 직군 독립 전용관 (`/pro/makeup`, `/pro/photo`, `/pro/wig`, `/pro/craft`)**
+  - **영업 프로필 카탈로그:** 포트폴리오, 세부 단가표, 소요 시간, 예약 가능 행사 일정, 추천 상단 노출 배지
+  - **코스어 구인 게시판:** 희망 예산·일정 조건 등록 및 작업자 1:1 역제안
+- **계정 홍보 · 코스친소 디렉토리 (`/promo`) & 개인 고유 프로필 (`/@[handle]`)**
+  - 활동 성향(즐코/밸런스/퀄코), 주력 장르, 교류 태그, 지뢰/주의사항 성향표 및 상단 끌올(UP)
+  - `전체 공개` / `회원만 공개` 프라이버시 옵션 및 **X 실제 계정 연동 인증 배지**
+- **커뮤니티 (`/community`) & 실시간 1:1 채팅 · 매너온도 (`/chat`)**
+  - 코스 갤러리, 질문·팁 노하우, 행사 후기, 자유 수다 게시판 (좋아요 및 댓글)
+  - 간편 지원·의뢰 폼 기반 1:1 채팅 연결, **매칭 확정자 전용 칭찬 키워드 후기 및 매너온도(°C)** 반영
+- **Supabase 초기 스키마 (`supabase/schema.sql`)**
+  - Phase 2 백엔드·소셜 로그인·실시간 채팅 실연동을 위한 PostgreSQL DDL 및 RLS 정책 포함
+
+## 기술 스택
+
+- **Framework:** Next.js 16 (App Router, TypeScript)
+- **Styling:** Tailwind CSS v4 (다크모드 지원), Lucide Icons
+- **Backend / DB (Phase 2 연동):** Supabase (PostgreSQL, OAuth, Realtime), Cloudflare R2
+
+## 로컬 실행 방법
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+브라우저에서 `http://localhost:3000` 으로 접속합니다.
