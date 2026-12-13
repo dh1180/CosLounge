@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { Noto_Sans_KR } from "next/font/google";
 import "./globals.css";
 import { CosMeetProvider } from "@/context/CosMeetContext";
 import { AppShell } from "@/components/AppShell";
@@ -12,13 +11,6 @@ import {
   SITE_NAME,
   SITE_URL,
 } from "@/lib/seo";
-
-const notoSansKr = Noto_Sans_KR({
-  variable: "--font-noto-sans-kr",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-});
 
 const naverVerification = process.env.NEXT_PUBLIC_NAVER_SITE_VERIFICATION;
 const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
@@ -104,7 +96,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="ko" className={`${notoSansKr.variable} h-full`}>
+    <html lang="ko" className="h-full">
       <head>
         <link
           rel="stylesheet"

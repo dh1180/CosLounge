@@ -1,5 +1,6 @@
 "use client";
 
+import { useBrowserState } from "./useBrowserState";
 import React, { createContext, useContext, useEffect, useState } from "react";
 import {
   INITIAL_CHAT_ROOMS,
@@ -31,6 +32,7 @@ export interface ApplicationModalTarget {
   contextLink: string;
   partnerHandle: string;
   presetRoleOrOption?: string;
+  schedule?: string;
   openChatUrl?: string;
 }
 
@@ -42,6 +44,9 @@ interface CosMeetContextValue {
   isLoginModalOpen: boolean;
   setLoginModalOpen: (open: boolean) => void;
 
+  saved: string[];
+  toggleSaved: (key: string) => void;
+  storageFailed: boolean;
   darkMode: boolean;
   toggleDarkMode: () => void;
 
@@ -59,6 +64,7 @@ interface CosMeetContextValue {
   getUserByHandle: (handle: string) => CosUser | undefined;
   cycleSlotStatus: (teamPostId: string, slotId: string) => void;
   createTeamPost: (input: {
+    coverImage?: string;
     title: string;
     genre: string;
     eventId?: string;
@@ -87,7 +93,7 @@ interface CosMeetContextValue {
     styleTags: string[];
     availableEventIds: string[];
     availableDatesLabel: string;
-  }) => void;
+  }) => boolean;
 
   updateProProfile: (
     proId: string,
@@ -140,7 +146,6 @@ interface CosMeetContextValue {
   }) => void;
   toggleCommunityLike: (postId: string) => void;
   toggleCommunityRepost: (postId: string) => void;
-  toggleCommunityBookmark: (postId: string) => void;
   addCommunityComment: (postId: string, body: string) => void;
 
   addUserPortfolioPhoto: (
@@ -173,26 +178,26 @@ interface CosMeetContextValue {
 
 const CosMeetContext = createContext<CosMeetContextValue | null>(null);
 
+const initialSaved = INITIAL_COMMUNITY_POSTS.filter(p => p.bookmarkedByMe).map(p => "post:" + p.id);
+const isBoolean = (value: unknown) => typeof value === "boolean";
+const isSavedList = (value: unknown) => Array.isArray(value) && value.every(key => typeof key === "string");
+const isList = (value: unknown) => Array.isArray(value) && value.every(item => typeof item?.id === "string");
+
 export function CosMeetProvider({ children }: { children: React.ReactNode }) {
-  const [isLoggedIn, setIsLoggedIn] = useState(true);
+  const [isLoggedIn, setIsLoggedIn, loginFailed] = useBrowserState("demo-login", true, isBoolean);
   const [isLoginModalOpen, setLoginModalOpen] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
+  const [darkMode, setDarkMode, themeFailed] = useBrowserState("dark", false, isBoolean, "localStorage");
+  const [saved, setSaved, saveFailed] = useBrowserState("saved", initialSaved, isSavedList, "localStorage");
 
   const [events, setEvents] = useState<CosEvent[]>(INITIAL_EVENTS);
   const [isSyncingEvents, setIsSyncingEvents] = useState(false);
   const [eventsSyncedAt, setEventsSyncedAt] = useState<string | null>(null);
-  const [users, setUsers] = useState<CosUser[]>(INITIAL_USERS);
-  const [teamPosts, setTeamPosts] = useState<TeamPost[]>(INITIAL_TEAM_POSTS);
-  const [proProfiles, setProProfiles] = useState<ProProfile[]>(
-    INITIAL_PRO_PROFILES
-  );
-  const [clientRequests, setClientRequests] = useState<ClientRequest[]>(
-    INITIAL_CLIENT_REQUESTS
-  );
-  const [communityPosts, setCommunityPosts] = useState<CommunityPost[]>(
-    INITIAL_COMMUNITY_POSTS
-  );
-  const [chatRooms, setChatRooms] = useState<ChatRoom[]>(INITIAL_CHAT_ROOMS);
+  const [users, setUsers, usersFailed] = useBrowserState<CosUser[]>("users", INITIAL_USERS, isList);
+  const [teamPosts, setTeamPosts, teamPostsFailed] = useBrowserState<TeamPost[]>("teamPosts", INITIAL_TEAM_POSTS, isList);
+  const [proProfiles, setProProfiles, proProfilesFailed] = useBrowserState<ProProfile[]>("proProfiles", INITIAL_PRO_PROFILES, isList);
+  const [clientRequests, setClientRequests, clientRequestsFailed] = useBrowserState<ClientRequest[]>("clientRequests", INITIAL_CLIENT_REQUESTS, isList);
+  const [communityPosts, setCommunityPosts, communityPostsFailed] = useBrowserState<CommunityPost[]>("communityPosts", INITIAL_COMMUNITY_POSTS, isList);
+  const [chatRooms, setChatRooms, chatRoomsFailed] = useBrowserState<ChatRoom[]>("chatRooms", INITIAL_CHAT_ROOMS, isList);
 
   const [applicationTarget, setApplicationTarget] =
     useState<ApplicationModalTarget | null>(null);
@@ -218,21 +223,21 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     setIsSyncingEvents(true);
     try {
       const res = await fetch("/api/events");
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.events) && data.events.length > 0) {
-          setEvents(data.events);
-          setEventsSyncedAt(data.syncedAt || new Date().toISOString());
-          if (!silent) {
-            showToast(
-              `공식 행사 일정 ${data.events.length}건이 최신 상태로 동기화되었습니다.`
-            );
-          }
-        }
+      if (!res.ok) throw new Error("Event sync failed");
+      const data = await res.json();
+      if (!Array.isArray(data.events) || !data.events.length) throw new Error("No events");
+      setEvents(data.events);
+      setEventsSyncedAt(data.syncedAt || new Date().toISOString());
+      if (!silent) {
+        const verified = Array.isArray(data.sources) && data.sources.length > 0 &&
+          data.sources.every((source: { ok: boolean }) => source.ok);
+        showToast(verified
+          ? `행사 일정 ${data.events.length}건을 불러왔어요.`
+          : "일부 주최 측과 연결되지 않아 기본 일정이 포함돼 있어요.");
       }
     } catch {
       if (!silent) {
-        showToast("공식 사이트 연결이 지연되어 기본 일정으로 표시됩니다.");
+        showToast("일정을 업데이트하지 못했어요. 이전 일정을 유지합니다.");
       }
     } finally {
       setIsSyncingEvents(false);
@@ -275,11 +280,12 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
         : provider === "kakao"
         ? "카카오"
         : "Google";
-    showToast(`${label} 계정으로 로그인되었습니다 (@yuna_cos)`);
+    showToast(`${label} 체험 모드로 로그인했습니다 (@yuna_cos)`);
   };
 
   const logout = () => {
     setIsLoggedIn(false);
+    setApplicationTarget(null);
     showToast("비회원 열람 모드로 전환되었습니다 (회원 공개 글이 잠금 표시됩니다)");
   };
 
@@ -293,6 +299,9 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
   };
 
   const cycleSlotStatus = (teamPostId: string, slotId: string) => {
+    if (!currentUser || !teamPosts.some(post =>
+      post.id === teamPostId && post.authorHandle === currentUser.handle
+    )) return;
     const order: SlotStatus[] = ["open", "pending", "filled"];
     setTeamPosts((prev) =>
       prev.map((post) => {
@@ -305,10 +314,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
             return {
               ...slot,
               status: next,
-              matchedHandle:
-                next === "filled"
-                  ? slot.matchedHandle || currentUser?.handle || "cos_guest"
-                  : undefined,
+              matchedHandle: next === "filled" ? slot.matchedHandle : undefined,
             };
           }),
         };
@@ -337,6 +343,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       description: input.description,
       openChatUrl: input.openChatUrl || undefined,
       visibility: input.visibility,
+      coverImage: input.coverImage,
       bannerGradient: gradients[teamPosts.length % gradients.length],
       createdAt: "방금 전",
       slots: input.slots.map((s, idx) => ({
@@ -350,11 +357,18 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
   };
 
   const createProProfile: CosMeetContextValue["createProProfile"] = (input) => {
+    if (!currentUser) return false;
     const normalizedHandle = input.handle
       .replace(/^@/, "")
       .replace(/[^a-zA-Z0-9_]/g, "")
       .toLowerCase() || `pro_${Date.now()}`;
 
+    const existingOwner = getUserByHandle(normalizedHandle);
+    if (existingOwner && existingOwner.handle !== currentUser.handle &&
+        !proProfiles.some(p => p.userHandle === normalizedHandle && p.createdBy === currentUser.handle)) {
+      showToast("이미 사용 중인 아이디예요. 다른 고유 링크 아이디를 선택해 주세요.");
+      return false;
+    }
     setUsers((prev) => {
       const exists = prev.find((u) => u.handle === normalizedHandle);
       if (exists) {
@@ -404,6 +418,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
 
     const newProfile: ProProfile = {
       id: `pro-${Date.now()}`,
+      createdBy: currentUser?.handle,
       userHandle: normalizedHandle,
       category: input.category,
       title: input.title,
@@ -434,12 +449,14 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
 
     setProProfiles((prev) => [newProfile, ...prev]);
     showToast("작업자 프로필이 등록되었습니다!");
+    return true;
   };
 
   const updateProProfile: CosMeetContextValue["updateProProfile"] = (
     proId,
     patch
   ) => {
+    if (!currentUser || !proProfiles.some(p => p.id === proId && (p.createdBy ?? p.userHandle) === currentUser.handle)) return;
     setProProfiles((prev) =>
       prev.map((pro) =>
         pro.id === proId
@@ -607,15 +624,9 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
-  const toggleCommunityBookmark = (postId: string) => {
-    setCommunityPosts((prev) =>
-      prev.map((p) => {
-        if (p.id !== postId) return p;
-        const nextSaved = !p.bookmarkedByMe;
-        return { ...p, bookmarkedByMe: nextSaved };
-      })
-    );
-    showToast("북마크 상태가 변경되었습니다.");
+  const toggleSaved = (key: string) => {
+    setSaved(prev => prev.includes(key) ? prev.filter(item => item !== key) : [key, ...prev]);
+    showToast(saved.includes(key) ? "보관함에서 뺐어요." : "보관함에 저장했어요.");
   };
 
   const addUserPortfolioPhoto: CosMeetContextValue["addUserPortfolioPhoto"] = (
@@ -719,6 +730,11 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       setLoginModalOpen(true);
       return;
     }
+    if (target.partnerHandle === currentUser?.handle ||
+        proProfiles.some(p => p.userHandle === target.partnerHandle && p.createdBy === currentUser?.handle)) {
+      showToast("본인에게는 문의를 보낼 수 없어요.");
+      return;
+    }
     setApplicationTarget(target);
   };
 
@@ -729,6 +745,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     const existing = chatRooms.find(
       (r) =>
         r.partnerHandle === applicationTarget.partnerHandle &&
+        r.contextLink === applicationTarget.contextLink &&
         r.contextTitle === applicationTarget.contextTitle
     );
     const nowLabel = new Date().toLocaleTimeString("ko-KR", {
@@ -757,7 +774,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
         )
       );
       setApplicationTarget(null);
-      showToast("1:1 채팅방으로 지원/의뢰서가 전송되었습니다!");
+      showToast("이 탭의 채팅방에 지원·의뢰서를 추가했어요.");
       return existing.id;
     }
 
@@ -783,7 +800,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     };
     setChatRooms((prev) => [newRoom, ...prev]);
     setApplicationTarget(null);
-    showToast("새 1:1 채팅방이 열리고 지원/의뢰서가 전달되었습니다!");
+    showToast("새 체험 채팅방에 지원·의뢰서를 추가했어요.");
     return newRoomId;
   };
 
@@ -822,7 +839,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
 
   const submitMannerReview = (roomId: string, keywords: string[]) => {
     const room = chatRooms.find((r) => r.id === roomId);
-    if (!room || keywords.length === 0) return;
+    if (!room?.matchConfirmed || room.reviewedByMe || keywords.length === 0) return;
 
     setChatRooms((prev) =>
       prev.map((r) => (r.id === roomId ? { ...r, reviewedByMe: true } : r))
@@ -831,7 +848,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     setUsers((prev) =>
       prev.map((u) => {
         if (u.handle !== room.partnerHandle) return u;
-        const nextBadges = [...u.mannerBadges];
+        const nextBadges = u.mannerBadges.map(badge => ({ ...badge }));
         keywords.forEach((kw) => {
           const found = nextBadges.find((b) => b.label === kw);
           if (found) {
@@ -885,7 +902,10 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
         createCommunityPost,
         toggleCommunityLike,
         toggleCommunityRepost,
-        toggleCommunityBookmark,
+        saved,
+        toggleSaved,
+        storageFailed: loginFailed || themeFailed || saveFailed || usersFailed || teamPostsFailed || proProfilesFailed ||
+          clientRequestsFailed || communityPostsFailed || chatRoomsFailed,
         addCommunityComment,
         addUserPortfolioPhoto,
         removeUserPortfolioPhoto,

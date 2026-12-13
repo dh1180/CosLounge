@@ -93,6 +93,7 @@ export interface TeamPost {
   description: string;
   openChatUrl?: string;
   visibility: VisibilityMode;
+  coverImage?: string;
   bannerGradient: string;
   createdAt: string;
   slots: TeamSlot[];
@@ -105,6 +106,7 @@ export interface PriceItem {
 }
 
 export interface ProProfile {
+  createdBy?: string;
   id: string;
   userHandle: string;
   category: ProCategory;

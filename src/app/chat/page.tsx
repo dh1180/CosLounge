@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -34,11 +34,19 @@ function ChatRoomInner() {
     submitMannerReview,
   } = useCosMeet();
 
-  const [selectedRoomId, setSelectedRoomId] = useState<string>(
-    initialRoomParam || chatRooms[0]?.id || ""
-  );
-  const [messageInput, setMessageInput] = useState("");
-  const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [reviewRoom, setReviewRoom] = useState<string | null>(null);
+  const messageList = useRef<HTMLDivElement>(null);
+  const activeRoom = chatRooms.find(r => r.id === initialRoomParam) ?? chatRooms[0];
+  const messageInput = drafts[activeRoom?.id] ?? "";
+  function setMessageInput(value: string) {
+    setDrafts(prev => ({ ...prev, [activeRoom.id]: value }));
+  }
+  useEffect(() => {
+    const list = messageList.current;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [activeRoom?.id, activeRoom?.messages.length, isLoggedIn]);
+
   const [selectedKeywords, setSelectedKeywords] = useState<string[]>([
     MANNER_KEYWORD_OPTIONS[0],
     MANNER_KEYWORD_OPTIONS[1],
@@ -50,10 +58,6 @@ function ChatRoomInner() {
     );
   }
 
-  const activeRoom =
-    chatRooms.find((r) => r.id === (initialRoomParam || selectedRoomId)) ||
-    chatRooms.find((r) => r.id === selectedRoomId) ||
-    chatRooms[0];
 
   const partner = activeRoom
     ? getUserByHandle(activeRoom.partnerHandle)
@@ -69,7 +73,7 @@ function ChatRoomInner() {
     e.preventDefault();
     if (!activeRoom || selectedKeywords.length === 0) return;
     submitMannerReview(activeRoom.id, selectedKeywords);
-    setReviewModalOpen(false);
+    setReviewRoom(null);
   };
 
   return (
@@ -91,10 +95,11 @@ function ChatRoomInner() {
             const isActive = activeRoom?.id === room.id;
             const lastMsg = room.messages[room.messages.length - 1];
             return (
-              <button
+              <Link
                 key={room.id}
-                type="button"
-                onClick={() => setSelectedRoomId(room.id)}
+                href={`/chat?room=${encodeURIComponent(room.id)}`}
+                scroll={false}
+                aria-current={isActive ? "page" : undefined}
                 className={`w-full text-left px-5 py-4 flex items-start gap-3 transition-colors ${
                   isActive ? "bg-[var(--wash)]/70" : "hover:bg-[var(--quiet)]/70"
                 }`}
@@ -124,14 +129,14 @@ function ChatRoomInner() {
                     </p>
                   )}
                 </div>
-              </button>
+              </Link>
             );
           })}
         </div>
       </aside>
 
       {/* Right Active Conversation */}
-      <section className="lg:col-span-8 flex flex-col">
+      <section className="lg:col-span-8 flex flex-col min-w-0">
         {!activeRoom ? (
           <div className="flex-1 flex items-center justify-center p-10 text-sm text-[var(--sub)]">
             진행 중인 채팅방이 없습니다.
@@ -197,7 +202,7 @@ function ChatRoomInner() {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setReviewModalOpen(true)}
+                    onClick={() => setReviewRoom(activeRoom.id)}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold"
                   >
                     <Flame className="w-3.5 h-3.5" />
@@ -210,10 +215,10 @@ function ChatRoomInner() {
             </div>
 
             <div className="px-5 py-2.5 bg-[var(--quiet)]/70 border-b border-[var(--line)] text-xs text-[var(--sub)]">
-              예약금·대관비 정산은 수수료 없이 당사자 간 직접 입금으로 진행됩니다.
+              체험용 채팅입니다. 메시지는 현재 탭에만 저장되며 상대방에게 전송되지 않습니다.
             </div>
 
-            <div className="flex-1 p-5 space-y-3.5 overflow-y-auto max-h-[460px]">
+            <div ref={messageList} role="log" aria-label="대화 내용" className="flex-1 p-5 space-y-3.5 overflow-y-auto max-h-[460px]">
               {activeRoom.messages.map((msg) => {
                 const isMe = msg.senderHandle === currentUser.handle;
                 return (
@@ -224,7 +229,7 @@ function ChatRoomInner() {
                     }`}
                   >
                     <div
-                      className={`max-w-md rounded-2xl px-4 py-3 text-sm whitespace-pre-line leading-relaxed ${
+                      className={`max-w-full sm:max-w-md break-words rounded-2xl px-4 py-3 text-sm whitespace-pre-line leading-relaxed ${
                         msg.isApplicationForm
                           ? "bg-[var(--wash)] border border-[var(--accent)]/25 text-[var(--ink)]"
                           : isMe
@@ -271,7 +276,7 @@ function ChatRoomInner() {
       </section>
 
       {/* Keyword Manner Review Modal */}
-      {reviewModalOpen && activeRoom && (
+      {activeRoom && reviewRoom === activeRoom.id && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-7 shadow-2xl">
             <div className="flex items-center justify-between">
@@ -279,7 +284,7 @@ function ChatRoomInner() {
                 매너 키워드 후기
               </h3>
               <button
-                onClick={() => setReviewModalOpen(false)}
+                onClick={() => setReviewRoom(null)}
                 className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)]"
               >
                 <X className="w-5 h-5" />
@@ -313,7 +318,7 @@ function ChatRoomInner() {
               <div className="pt-3 flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setReviewModalOpen(false)}
+                  onClick={() => setReviewRoom(null)}
                   className="px-4 py-2.5 rounded-xl border border-[var(--line-strong)] text-sm font-semibold"
                 >
                   닫기
