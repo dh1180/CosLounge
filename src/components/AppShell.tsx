@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   House,
+  Bookmark,
   Briefcase,
   CalendarDays,
   ExternalLink,
@@ -38,25 +39,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     closeApplicationModal,
     submitApplication,
     toast,
+    storageFailed,
   } = useCosMeet();
 
-  const [scheduleInput, setScheduleInput] = useState("12월 서코 토요일(12/26) 오전");
-  const [roleOrOptionInput, setRoleOrOptionInput] = useState("");
-  const [noteInput, setNoteInput] = useState("");
-
-  const handleApplicationSubmit = (e: React.FormEvent) => {
+  const handleApplicationSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!applicationTarget) return;
-    const chosenOption =
-      roleOrOptionInput.trim() ||
-      applicationTarget.presetRoleOrOption ||
-      "기본 지원/문의";
+    const data = new FormData(e.currentTarget);
+    const chosenOption = String(data.get("option") ?? "").trim();
+    const scheduleInput = String(data.get("schedule") ?? "").trim();
+    const noteInput = String(data.get("note") ?? "").trim();
+    if (!chosenOption || !scheduleInput) return;
     const summary = `[간편 지원·의뢰서]\n• 대상: ${applicationTarget.contextTitle}\n• 지원 캐릭터/옵션: ${chosenOption}\n• 희망 일정: ${scheduleInput}\n• 메모: ${
       noteInput.trim() || "안녕하세요! 조건 확인 후 조율 희망합니다."
     }`;
     const roomId = submitApplication(summary);
-    setRoleOrOptionInput("");
-    setNoteInput("");
     if (roomId) {
       router.push(`/chat?room=${roomId}`);
     }
@@ -134,6 +131,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button type="button" onClick={toggleDarkMode} aria-label="테마 전환">
               {darkMode ? <Sun size={21} /> : <Moon size={21} />}
             </button>
+            <Link href="/saved" aria-label="보관함" title="보관함"
+              aria-current={pathname === "/saved" ? "page" : undefined} className="saved-link">
+              <Bookmark size={21} fill={pathname === "/saved" ? "currentColor" : "none"} />
+            </Link>
             <Link href="/chat" aria-label={`채팅 ${chatRooms.length}개`} className="chat-link">
               <MessageCircle size={22} />
               {chatRooms.length > 0 && <b>{chatRooms.length}</b>}
@@ -176,6 +177,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <main className="site-main">
+        {storageFailed && (
+          <p role="alert" className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
+            브라우저 저장 공간이 부족하거나 차단돼 일부 변경 사항이 새로고침 후 사라질 수 있어요.
+          </p>
+        )}
         {children}
       </main>
 
@@ -254,7 +260,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-20 lg:bottom-6 right-4 left-4 lg:left-auto lg:max-w-md z-50 rounded-xl bg-[var(--ink)] text-[var(--surface)] px-5 py-3.5 text-sm font-medium shadow-xl">
+        <div role="status" className="fixed bottom-20 lg:bottom-6 right-4 left-4 lg:left-auto lg:max-w-md z-50 rounded-xl bg-[var(--ink)] text-[var(--surface)] px-5 py-3.5 text-sm font-medium shadow-xl">
           {toast}
         </div>
       )}
@@ -265,7 +271,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="w-full max-w-md rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-7 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="text-xl font-bold text-[var(--ink)]">
-                코스밋 로그인
+                코스밋 체험 로그인
               </h3>
               <button
                 onClick={() => setLoginModalOpen(false)}
@@ -275,7 +281,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
             <p className="text-sm text-[var(--sub)] mt-2 leading-relaxed">
-              X(트위터) 계정으로 로그인하면 프로필에 실계정 연동 배지가 자동 표시됩니다.
+              예시 계정으로 로그인합니다. 글과 대화는 이 탭에만 남고 보관함은 같은 브라우저에서 공유됩니다.
             </p>
 
             <div className="mt-6 space-y-2.5">
@@ -303,13 +309,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Global Application / Inquiry Modal */}
       {applicationTarget && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+        <dialog className="application-dialog" aria-labelledby="inquiry-title"
+          ref={openDialog} onCancel={closeApplicationModal}>
           <div className="w-full max-w-lg rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-7 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-xl font-bold text-[var(--ink)]">
+                <h3 id="inquiry-title" className="text-xl font-bold text-[var(--ink)]">
                   @{applicationTarget.partnerHandle}님에게 문의하기
                 </h3>
                 <p className="text-sm text-[var(--sub)] mt-1">
@@ -318,25 +324,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
               <button
                 onClick={closeApplicationModal}
+                aria-label="닫기"
                 className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)]"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
+            <p className="mt-3 text-sm text-[var(--sub)]">체험용 채팅으로 현재 탭에만 저장돼요. 상대방에게 실제로 전송되지 않습니다.</p>
             <form onSubmit={handleApplicationSubmit} className="mt-5 space-y-4">
               <div>
-                <label className="block text-sm font-semibold text-[var(--ink)] mb-1.5">
+                <label htmlFor="option" className="block text-sm font-semibold text-[var(--ink)] mb-1.5">
                   지원 캐릭터 또는 희망 작업 옵션
                 </label>
                 <input
                   type="text"
-                  value={
-                    roleOrOptionInput ||
-                    applicationTarget.presetRoleOrOption ||
-                    ""
-                  }
-                  onChange={(e) => setRoleOrOptionInput(e.target.value)}
+                  name="option" id="option" pattern=".*\S.*"
+                  defaultValue={applicationTarget.presetRoleOrOption ?? ""}
                   placeholder="예: 느비예트 코스어 지원 / 여캐 기본 메이크업 예약"
                   className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
                   required
@@ -344,26 +348,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-[var(--ink)] mb-1.5">
+                <label htmlFor="schedule" className="block text-sm font-semibold text-[var(--ink)] mb-1.5">
                   희망 행사 · 날짜 · 시간대
                 </label>
                 <input
                   type="text"
-                  value={scheduleInput}
-                  onChange={(e) => setScheduleInput(e.target.value)}
+                  name="schedule" id="schedule" pattern=".*\S.*"
+                  defaultValue={applicationTarget.schedule ?? ""}
+                  placeholder="행사나 희망 날짜와 시간대를 입력하세요"
                   className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
                   required
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-[var(--ink)] mb-1.5">
+                <label htmlFor="note" className="block text-sm font-semibold text-[var(--ink)] mb-1.5">
                   요청 메모
                 </label>
                 <textarea
                   rows={3}
-                  value={noteInput}
-                  onChange={(e) => setNoteInput(e.target.value)}
+                  name="note" id="note"
                   placeholder="의상·가발 보유 여부나 요청 사항을 적어주세요. 비용 정산은 당사자 간 직접 입금으로 진행됩니다."
                   className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
                 />
@@ -398,13 +402,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-semibold"
                 >
                   <Send className="w-4 h-4" />
-                  1:1 채팅으로 보내기
+                  채팅방에 추가
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </dialog>
       )}
     </div>
   );
+}
+
+function openDialog(dialog: HTMLDialogElement | null) {
+  if (dialog && !dialog.open) dialog.showModal();
 }

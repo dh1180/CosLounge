@@ -1,5 +1,7 @@
 "use client";
 
+import { SaveButton } from "@/components/SaveButton";
+
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -9,6 +11,7 @@ import {
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { PRO_CATEGORY_META, type CosEvent } from "@/lib/types";
+import { useTeamView } from "@/components/TeamView";
 import { TeamCard } from "@/components/TeamCard";
 import { MannerTempPill, MembersOnlyLockCard, UserAvatar } from "@/components/UserBadges";
 
@@ -33,7 +36,7 @@ function Spotlight({ events, onPick }: { events: CosEvent[]; onPick: (id: string
   return (
     <section className="spotlight" aria-label="주요 행사">
       {src === "winter" ? (
-        <Image src="/images/winter-spotlight.jpg" alt={`${event.title} 공식 코스프레 행사`} fill sizes="(max-width: 760px) 1100px, 1216px"
+        <Image src="/images/winter-spotlight.jpg" alt={`${event.title} 겨울 코스프레 일러스트`} fill sizes="(max-width: 760px) 1100px, 1216px"
           loading="eager" fetchPriority="high" />
       ) : (
         <div className="scene-window" aria-hidden="true"><div className={src} /></div>
@@ -52,6 +55,7 @@ function Spotlight({ events, onPick }: { events: CosEvent[]; onPick: (id: string
             </button>
           )}
           <Link href={`/events#${event.id}`}>행사 안내</Link>
+          <SaveButton item={"event:" + event.id} title={event.title} compact />
         </div>
       </div>
       {events.length > 1 && (
@@ -70,7 +74,9 @@ function Spotlight({ events, onPick }: { events: CosEvent[]; onPick: (id: string
 }
 
 export default function HomePage() {
+  const view = useTeamView();
   const {
+    currentUser,
     isLoggedIn,
     events,
     teamPosts,
@@ -137,12 +143,15 @@ export default function HomePage() {
             <button aria-pressed={isTeams} onClick={() => setBoard("teams")}>팀코 모집</button>
             <button aria-pressed={!isTeams} onClick={() => setBoard("pros")}>작업자 예약</button>
           </div>
+          <div className="board-tools">
           <label className="board-search">
             <Search size={18} />
             <input type="search" aria-label="모집글 검색" value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={isTeams ? "작품, 캐릭터, 지역 검색" : "작업자, 직군 검색"} />
           </label>
+          {isTeams && view.switcher}
+          </div>
         </div>
         <div className="event-filters">
           <div className="no-scrollbar" aria-label="행사 필터">
@@ -160,7 +169,7 @@ export default function HomePage() {
             <option value="all">모든 행사</option>
             {events.map((ev) => <option key={ev.id} value={ev.id}>{ev.shortName} · {ev.dateLabel}</option>)}
           </select>
-          <Link href={isTeams ? "/team" : "/pro/makeup"}>
+          <Link href={(isTeams ? "/team" : "/pro/makeup") + (activeEvent ? "?event=" + encodeURIComponent(activeEvent.id) : "")}>
             {isTeams ? "팀코 게시판" : "직군별 보기"} <ChevronRight size={16} />
           </Link>
         </div>
@@ -171,7 +180,7 @@ export default function HomePage() {
             <button onClick={() => { setSelectedEventId("all"); setQuery(""); }}>조건 초기화</button>
           </div>
         ) : (
-          <div className="discovery-grid">
+          <div className={isTeams && view.list ? "team-list" : "discovery-grid"}>
             {isTeams ? filteredTeams.map((post) => (
               <TeamCard key={post.id} post={post} />
             )) : filteredPros.map((pro) => {
@@ -182,7 +191,8 @@ export default function HomePage() {
               }
               return (
                 <article className="casting" key={pro.id}>
-                  <Link href={`/pro/${pro.category}`} className="casting-link">
+                  <SaveButton item={"pro:" + pro.id} title={pro.title} compact />
+                  <Link href={`/pro/${pro.category}${activeEvent ? "?event=" + encodeURIComponent(activeEvent.id) : ""}#${pro.id}`} className="casting-link">
                     <div className="casting-art">
                       {pro.coverImage && (
                         <Image src={pro.coverImage} alt="" fill sizes="(max-width: 640px) 100vw, 400px" />
@@ -199,14 +209,17 @@ export default function HomePage() {
                         {owner.nickname} <MannerTempPill temp={owner.mannerTemp} />
                       </Link>
                     )}
-                    <button className="inquire" onClick={() => openApplicationModal({
+                    {currentUser?.handle === (pro.createdBy ?? pro.userHandle) ? (
+                      <Link href={`/pro/${pro.category}#${pro.id}`}>프로필 관리</Link>
+                    ) : <button className="inquire" onClick={() => openApplicationModal({
                       contextType: "pro",
-                      contextTitle: `[${meta.shortLabel} 문의] ${pro.title}`,
-                      contextLink: `/pro/${pro.category}`,
+                      contextTitle: `[${meta.shortLabel} 의뢰] ${pro.title}`,
+                      contextLink: `/pro/${pro.category}#${pro.id}`,
+                      schedule: activeEvent?.shortName,
                       partnerHandle: pro.userHandle,
                       presetRoleOrOption: pro.priceItems[0]?.name,
                       openChatUrl: owner?.openChatUrl,
-                    })}>예약 문의</button>
+                    })}>예약 문의</button>}
                   </footer>
                 </article>
               );

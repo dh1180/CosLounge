@@ -1,5 +1,7 @@
 "use client";
 
+import { SaveButton } from "@/components/SaveButton";
+
 import React, { use, useState } from "react";
 import { TeamCover } from "@/components/TeamCard";
 import Link from "next/link";
@@ -28,6 +30,7 @@ export default function TeamDetailPage({
   const { id } = use(params);
   const {
     isLoggedIn,
+    currentUser,
     teamPosts,
     events,
     getUserByHandle,
@@ -56,6 +59,7 @@ export default function TeamDetailPage({
   const author = getUserByHandle(post.authorHandle);
   const linkedEvent = events.find((e) => e.id === post.eventId);
   const isLocked = post.visibility === "members_only" && !isLoggedIn;
+  const canManage = currentUser?.handle === post.authorHandle;
   const openCount = post.slots.filter((s) => s.status === "open").length;
 
   return (
@@ -68,7 +72,12 @@ export default function TeamDetailPage({
           <ArrowLeft className="w-4 h-4" />
           팀코 목록
         </Link>
-        <ReportButton targetLabel={post.title} />
+        {!isLocked && (
+          <div className="flex items-center gap-2">
+            <SaveButton item={"team:" + post.id} title={post.title} />
+            {!canManage && <ReportButton targetLabel={post.title} />}
+          </div>
+        )}
       </div>
 
       {isLocked ? (
@@ -111,7 +120,7 @@ export default function TeamDetailPage({
                     모집 슬롯 현황
                   </h2>
                   <p className="text-xs text-[var(--sub)] mt-0.5">
-                    원하는 공석에 지원하면 1:1 채팅방으로 지원서가 전달됩니다.
+                    {canManage ? "상태 변경을 누르면 공석 → 조율 중 → 확정 순서로 바뀝니다." : "공석에 지원하면 1:1 채팅방으로 지원서가 전달됩니다."}
                   </p>
                 </div>
                 <span className="tnum text-xs font-bold px-2.5 py-1 rounded-md bg-[var(--wash)] text-[var(--accent)]">
@@ -164,6 +173,7 @@ export default function TeamDetailPage({
                       </div>
 
                       <div className="flex items-center gap-3 shrink-0 pl-4 sm:pl-0">
+                        {canManage && (
                         <button
                           type="button"
                           onClick={() => cycleSlotStatus(post.id, slot.id)}
@@ -173,6 +183,7 @@ export default function TeamDetailPage({
                           <RefreshCw className="w-3.5 h-3.5" />
                           상태 변경
                         </button>
+                        )}
 
                         {slot.status === "filled" ? (
                           slot.matchedHandle ? (
@@ -187,6 +198,10 @@ export default function TeamDetailPage({
                               확정됨
                             </span>
                           )
+                        ) : slot.status === "pending" || canManage ? (
+                          <span className="text-sm font-semibold text-[var(--accent)]">
+                            {slot.status === "pending" ? "조율 중" : "공석"}
+                          </span>
                         ) : (
                           <button
                             type="button"
@@ -196,6 +211,7 @@ export default function TeamDetailPage({
                                 contextTitle: `[팀코 지원] ${post.title}`,
                                 contextLink: `/team/${post.id}`,
                                 partnerHandle: post.authorHandle,
+                                schedule: post.targetDate,
                                 presetRoleOrOption: `${slot.characterName} (${roleLabel}) 지원`,
                                 openChatUrl: post.openChatUrl,
                               })

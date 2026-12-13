@@ -46,7 +46,8 @@ export default function CommunityPage() {
     createCommunityPost,
     toggleCommunityLike,
     toggleCommunityRepost,
-    toggleCommunityBookmark,
+    saved,
+    toggleSaved,
     addCommunityComment,
     showToast,
   } = useCosMeet();
@@ -73,6 +74,7 @@ export default function CommunityPage() {
   // Compute trending hashtags from posts
   const tagCounts = new Map<string, number>();
   communityPosts.forEach((p) => {
+    if (!isLoggedIn && p.visibility === "members_only") return;
     p.tags.forEach((t) => {
       tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
     });
@@ -82,6 +84,7 @@ export default function CommunityPage() {
     .slice(0, 6);
 
   const filteredPosts = communityPosts.filter((p) => {
+    if (!isLoggedIn && p.visibility === "members_only" && activeTag) return false;
     if (boardFilter !== "all" && p.board !== boardFilter) return false;
     if (activeTag && !p.tags.includes(activeTag)) return false;
     return true;
@@ -339,7 +342,7 @@ export default function CommunityPage() {
               }
 
               return (
-                <article
+                <article id={post.id}
                   key={post.id}
                   className="p-4 sm:p-5 hover:bg-[var(--quiet)]/30 transition-colors"
                 >
@@ -488,15 +491,16 @@ export default function CommunityPage() {
 
                         <button
                           type="button"
-                          onClick={() => toggleCommunityBookmark(post.id)}
-                          aria-label="북마크"
+                          onClick={() => toggleSaved("post:" + post.id)}
+                          aria-label="커뮤니티 글 저장"
+                          aria-pressed={saved.includes("post:" + post.id)}
                           className={`inline-flex items-center hover:text-[var(--accent)] transition-colors ${
-                            post.bookmarkedByMe ? "text-[var(--accent)]" : ""
+                            saved.includes("post:" + post.id) ? "text-[var(--accent)]" : ""
                           }`}
                         >
                           <Bookmark
                             className={`w-4 h-4 ${
-                              post.bookmarkedByMe ? "fill-[var(--accent)]" : ""
+                              saved.includes("post:" + post.id) ? "fill-[var(--accent)]" : ""
                             }`}
                           />
                         </button>

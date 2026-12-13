@@ -27,6 +27,8 @@ export default function PartnerOnboardingPage() {
     events,
     isSyncingEvents,
     syncOfficialEvents,
+    currentUser,
+    setLoginModalOpen,
     createProProfile,
     showToast,
   } = useCosMeet();
@@ -69,13 +71,17 @@ export default function PartnerOnboardingPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!currentUser) {
+      setLoginModalOpen(true);
+      return;
+    }
     const validPrices = priceItems.filter((p) => p.name.trim() && p.price.trim());
     const chosenEventNames = events
       .filter((ev) => selectedEvents.includes(ev.id))
       .map((ev) => ev.shortName)
       .join(" · ");
 
-    createProProfile({
+    const created = createProProfile({
       category,
       nickname: nickname.trim(),
       handle: handle.trim() || nickname.trim(),
@@ -100,7 +106,7 @@ export default function PartnerOnboardingPage() {
         : "상시 예약 문의 가능",
     });
 
-    router.push(`/pro/${category}`);
+    if (created) router.push(`/pro/${category}`);
   };
 
   const handleCopyDmTemplate = async () => {

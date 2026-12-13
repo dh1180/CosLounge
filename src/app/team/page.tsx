@@ -3,16 +3,58 @@
 import React, { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ClipboardPaste, Plus, Search, Trash2, X } from "lucide-react";
+import { useEventFields } from "@/context/useEventFields";
 import { useCosMeet } from "@/context/CosMeetContext";
-import { TeamCard } from "@/components/TeamCard";
+import { useTeamView } from "@/components/TeamView";
+import { TeamCard, TeamCover } from "@/components/TeamCard";
 import { QuickImportModal } from "@/components/QuickImportModal";
 import { SlotRoleType, VisibilityMode } from "@/lib/types";
 
+async function resizeCover(file: File) {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 10 * 1024 * 1024) {
+    throw new Error("10MB 이하의 JPG, PNG, WebP 이미지를 선택해 주세요.");
+  }
+  const bitmap = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("이미지를 변환할 수 없어요.");
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const data = canvas.toDataURL("image/webp", 0.83);
+    if (!data.startsWith("data:image/") || data.length > 1200000) throw new Error("더 작은 사진을 선택해 주세요.");
+    return data;
+  } finally {
+    bitmap.close();
+  }
+}
+
 function TeamBoardInner() {
+  const view = useTeamView();
+  const [coverImage, setCoverImage] = useState<string>();
+  const [processing, setProcessing] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+
+  async function pickPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setPhotoError("");
+    setProcessing(true);
+    try {
+      setCoverImage(await resizeCover(file));
+    } catch (error) {
+      setPhotoError(error instanceof Error && !(error instanceof DOMException) ? error.message : "사진을 읽지 못했어요. 다른 파일을 선택해 주세요.");
+    } finally {
+      setProcessing(false);
+    }
+  }
+
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialEvent = searchParams.get("event") || "all";
-  const initialQuery = searchParams.get("q") || "";
 
   const {
     events,
@@ -20,21 +62,20 @@ function TeamBoardInner() {
     isLoggedIn,
     setLoginModalOpen,
     createTeamPost,
+    showToast,
   } = useCosMeet();
 
   const [eventFilter, setEventFilter] = useState<string>(initialEvent);
   const [purposeFilter, setPurposeFilter] = useState<string>("all");
   const [onlyOpenSlots, setOnlyOpenSlots] = useState<boolean>(false);
-  const [searchQuery, setSearchQuery] = useState<string>(initialQuery);
+  const [searchQuery, setSearchQuery] = useState<string>(searchParams.get("q") || "");
   const [quickImportOpen, setQuickImportOpen] = useState<boolean>(false);
 
   const [createOpen, setCreateOpen] = useState<boolean>(false);
   const [title, setTitle] = useState("");
   const [genre, setGenre] = useState("");
-  const [eventId, setEventId] = useState("ev-seoko-12");
+  const { eventId, event, selectEvent, date: targetDate, setDate: setTargetDate, region, setRegion } = useEventFields(events);
   const [purpose, setPurpose] = useState<"event" | "studio" | "outdoor">("event");
-  const [targetDate, setTargetDate] = useState("2026-12-26");
-  const [region, setRegion] = useState("서울/수도권 (일산 킨텍스)");
   const [ageLimit, setAgeLimit] = useState<"all" | "adult_only">("all");
   const [visibility, setVisibility] = useState<VisibilityMode>("public");
   const [description, setDescription] = useState("");
@@ -73,16 +114,26 @@ function TeamBoardInner() {
       setLoginModalOpen(true);
       return;
     }
+    if (!title && !genre && !targetDate) {
+      const type = purposeFilter === "studio" || purposeFilter === "outdoor" ? purposeFilter : "event";
+      setPurpose(type);
+      selectEvent(type === "event" ? events.find(ev => ev.id === eventFilter)?.id ?? events[0]?.id ?? "none" : "none");
+    }
     setCreateOpen(true);
   };
 
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (processing) return;
     const validSlots = draftSlots.filter((s) => s.characterName.trim());
-    if (validSlots.length === 0) return;
+    if (validSlots.length === 0 || !title.trim() || !genre.trim() || !region.trim() || !description.trim()) {
+      showToast("제목, 작품명, 장소, 설명과 모집 배역을 확인해 주세요.");
+      return;
+    }
     const newId = createTeamPost({
       title,
-      genre,
+      genre: genre.trim(),
+      coverImage,
       eventId: eventId === "none" ? undefined : eventId,
       purpose,
       targetDate,
@@ -96,6 +147,8 @@ function TeamBoardInner() {
         status: s.status,
       })),
     });
+    setCoverImage(undefined);
+    setPhotoError("");
     setCreateOpen(false);
     router.push(`/team/${newId}`);
   };
@@ -191,6 +244,7 @@ function TeamBoardInner() {
             />
             공석이 남은 팀코만 보기
           </label>
+          {view.switcher}
         </div>
       </div>
 
@@ -205,7 +259,7 @@ function TeamBoardInner() {
           }}>조건 초기화</button>
         </div>
       )}
-      <div className="discovery-grid">
+      <div className={view.list ? "team-list" : "discovery-grid"}>
         {filteredPosts.map((post) => (
           <TeamCard key={post.id} post={post} />
         ))}
@@ -248,7 +302,11 @@ function TeamBoardInner() {
                   </label>
                   <select
                     value={eventId}
-                    onChange={(e) => setEventId(e.target.value)}
+                    onChange={(e) => {
+                      const id = e.target.value;
+                      selectEvent(id);
+                      setPurpose(id === "none" ? "studio" : "event");
+                    }}
                     className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
                   >
                     <option value="none">개별 스튜디오·야외 촬영</option>
@@ -275,6 +333,27 @@ function TeamBoardInner() {
                 />
               </div>
 
+              <div className="cover-editor">
+                <div className="casting-art">
+                  <TeamCover post={{ genre, eventId, targetDate, purpose, coverImage, slots: draftSlots }} />
+                </div>
+                <div>
+                  <strong>대표 사진 <span>(선택)</span></strong>
+                  <p>사진이 없으면 작품명과 공석으로 모집 포스터를 만들어요.</p>
+                  <p>JPG · PNG · WebP, 최대 10MB</p>
+                  <label>
+                    {processing ? "변환 중…" : coverImage ? "사진 변경" : "사진 선택"}
+                    <input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp"
+                      onChange={pickPhoto} disabled={processing} />
+                  </label>
+                  {coverImage && <button type="button" disabled={processing} onClick={() => {
+                    setCoverImage(undefined);
+                    setPhotoError("");
+                  }}>사진 삭제</button>}
+                  {photoError && <p role="alert">{photoError}</p>}
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
                   <label className="block text-sm font-semibold mb-1.5">
@@ -282,9 +361,12 @@ function TeamBoardInner() {
                   </label>
                   <select
                     value={purpose}
-                    onChange={(e) =>
-                      setPurpose(e.target.value as "event" | "studio" | "outdoor")
-                    }
+                    onChange={(e) => {
+                      const next = e.target.value as typeof purpose;
+                      setPurpose(next);
+                      if (next !== "event") selectEvent("none");
+                      else selectEvent(events.find(ev => ev.id === eventFilter)?.id ?? events[0]?.id ?? "none");
+                    }}
                     className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2.5 text-sm"
                   >
                     <option value="event">행사 팀코</option>
@@ -297,7 +379,7 @@ function TeamBoardInner() {
                     날짜
                   </label>
                   <input
-                    type="date"
+                    type="date" required min={event?.startDate} max={event?.endDate}
                     value={targetDate}
                     onChange={(e) => setTargetDate(e.target.value)}
                     className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2.5 text-sm"
@@ -467,7 +549,7 @@ function TeamBoardInner() {
                   취소
                 </button>
                 <button
-                  type="submit"
+                  type="submit" disabled={processing}
                   className="px-5 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-semibold"
                 >
                   등록하기

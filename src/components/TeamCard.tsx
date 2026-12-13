@@ -1,5 +1,7 @@
 "use client";
 
+import { SaveButton } from "@/components/SaveButton";
+
 import { useState } from "react";
 import Link from "next/link";
 import { CalendarDays, ChevronDown, Lock, Share2 } from "lucide-react";
@@ -15,17 +17,48 @@ const features: Record<string, [string, string]> = {
   "tp-buko-proseka": ["stage", "원더랜즈×쇼타임 즐코 팀원 모집"],
 };
 
-export function TeamCover({ post }: { post: TeamPost }) {
-  const feature = features[post.id];
-  return feature ? (
-    <span className={`team-cover ${feature[0]}`} aria-hidden="true" />
-  ) : (
-    <span className="team-cover custom-cover" aria-hidden="true">{post.genre}</span>
+type CoverData = Pick<TeamPost, "genre" | "purpose" | "targetDate" | "eventId" | "coverImage"> & {
+  id?: string;
+  slots: Pick<TeamPost["slots"][number], "characterName" | "status">[];
+};
+
+export function TeamCover({ post }: { post: CoverData }) {
+  const { events } = useCosMeet();
+  const [failed, setFailed] = useState<string>();
+  if (post.coverImage && failed !== post.coverImage) {
+    // This is a local, resized data URL, never a remote image.
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img className="team-photo" alt="" src={post.coverImage} onError={() => setFailed(post.coverImage)} />;
+  }
+  const feature = post.id && features[post.id];
+  if (feature && !post.coverImage) return <span className={`team-cover ${feature[0]}`} aria-hidden="true" />;
+
+  const genre = post.genre.trim() || "작품명";
+  const hash = Array.from(genre.normalize().toLowerCase()).reduce((v, c) => (31 * v + c.charCodeAt(0)) >>> 0, 0);
+  const venue = events.find(e => e.id === post.eventId)?.shortName ??
+    { event: "행사 팀코", studio: "스튜디오", outdoor: "야외 촬영" }[post.purpose];
+  const roles = post.slots.filter(s => s.status === "open" && s.characterName.trim());
+  return (
+    <span className="team-poster" data-tone={hash % 6} aria-hidden="true">
+      <svg viewBox="0 0 300 200" fill="none">
+        <g transform={`rotate(${hash % 2 ? -38 : 38} 245 102)`} stroke="currentColor">
+          <circle cx="245" cy="102" r="69" fill="currentColor" fillOpacity=".12" />
+          <ellipse cx="245" cy="102" rx="121" ry="31" />
+          <ellipse cx="245" cy="102" rx="132" ry="42" strokeDasharray="2 5" />
+          <circle cx="143" cy="119" r="4" fill="currentColor" />
+        </g>
+        <path fill="currentColor" d="M244 50Q248 98 284 102Q248 106 244 154Q240 106 204 102Q240 98 244 50M191 28Q192 41 204 42Q192 43 191 56Q190 43 178 42Q190 41 191 28M278 135Q280 153 295 154Q280 156 278 173Q276 156 261 154Q276 153 278 135"/>
+      </svg>
+      <small>{venue} {post.targetDate && " / " + post.targetDate.slice(5).replace("-", ".")}</small>
+      <strong data-long={genre.length > 7}>{genre}</strong>
+      <span>{roles.slice(0, 2).map(s => s.characterName.trim()).join(" · ") || "모집 완료"}
+        {roles.length > 2 && ` 외 ${roles.length - 2}명`}</span>
+    </span>
   );
 }
 
 export function TeamCard({ post }: { post: TeamPost }) {
-  const { isLoggedIn, events, getUserByHandle } = useCosMeet();
+  const { isLoggedIn, currentUser, events, getUserByHandle } = useCosMeet();
   const [shareOpen, setShareOpen] = useState(false);
   const author = getUserByHandle(post.authorHandle);
   const event = events.find((e) => e.id === post.eventId);
@@ -38,6 +71,7 @@ export function TeamCard({ post }: { post: TeamPost }) {
 
   return (
     <article className="casting">
+      <SaveButton item={"team:" + post.id} title={post.title} compact />
       <Link href={href} className="casting-link" title={post.title}>
         <div className="casting-art">
           <TeamCover post={post} />
@@ -82,7 +116,7 @@ export function TeamCard({ post }: { post: TeamPost }) {
       </details>
       <footer>
         <button type="button" onClick={() => setShareOpen(true)}><Share2 size={16} /> 모집표</button>
-        <Link href={href}>{open.length ? "지원하기" : "상세 보기"}</Link>
+        <Link href={href}>{currentUser?.handle === post.authorHandle ? "모집 관리" : open.length ? "지원하기" : "상세 보기"}</Link>
       </footer>
       {shareOpen && <ShareCardModal post={post} event={event} onClose={() => setShareOpen(false)} />}
     </article>
