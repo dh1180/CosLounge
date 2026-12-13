@@ -109,7 +109,7 @@ function ChatRoomInner() {
                       {p?.nickname || `@${room.partnerHandle}`}
                     </span>
                     {room.matchConfirmed && (
-                      <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold shrink-0">
+                      <span className="px-1.5 py-0.5 rounded bg-[var(--wash)] text-[var(--accent)] text-[11px] font-bold shrink-0">
                         확정
                       </span>
                     )}
@@ -180,7 +180,7 @@ function ChatRoomInner() {
                   <button
                     type="button"
                     onClick={() => confirmChatMatch(activeRoom.id)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-xs font-semibold transition-colors"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     매칭 확정

@@ -305,7 +305,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
         xVerified: Boolean(input.xHandle),
         openChatUrl: input.openChatUrl || undefined,
         mannerTemp: 36.5,
-        mannerBadges: [{ label: "얼리버드 초기 입점 작업자", count: 1 }],
+        mannerBadges: [{ label: "신규 등록 작업자", count: 1 }],
         visibility: "public",
         bumpedAt: "방금 전",
         tendency: {
@@ -333,7 +333,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       portfolioSamples: [
         {
           title: `${input.nickname} 대표 포트폴리오`,
-          tag: "초기 입점",
+          tag: "NEW",
           gradient: "from-rose-500 to-pink-500",
         },
         {
@@ -350,7 +350,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     };
 
     setProProfiles((prev) => [newProfile, ...prev]);
-    showToast("초기 입점 혜택(무료 상단 추천)과 함께 영업 프로필이 등록되었습니다!");
+    showToast("작업자 프로필이 등록되었습니다!");
   };
 
   const upsertPromoProfile: CosMeetContextValue["upsertPromoProfile"] = (

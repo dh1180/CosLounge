@@ -148,7 +148,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   : "border-[var(--line)] text-[var(--sub)] hover:text-[var(--ink)] hover:border-[var(--line-strong)]"
               }`}
             >
-              작업자 입점
+              작업자 등록
             </Link>
 
             <Link
@@ -174,7 +174,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="p-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--sub)] hover:text-[var(--ink)] hover:bg-[var(--quiet)] transition-colors"
             >
               {darkMode ? (
-                <Sun className="w-4 h-4 text-amber-400" />
+                <Sun className="w-4 h-4 text-[var(--ink)]" />
               ) : (
                 <Moon className="w-4 h-4" />
               )}
@@ -258,10 +258,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <div className="col-span-3 space-y-2">
             <div className="font-semibold text-[13px] text-[var(--ink)]">
-              파트너 · 안내
+              작업자 · 안내
             </div>
             <ul className="space-y-1.5 text-[13px]">
-              <li><Link href="/partner" className="hover:text-[var(--ink)]">작업자 초기 무료 입점 안내</Link></li>
+              <li><Link href="/partner" className="hover:text-[var(--ink)]">작업자 프로필 등록</Link></li>
               <li><Link href="/chat" className="hover:text-[var(--ink)]">1:1 매칭 채팅</Link></li>
             </ul>
             <p className="text-xs text-[var(--muted)] pt-3">

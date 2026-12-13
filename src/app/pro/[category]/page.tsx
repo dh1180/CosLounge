@@ -124,7 +124,7 @@ function ProCategoryInner({ category }: { category: string }) {
           href="/partner"
           className="ml-auto hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[var(--wash)] text-[var(--accent)] text-xs font-bold shrink-0 hover:opacity-90"
         >
-          작업자 초기 무료 입점 →
+          작업자 프로필 올리기 →
         </Link>
       </div>
 
@@ -147,7 +147,7 @@ function ProCategoryInner({ category }: { category: string }) {
                 : "text-[var(--sub)] hover:text-[var(--ink)]"
             }`}
           >
-            영업 프로필 ({categoryPros.length})
+            작업자 프로필 ({categoryPros.length})
           </button>
           <button
             type="button"
@@ -256,7 +256,7 @@ function ProCategoryInner({ category }: { category: string }) {
                           </span>
                           {pro.isBoosted && (
                             <span className="px-2.5 py-1 rounded-md bg-[var(--accent)] text-white text-xs font-bold">
-                              초기 입점 추천
+                              추천
                             </span>
                           )}
                         </div>
@@ -264,8 +264,8 @@ function ProCategoryInner({ category }: { category: string }) {
 
                       <div className="p-5 space-y-2.5 text-[13px] bg-[var(--surface)] flex-1">
                         <div className="flex items-start gap-2">
-                          <Calendar className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                          <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
+                          <Calendar className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
+                          <span className="text-[var(--ink)] font-semibold">
                             {pro.availableDatesLabel}
                           </span>
                         </div>
@@ -390,7 +390,7 @@ function ProCategoryInner({ category }: { category: string }) {
                   <div>
                     <div className="flex items-center justify-between gap-2 flex-wrap text-xs font-semibold">
                       <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                        <span className="px-2 py-0.5 rounded-md bg-[var(--wash)] text-[var(--accent)]">
                           구인중
                         </span>
                         <span className="text-[var(--accent)] font-bold">

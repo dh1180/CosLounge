@@ -137,7 +137,7 @@ export default function TeamDetailPage({
                               slot.status === "open"
                                 ? "bg-[var(--accent)]"
                                 : slot.status === "pending"
-                                ? "bg-amber-500"
+                                ? "bg-[var(--sub)]"
                                 : "bg-[var(--muted)]/40"
                             }`}
                           />

@@ -44,7 +44,7 @@ export function TeamCard({ post }: { post: TeamPost }) {
                 {post.ageLimit === "adult_only" && (
                   <>
                     <span className="text-[var(--line-strong)]">·</span>
-                    <span className="font-medium text-amber-700 dark:text-amber-400">
+                    <span className="font-medium text-[var(--ink)]">
                       성인 한정
                     </span>
                   </>
@@ -104,7 +104,7 @@ export function TeamCard({ post }: { post: TeamPost }) {
                     slot.status === "open"
                       ? "bg-[var(--surface)] border-[var(--line-strong)] text-[var(--ink)] hover:border-[var(--accent)] font-semibold"
                       : slot.status === "pending"
-                      ? "bg-amber-50/70 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/70 text-amber-800 dark:text-amber-300 font-medium"
+                      ? "bg-[var(--quiet)] border-[var(--line)] text-[var(--sub)] font-medium"
                       : "bg-[var(--quiet)] border-transparent text-[var(--muted)] line-through"
                   }`}
                 >
@@ -113,7 +113,7 @@ export function TeamCard({ post }: { post: TeamPost }) {
                       slot.status === "open"
                         ? "bg-[var(--accent)]"
                         : slot.status === "pending"
-                        ? "bg-amber-500"
+                        ? "bg-[var(--sub)]"
                         : "bg-[var(--muted)]/50"
                     }`}
                   />
@@ -123,7 +123,7 @@ export function TeamCard({ post }: { post: TeamPost }) {
                       slot.status === "open"
                         ? "text-[var(--accent)]"
                         : slot.status === "pending"
-                        ? "text-amber-700 dark:text-amber-300"
+                        ? "text-[var(--sub)]"
                         : "text-[var(--muted)]"
                     }`}
                   >

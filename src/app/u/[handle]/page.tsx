@@ -179,12 +179,12 @@ export default function UserHandleProfilePage({
                   >
                     {profileUser.visibility === "public" ? (
                       <>
-                        <Globe className="w-3.5 h-3.5 text-emerald-600" />
+                        <Globe className="w-3.5 h-3.5 text-[var(--accent)]" />
                         전체 공개
                       </>
                     ) : (
                       <>
-                        <Lock className="w-3.5 h-3.5 text-amber-600" />
+                        <Lock className="w-3.5 h-3.5 text-[var(--sub)]" />
                         회원만 공개
                       </>
                     )}
@@ -258,7 +258,7 @@ export default function UserHandleProfilePage({
         <div className="cm-panel p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between">
             <span className="text-[15px] font-bold text-[var(--ink)] flex items-center gap-1.5">
-              <Flame className="w-4 h-4 text-amber-500" />
+              <Flame className="w-4 h-4 text-[var(--accent)]" />
               매너온도
             </span>
             <MannerTempPill temp={profileUser.mannerTemp} />
@@ -373,7 +373,7 @@ export default function UserHandleProfilePage({
       {userPros.length > 0 && (
         <section className="space-y-3">
           <h2 className="font-bold text-base text-[var(--ink)]">
-            운영 중인 영업 프로필
+            작업자 프로필
           </h2>
           {userPros.map((pro) => {
             const meta = PRO_CATEGORY_META[pro.category];
@@ -390,7 +390,7 @@ export default function UserHandleProfilePage({
                   <h3 className="font-bold text-[15px] text-[var(--ink)] mt-1 truncate">
                     {pro.title}
                   </h3>
-                  <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium mt-1">
+                  <p className="text-xs text-[var(--sub)] font-medium mt-1">
                     {pro.availableDatesLabel}
                   </p>
                 </div>

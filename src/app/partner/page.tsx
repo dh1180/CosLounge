@@ -14,10 +14,10 @@ import { useCosMeet } from "@/context/CosMeetContext";
 import { PRO_CATEGORY_META, ProCategory } from "@/lib/types";
 
 const GUARANTEES = [
-  "중개 수수료 0원 — 예약금과 작업비는 기존처럼 당사자 간 직접 정산합니다.",
-  "초기 입점 작업자 전원 해당 직군 카탈로그 상단 '초기 입점 추천' 배지 무료 적용",
-  "X 바이오에 바로 걸 수 있는 고유 포트폴리오 주소(cosmeet.kr/@아이디) 무료 제공",
-  "서코·일페 등 참가 가능 행사만 체크해 두면 해당 행사 코스어에게 자동 노출",
+  "수수료 없이 기존처럼 1:1 채팅이나 오픈채팅으로 직접 조율·정산해요.",
+  "서코·일페 등 참여 가능한 행사만 체크해 두면 해당 행사 코스어에게 바로 보여져요.",
+  "X 바이오에 걸어둘 수 있는 나만의 단가표·포트폴리오 링크(cosmeet.kr/@아이디)가 생겨요.",
+  "언제든 내용을 수정하거나 잠시 휴식(비공개) 상태로 바꿀 수 있어요.",
 ];
 
 export default function PartnerOnboardingPage() {
@@ -98,12 +98,12 @@ export default function PartnerOnboardingPage() {
 
   const handleCopyDmTemplate = async () => {
     const partnerUrl = `${window.location.origin}/partner`;
-    const dmText = `안녕하세요! 국내 코스프레 팀코·메쿠·사진·가발·수주 통합 플랫폼 '코스밋(CosMeet)' 운영팀입니다.\nX에서 올려주신 작업 포트폴리오를 인상 깊게 보고 정중히 초기 무료 입점을 제안드립니다.\n\n• 중개 수수료 0원 (기존처럼 직접 정산·오픈채팅 병기 가능)\n• 오픈 초기 입점 작업자 무료 상단 추천 노출 & 고유 링크(/@아이디) 제공\n• 서코·일페 등 행사 일정별 예약 가능 작업자로 자동 노출\n\n관심 있으시면 아래 안내 페이지에서 30초 만에 무료 등록하실 수 있습니다.\n👉 ${partnerUrl}\n번거로우시면 편하게 답장 주셔도 저희가 초안 세팅을 도와드리겠습니다. 감사합니다!`;
+    const dmText = `안녕하세요! 국내 코스프레 팀코·메쿠·사진·가발·수주 통합 플랫폼 '코스밋(CosMeet)'입니다.\nX에서 올려주신 작업물 보고 너무 멋져서 프로필 등록을 정중히 제안드려요!\n\n• 수수료 0원 (기존처럼 직접 정산 · 오픈채팅 연결 가능)\n• 서코·일페 등 행사별 예약 가능 일정 & 단가표 한 페이지 정리\n• X 바이오용 고유 링크(/@아이디) 무료 제공\n\n관심 있으시면 아래에서 가볍게 프로필 올려보실 수 있어요!\n👉 ${partnerUrl}`;
     try {
       await navigator.clipboard.writeText(dmText);
-      showToast("작업자 섭외용 X DM 안내 문구와 입점 링크가 복사되었습니다.");
+      showToast("작업자 초대용 X DM 문구와 링크가 복사되었습니다.");
     } catch {
-      showToast(`입점 안내 링크: ${partnerUrl}`);
+      showToast(`작업자 등록 링크: ${partnerUrl}`);
     }
   };
 
@@ -112,16 +112,16 @@ export default function PartnerOnboardingPage() {
       {/* Editorial Split Header + Live Preview Card */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center pb-8 border-b border-[var(--line)]">
         <div className="lg:col-span-7 space-y-4">
-          <div className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
-            Early Partner Program · 수수료 0원
+          <div className="text-xs font-bold text-[var(--accent)]">
+            메쿠사 · 사진사 · 가발 세팅 · 의상/소품 수주
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)] leading-tight tracking-tight">
-            트위터에서 묻히는 영업글 대신,
+            내 작업 스타일과 가능 일정을
             <br />
-            행사 일정에 맞춰 예약 고객을 만나세요
+            한 페이지에 가볍게 정리해 보세요
           </h1>
           <p className="text-[15px] text-[var(--sub)] leading-relaxed">
-            메쿠사 · 사진사 · 가발 세팅 · 의상/소품 수주 작업자분들의 본인 동의로만 등록됩니다. 아래 30초 신청서를 작성하시면 즉시 카탈로그에 반영됩니다.
+            트위터에서 금방 묻히는 공지 대신, 행사별 예약 가능 일정과 단가표를 올려두고 필요한 코스어와 1:1로 편하게 연결될 수 있어요.
           </p>
 
           <ul className="space-y-2.5 pt-2">
@@ -155,14 +155,14 @@ export default function PartnerOnboardingPage() {
                   {PRO_CATEGORY_META[category].shortLabel}
                 </span>
                 <span className="px-2.5 py-1 rounded-md bg-[var(--accent)] text-white text-xs font-bold">
-                  초기 입점 추천
+                  추천
                 </span>
               </div>
             </div>
             <div className="p-4 space-y-1.5">
-              <div className="text-xs text-[var(--muted)]">노출 미리보기</div>
+              <div className="text-xs text-[var(--muted)]">프로필 카드 미리보기</div>
               <p className="font-bold text-[15px] text-[var(--ink)] line-clamp-1">
-                {title.trim() || "작업자 영업 프로필 제목이 이곳에 표시됩니다"}
+                {title.trim() || "작업자 프로필 제목이 이곳에 표시됩니다"}
               </p>
               <div className="flex items-center justify-between pt-1">
                 <span className="tnum text-base font-extrabold text-[var(--ink)]">
@@ -181,10 +181,10 @@ export default function PartnerOnboardingPage() {
       <section className="cm-panel p-6 sm:p-8">
         <div className="mb-6">
           <h2 className="text-xl font-bold text-[var(--ink)]">
-            30초 무료 초기 입점 신청
+            작업자 프로필 등록
           </h2>
           <p className="text-sm text-[var(--sub)] mt-1">
-            입력하신 정보는 즉시 해당 직군 카탈로그 최상단에 반영되며, 언제든 수정·비공개 처리할 수 있습니다.
+            입력하신 정보는 즉시 해당 직군 목록에 올라가며, 언제든 수정하거나 숨길 수 있어요.
           </p>
         </div>
 
@@ -256,7 +256,7 @@ export default function PartnerOnboardingPage() {
 
           <div>
             <label className="block text-sm font-semibold mb-1.5">
-              영업 프로필 제목
+              프로필 한줄 제목
             </label>
             <input
               type="text"
@@ -458,20 +458,20 @@ export default function PartnerOnboardingPage() {
               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-bold transition-colors"
             >
               <CheckCircle2 className="w-4 h-4" />
-              초기 혜택으로 무료 입점 등록하기
+              작업자 프로필 등록하기
             </button>
           </div>
         </form>
       </section>
 
-      {/* Operator DM Outreach Helper */}
+      {/* Friendly Invite Helper */}
       <section className="cm-panel p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h3 className="font-bold text-[15px] text-[var(--ink)]">
-            운영자용 · X 작업자 섭외 DM 템플릿
+            주변 작업자 초대하기
           </h3>
           <p className="text-sm text-[var(--sub)] mt-0.5">
-            X에서 활동 중인 작업자분께 정중히 초기 입점을 제안할 때 바로 복사해 쓸 수 있는 안내 문구입니다.
+            같이 활동하는 메쿠사·사진사·가발·수주 지인분께 가볍게 공유할 수 있는 안내 문구예요.
           </p>
         </div>
         <button
@@ -480,7 +480,7 @@ export default function PartnerOnboardingPage() {
           className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-[var(--line-strong)] hover:bg-[var(--quiet)] text-sm font-semibold shrink-0"
         >
           <Copy className="w-4 h-4" />
-          섭외 DM 문구 복사
+          초대 문구 복사
         </button>
       </section>
     </div>

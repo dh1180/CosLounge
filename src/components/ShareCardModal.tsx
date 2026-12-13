@@ -23,14 +23,14 @@ export function ShareCardModal({
       .map((s) => s.characterName)
       .join(", ");
     const shareUrl = `${window.location.origin}/team/${post.id}`;
-    const text = `[코스밋 팀코 모집] ${post.genre} — ${post.title}\n📅 ${
+    const text = `[코스밋 팀코 모집] ${post.genre} — ${post.title}\n일정: ${
       event ? event.shortName : post.targetDate
-    } | 📍 ${post.region}\n✨ 현재 공석(${openCount}자리): ${
+    } · ${post.region}\n남은 공석(${openCount}자리): ${
       openChars || "전원 모집 완료"
     }\n지원 및 슬롯 현황 보기 👉 ${shareUrl}\n#코스프레_팀구 #팀코_구인 #코스밋`;
     try {
       await navigator.clipboard.writeText(text);
-      showToast("X(트위터) 공유용 모집 문구와 링크가 클립보드에 복사되었습니다!");
+      showToast("X(트위터) 공유용 모집 문구와 링크가 클립보드에 복사되었습니다.");
     } catch {
       showToast("공유 문구가 준비되었습니다: " + shareUrl);
     }
@@ -43,58 +43,52 @@ export function ShareCardModal({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    // Background gradient
+    // Cohesive CosMeet Rose + Charcoal Brand Canvas
     const bgGrad = ctx.createLinearGradient(0, 0, 1200, 675);
-    bgGrad.addColorStop(0, "#1b1438");
-    bgGrad.addColorStop(0.55, "#2c1b5a");
-    bgGrad.addColorStop(1, "#4c1d57");
+    bgGrad.addColorStop(0, "#1c151c");
+    bgGrad.addColorStop(0.6, "#2c1724");
+    bgGrad.addColorStop(1, "#4a1530");
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, 1200, 675);
 
-    // Card inner container
-    ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+    ctx.fillStyle = "#ffffff";
     ctx.beginPath();
-    ctx.roundRect(48, 44, 1104, 587, 28);
+    ctx.roundRect(48, 44, 1104, 587, 24);
     ctx.fill();
 
-    // Top badge
-    ctx.fillStyle = "#7c3aed";
+    ctx.fillStyle = "#c81960";
     ctx.beginPath();
-    ctx.roundRect(88, 82, 190, 38, 19);
+    ctx.roundRect(88, 82, 180, 38, 10);
     ctx.fill();
 
     ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 18px sans-serif";
-    ctx.fillText("CosMeet 팀코 모집표", 108, 107);
+    ctx.font = "bold 17px sans-serif";
+    ctx.fillText("CosMeet 팀코 모집표", 104, 107);
 
-    // Genre & Date meta
-    ctx.fillStyle = "#6d28d9";
-    ctx.font = "bold 22px sans-serif";
+    ctx.fillStyle = "#c81960";
+    ctx.font = "bold 21px sans-serif";
     ctx.fillText(
-      `${post.genre}  |  ${event ? event.shortName : post.targetDate}  |  ${post.region}`,
-      298,
+      `${post.genre}  ·  ${event ? event.shortName : post.targetDate}  ·  ${post.region}`,
+      286,
       108
     );
 
-    // Title
-    ctx.fillStyle = "#18181b";
-    ctx.font = "bold 32px sans-serif";
+    ctx.fillStyle = "#141418";
+    ctx.font = "bold 31px sans-serif";
     const trimmedTitle =
       post.title.length > 38 ? post.title.slice(0, 38) + "..." : post.title;
     ctx.fillText(trimmedTitle, 88, 168);
 
-    // Sub info
-    ctx.fillStyle = "#52525b";
-    ctx.font = "20px sans-serif";
+    ctx.fillStyle = "#555562";
+    ctx.font = "19px sans-serif";
     ctx.fillText(
-      `모집장: @${post.authorHandle}   •   연령조건: ${
+      `모집장 @${post.authorHandle}   ·   ${
         post.ageLimit === "adult_only" ? "성인 한정" : "연령 무관"
-      }   •   남은 공석: ${openCount}자리`,
+      }   ·   남은 공석 ${openCount}자리`,
       88,
       208
     );
 
-    // Slots Grid (up to 8 slots rendered cleanly)
     const visibleSlots = post.slots.slice(0, 8);
     visibleSlots.forEach((slot, idx) => {
       const col = idx % 2;
@@ -104,49 +98,46 @@ export function ShareCardModal({
 
       ctx.fillStyle =
         slot.status === "open"
-          ? "#f5f3ff"
+          ? "#fff1f6"
           : slot.status === "pending"
-          ? "#fffbeb"
-          : "#f4f4f5";
+          ? "#f4f4f6"
+          : "#f8f8fa";
       ctx.strokeStyle =
         slot.status === "open"
-          ? "#8b5cf6"
+          ? "#c81960"
           : slot.status === "pending"
-          ? "#f59e0b"
-          : "#d4d4d8";
+          ? "#868694"
+          : "#e6e6ee";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(x, y, 500, 68, 16);
+      ctx.roundRect(x, y, 500, 68, 14);
       ctx.fill();
       ctx.stroke();
 
-      // Character Name
-      ctx.fillStyle = "#18181b";
-      ctx.font = "bold 22px sans-serif";
-      ctx.fillText(slot.characterName, x + 22, y + 42);
+      ctx.fillStyle = slot.status === "filled" ? "#868694" : "#141418";
+      ctx.font = "bold 21px sans-serif";
+      ctx.fillText(slot.characterName, x + 22, y + 41);
 
-      // Status Pill
       const statusText =
         slot.status === "open"
           ? "공석 · 모집중"
           : slot.status === "pending"
-          ? "지원 조율중"
+          ? "조율중"
           : `확정 (@${slot.matchedHandle || "완료"})`;
       ctx.fillStyle =
         slot.status === "open"
-          ? "#6d28d9"
+          ? "#c81960"
           : slot.status === "pending"
-          ? "#b45309"
-          : "#71717a";
-      ctx.font = "bold 18px sans-serif";
-      ctx.fillText(statusText, x + 310, y + 41);
+          ? "#555562"
+          : "#868694";
+      ctx.font = "bold 17px sans-serif";
+      ctx.fillText(statusText, x + 310, y + 40);
     });
 
-    // Footer bar
-    ctx.fillStyle = "#71717a";
-    ctx.font = "18px sans-serif";
+    ctx.fillStyle = "#868694";
+    ctx.font = "17px sans-serif";
     ctx.fillText(
-      `실시간 슬롯 확인 및 1:1 간편 지원  •  cosmeet.kr/team/${post.id}`,
+      `실시간 슬롯 확인 및 1:1 지원  ·  cosmeet.kr/team/${post.id}`,
       88,
       600
     );
@@ -156,116 +147,110 @@ export function ShareCardModal({
     a.href = dataUrl;
     a.download = `cosmeet-team-${post.genre}.png`;
     a.click();
-    showToast("X(트위터) 업로드용 모집표 PNG 이미지가 저장되었습니다!");
+    showToast("X(트위터) 업로드용 모집표 PNG 이미지가 저장되었습니다.");
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-2xl rounded-3xl bg-white dark:bg-[#181526] border border-zinc-200 dark:border-zinc-800 p-6 shadow-2xl">
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+      <div className="w-full max-w-2xl rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-6 shadow-2xl">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Share2 className="w-4 h-4 text-violet-600" />
-            <h3 className="font-extrabold text-base">
-              X (트위터) 공유용 팀코 모집표 자동 생성
+            <Share2 className="w-4 h-4 text-[var(--accent)]" />
+            <h3 className="font-bold text-base text-[var(--ink)]">
+              X (트위터) 공유용 팀코 모집표
             </h3>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 cursor-pointer"
+            className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)]"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-          슬롯 공석·확정 현황이 실시간 반영된 이미지입니다. 이미지를 저장해 X에 올리고 지원 링크를 함께 붙여넣어 보세요!
+        <p className="text-xs text-[var(--sub)] mt-1">
+          현재 슬롯 현황이 그대로 반영된 이미지입니다. PNG로 저장해 X에 올리고 지원 링크를 붙여넣어 보세요.
         </p>
 
-        {/* Visual Card Preview */}
-        <div
-          className={`mt-4 rounded-2xl p-4 sm:p-5 bg-gradient-to-br ${post.bannerGradient} text-white shadow-lg`}
-        >
-          <div className="rounded-2xl bg-white/95 dark:bg-zinc-950/90 text-zinc-900 dark:text-zinc-100 p-4 sm:p-5">
+        {/* Brand-Unified Card Preview */}
+        <div className="mt-4 rounded-2xl p-4 sm:p-5 bg-[#23151e] text-white">
+          <div className="rounded-xl bg-white dark:bg-[#151821] text-[var(--ink)] p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full bg-violet-600 text-white text-[11px] font-bold">
-                  CosMeet 팀코 모집표
+                <span className="px-2.5 py-0.5 rounded-md bg-[var(--accent)] text-white text-[11px] font-bold">
+                  CosMeet 모집표
                 </span>
-                <span className="text-xs font-bold text-violet-700 dark:text-violet-300">
+                <span className="text-xs font-bold text-[var(--accent)]">
                   {post.genre}
                 </span>
               </div>
-              <span className="text-xs font-semibold text-zinc-500">
+              <span className="tnum text-xs font-semibold text-[var(--sub)]">
                 {event ? event.shortName : post.targetDate} · {post.region}
               </span>
             </div>
 
-            <h4 className="font-extrabold text-base sm:text-lg mt-2.5 line-clamp-1">
+            <h4 className="font-bold text-base sm:text-lg mt-2.5 line-clamp-1">
               {post.title}
             </h4>
-            <p className="text-xs text-zinc-500 mt-0.5">
+            <p className="tnum text-xs text-[var(--sub)] mt-0.5">
               모집장 @{post.authorHandle} ·{" "}
               {post.ageLimit === "adult_only" ? "성인 한정" : "연령 무관"} · 남은 공석{" "}
-              <strong className="text-violet-600 dark:text-violet-400">
-                {openCount}자리
-              </strong>
+              <strong className="text-[var(--accent)]">{openCount}자리</strong>
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3.5">
               {post.slots.map((slot) => (
                 <div
                   key={slot.id}
-                  className={`flex items-center justify-between px-3 py-2 rounded-xl border text-xs ${
+                  className={`flex items-center justify-between px-3 py-2 rounded-lg border text-xs ${
                     slot.status === "open"
-                      ? "bg-violet-50/90 border-violet-300 dark:bg-violet-950/50 dark:border-violet-700"
+                      ? "bg-[var(--wash)] border-[var(--accent)]/40 text-[var(--ink)]"
                       : slot.status === "pending"
-                      ? "bg-amber-50/90 border-amber-300 dark:bg-amber-950/40 dark:border-amber-700"
-                      : "bg-zinc-100 border-zinc-200 dark:bg-zinc-900 dark:border-zinc-800 opacity-75"
+                      ? "bg-[var(--quiet)] border-[var(--line-strong)] text-[var(--sub)]"
+                      : "bg-[var(--quiet)]/70 border-transparent text-[var(--muted)]"
                   }`}
                 >
                   <span className="font-bold truncate">{slot.characterName}</span>
                   <span
                     className={`font-bold shrink-0 ${
                       slot.status === "open"
-                        ? "text-violet-700 dark:text-violet-300"
-                        : slot.status === "pending"
-                        ? "text-amber-700 dark:text-amber-300"
-                        : "text-zinc-500"
+                        ? "text-[var(--accent)]"
+                        : "text-[var(--sub)]"
                     }`}
                   >
                     {slot.status === "open"
-                      ? "● 공석"
+                      ? "공석"
                       : slot.status === "pending"
-                      ? "◐ 조율중"
-                      : `✓ @${slot.matchedHandle || "확정"}`}
+                      ? "조율중"
+                      : `확정 (@${slot.matchedHandle || "완료"})`}
                   </span>
                 </div>
               ))}
             </div>
 
-            <div className="mt-3.5 pt-2.5 border-t border-zinc-200/70 dark:border-zinc-800 flex items-center justify-between text-[11px] text-zinc-400">
+            <div className="mt-3.5 pt-2.5 border-t border-[var(--line)] flex items-center justify-between text-[11px] text-[var(--muted)]">
               <span>실시간 지원 및 슬롯 확인</span>
               <span className="font-mono">cosmeet.kr/team/{post.id}</span>
             </div>
           </div>
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5">
+        <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             onClick={handleCopyTweetText}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 hover:border-violet-400 text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[var(--line-strong)] hover:bg-[var(--quiet)] text-xs font-bold text-[var(--ink)]"
           >
             <Copy className="w-3.5 h-3.5" />
-            X 트윗 문구 + 링크 복사
+            X 트윗 문구 복사
           </button>
           <button
             type="button"
             onClick={handleDownloadPng}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-xs font-bold shadow-sm hover:opacity-95 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold"
           >
             <Download className="w-3.5 h-3.5" />
-            모집표 PNG 이미지 저장
+            모집표 PNG 저장
           </button>
         </div>
       </div>
