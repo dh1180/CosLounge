@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  House,
   Briefcase,
   CalendarDays,
   ExternalLink,
@@ -65,20 +66,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     {
       href: "/",
       label: "홈",
-      icon: <CalendarDays className="w-5 h-5" />,
+      icon: <House className="w-5 h-5" />,
       active: pathname === "/",
     },
     {
       href: "/team",
-      label: "팀코",
+      label: "팀코 모집",
       icon: <Users className="w-5 h-5" />,
       active: pathname.startsWith("/team"),
     },
     {
       href: "/pro/makeup",
-      label: "작업자",
+      label: "작업자 찾기",
       icon: <Briefcase className="w-5 h-5" />,
-      active: pathname.startsWith("/pro"),
+      active: pathname.startsWith("/pro/"),
     },
     {
       href: "/events",
@@ -100,33 +101,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     },
   ];
 
-  const mobileNav = [
-    primaryNav[0],
-    primaryNav[1],
-    primaryNav[2],
-    primaryNav[4],
-    primaryNav[5],
-  ];
 
   return (
     <div className="min-h-screen flex flex-col cm-app">
       {/* Global Sticky Header */}
-      <header className="sticky top-0 z-40 bg-[var(--surface)]/95 backdrop-blur-md border-b border-[var(--line)]">
-        <div className="max-w-[1160px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-9">
-            <Link href="/" className="cm-brand shrink-0" aria-label="코스밋 홈">
-              <span className="w-7 h-7 rounded-lg bg-[var(--accent)] text-white inline-flex items-center justify-center">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path
-                    d="M12 2.5L14.6 9.4L21.5 12L14.6 14.6L12 21.5L9.4 14.6L2.5 12L9.4 9.4L12 2.5Z"
-                    fill="currentColor"
-                  />
-                </svg>
-              </span>
-              <span>CosMeet</span>
+      <header className="site-head">
+        <div className="site-row">
+          <div className="site-links">
+            <Link href="/" className="cm-brand" aria-label="코스밋 홈">
+              <svg width="40" height="34" viewBox="0 0 42 34" fill="none" aria-hidden="true">
+                <path d="M20 8C11-2-2 12 6 23C12 31 20 23 24 16C30 5 39 7 39 17C39 25 31 29 25 24"
+                  stroke="currentColor" strokeWidth="6.5" strokeLinecap="round"/>
+                <path d="M26 1v9M21.5 5.5h9" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"/>
+              </svg>
+              CosMeet
             </Link>
-
-            <nav className="cm-nav hidden lg:flex items-center gap-6">
+            <nav className="cm-nav" aria-label="주 메뉴">
               {primaryNav.map((item) => (
                 <Link
                   key={item.href}
@@ -139,60 +129,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </nav>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Link
-              href="/partner"
-              className={`hidden md:inline-flex items-center px-3 py-1.5 rounded-lg text-[13px] font-semibold border transition-colors ${
-                pathname.startsWith("/partner")
-                  ? "border-[var(--accent)] bg-[var(--wash)] text-[var(--accent)]"
-                  : "border-[var(--line)] text-[var(--sub)] hover:text-[var(--ink)] hover:border-[var(--line-strong)]"
-              }`}
-            >
-              작업자 등록
-            </Link>
-
-            <Link
-              href="/chat"
-              aria-label={`채팅 ${chatRooms.length}개`}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-semibold border transition-colors ${
-                pathname.startsWith("/chat")
-                  ? "bg-[var(--ink)] text-[var(--surface)] border-[var(--ink)]"
-                  : "bg-[var(--surface)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--quiet)]"
-              }`}
-            >
-              <MessageCircle className="w-4 h-4" />
-              <span className="hidden sm:inline">채팅</span>
-              <span className="tnum inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--accent)] text-white text-[11px] font-bold">
-                {chatRooms.length}
-              </span>
-            </Link>
-
-            <button
-              type="button"
-              onClick={toggleDarkMode}
-              aria-label="테마 전환"
-              className="p-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--sub)] hover:text-[var(--ink)] hover:bg-[var(--quiet)] transition-colors"
-            >
-              {darkMode ? (
-                <Sun className="w-4 h-4 text-[var(--ink)]" />
-              ) : (
-                <Moon className="w-4 h-4" />
-              )}
+          <div className="site-tools">
+            <Link href="/partner" className="register-link">작업자 등록</Link>
+            <button type="button" onClick={toggleDarkMode} aria-label="테마 전환">
+              {darkMode ? <Sun size={21} /> : <Moon size={21} />}
             </button>
-
+            <Link href="/chat" aria-label={`채팅 ${chatRooms.length}개`} className="chat-link">
+              <MessageCircle size={22} />
+              {chatRooms.length > 0 && <b>{chatRooms.length}</b>}
+            </Link>
             {isLoggedIn && currentUser ? (
-              <div className="flex items-center gap-1">
+              <div className="site-user">
                 <Link
                   href={`/@${currentUser.handle}`}
                   aria-label={`${currentUser.nickname} 프로필`}
-                  className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-[var(--quiet)] hover:bg-[var(--line)]/60 text-[13px] font-semibold text-[var(--ink)] transition-colors"
+                  className="site-profile"
                 >
                   <UserAvatar
                     nickname={currentUser.nickname}
                     avatarUrl={currentUser.avatarUrl}
                     size="sm"
                   />
-                  <span className="hidden sm:inline">{currentUser.nickname}</span>
+                  <span className="site-name">{currentUser.nickname}</span>
                 </Link>
                 <button
                   type="button"
@@ -217,13 +175,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-[1160px] w-full mx-auto px-4 sm:px-6 pt-7 pb-24 lg:pb-16">
+      <main className="site-main">
         {children}
       </main>
 
       {/* Editorial Global Footer (Desktop) */}
       <footer className="hidden lg:block border-t border-[var(--line)] bg-[var(--surface)] text-[var(--sub)]">
-        <div className="max-w-[1160px] mx-auto px-6 py-10 grid grid-cols-12 gap-8 text-sm">
+        <div className="max-w-[1264px] mx-auto px-6 py-10 grid grid-cols-12 gap-8 text-sm">
           <div className="col-span-5 space-y-2.5">
             <div className="font-bold text-base text-[var(--ink)]">
               코스밋 (CosMeet)
@@ -277,17 +235,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Bottom Navigation */}
       <nav className="lg:hidden fixed cm-bottom bottom-0 inset-x-0 z-40 bg-[var(--surface)]/95 backdrop-blur-md border-t border-[var(--line)] px-2 py-2">
-        <div className="grid grid-cols-5 gap-1">
-          {mobileNav.map((item) => (
+        <div className="grid grid-cols-6 gap-1" aria-label="모바일 메뉴">
+          {primaryNav.map((item) => (
             <Link
               key={item.href}
               href={item.href}
+              aria-current={item.active ? "page" : undefined}
               className={`flex flex-col items-center justify-center py-1 rounded-lg text-[11px] font-semibold ${
                 item.active ? "text-[var(--accent)]" : "text-[var(--sub)]"
               }`}
             >
               {item.icon}
-              <span className="mt-1">{item.label}</span>
+              <span className="mt-1">{item.label.split(" ")[0]}</span>
             </Link>
           ))}
         </div>

@@ -150,8 +150,8 @@ export default function CommunityPage() {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      {/* Main X-Style Timeline Column */}
+    <div className="community-layout grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <h1 className="page-heading lg:col-span-12">커뮤니티</h1>
       <section className="lg:col-span-8 cm-panel overflow-hidden">
         {/* Sticky Underline Feed Tabs */}
         <div className="border-b border-[var(--line)] px-4 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
@@ -163,7 +163,7 @@ export default function CommunityPage() {
                   key={tab.key}
                   type="button"
                   onClick={() => setBoardFilter(tab.key)}
-                  className={`py-3.5 text-sm border-b-2 transition-colors shrink-0 ${
+                  className={`py-4 text-[15px] border-b-2 transition-colors shrink-0 ${
                     active
                       ? "border-[var(--ink)] text-[var(--ink)] font-bold"
                       : "border-transparent text-[var(--sub)] hover:text-[var(--ink)] font-medium"
@@ -381,11 +381,11 @@ export default function CommunityPage() {
                       {/* Post Body */}
                       <div className="mt-1.5 space-y-1">
                         {post.title && !post.content.startsWith(post.title) && (
-                          <p className="font-bold text-[15px] text-[var(--ink)] leading-snug">
+                          <p className="font-bold text-[18px] text-[var(--ink)] leading-snug">
                             {post.title}
                           </p>
                         )}
-                        <p className="text-[14.5px] text-[var(--ink)] leading-relaxed whitespace-pre-line">
+                        <p className="text-base text-[var(--ink)] leading-7 whitespace-pre-line">
                           {post.content}
                         </p>
                       </div>

@@ -56,6 +56,7 @@ function TeamBoardInner() {
     }
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
+      if (!isLoggedIn && post.visibility === "members_only") return post.genre.toLowerCase().includes(q);
       const matchTitle = post.title.toLowerCase().includes(q);
       const matchGenre = post.genre.toLowerCase().includes(q);
       const matchChar = post.slots.some((s) =>
@@ -106,7 +107,7 @@ function TeamBoardInner() {
             팀코 구인
           </h1>
           <p className="text-sm text-[var(--sub)] mt-1">
-            작품과 행사별 캐릭터 공석을 확인하고 X 공유용 모집표 이미지를 저장할 수 있습니다.
+            함께할 캐릭터를 찾거나 모집표를 만들어 공유해 보세요.
           </p>
         </div>
 
@@ -192,8 +193,18 @@ function TeamBoardInner() {
         </div>
       </div>
 
-      {/* Team Cards Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      {!filteredPosts.length && (
+        <div className="empty-results">
+          <p>조건에 맞는 팀이 없어요.</p>
+          <button onClick={() => {
+            setSearchQuery("");
+            setPurposeFilter("all");
+            setEventFilter("all");
+            setOnlyOpenSlots(false);
+          }}>조건 초기화</button>
+        </div>
+      )}
+      <div className="discovery-grid">
         {filteredPosts.map((post) => (
           <TeamCard key={post.id} post={post} />
         ))}

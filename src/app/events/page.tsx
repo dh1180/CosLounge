@@ -77,7 +77,7 @@ export default function EventsHubPage() {
             공식 행사 일정
           </h1>
           <p className="text-sm text-[var(--sub)] mt-1">
-            국내 주요 코스프레 공식 일정과 탈의실·소품 규정을 확인하고, 행사별 팀코와 예약 가능한 작업자를 바로 찾아보세요.
+            행사별 장소와 참가 안내, 모집 중인 팀과 작업자를 확인하세요.
           </p>
         </div>
 
@@ -148,12 +148,12 @@ export default function EventsHubPage() {
           );
 
           return (
-            <article key={ev.id} className="cm-panel p-6 space-y-5">
+            <article key={ev.id} id={ev.id} className="event-entry cm-panel p-6 space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                 <div className="flex items-start gap-4">
                   <time
                     dateTime={ev.startDate}
-                    className="tnum hidden sm:flex flex-col items-center justify-center w-14 h-16 rounded-xl bg-[var(--quiet)] text-[var(--ink)] shrink-0"
+                    className="event-stamp tnum"
                   >
                     <span className="text-[11px] font-semibold text-[var(--sub)]">
                       {Number(ev.startDate.slice(5, 7))}월
@@ -187,7 +187,7 @@ export default function EventsHubPage() {
                       {ev.title}
                     </h2>
 
-                    <div className="tnum flex items-center gap-4 flex-wrap text-[13.5px] text-[var(--sub)]">
+                    <div className="tnum flex items-center gap-x-4 gap-y-1 flex-wrap text-[15px] text-[var(--sub)]">
                       <span className="inline-flex items-center gap-1.5">
                         <Calendar className="w-3.5 h-3.5 text-[var(--muted)]" />
                         {ev.dateLabel}

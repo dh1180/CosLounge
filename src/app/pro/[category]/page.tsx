@@ -102,39 +102,20 @@ function ProCategoryInner({ category }: { category: string }) {
 
   return (
     <div className="space-y-6">
-      {/* Clean 4-Domain Category Bar */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-        {ALL_PRO_KEYS.map(({ key, icon }) => {
-          const itemMeta = PRO_CATEGORY_META[key];
-          const active = key === validCategory;
-          return (
-            <Link
-              key={key}
-              href={`/pro/${key}`}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-semibold shrink-0 transition-colors ${
-                active
-                  ? "bg-[var(--ink)] text-[var(--surface)] border-[var(--ink)]"
-                  : "bg-[var(--surface)] border-[var(--line)] text-[var(--sub)] hover:text-[var(--ink)] hover:border-[var(--line-strong)]"
-              }`}
-            >
-              {icon}
-              <span>{itemMeta.shortLabel}</span>
-            </Link>
-          );
-        })}
-
-        <Link
-          href="/partner"
-          className="ml-auto hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[var(--wash)] text-[var(--accent)] text-xs font-bold shrink-0 hover:opacity-90"
-        >
-          작업자 프로필 올리기 →
-        </Link>
-      </div>
+      <nav className="pro-nav" aria-label="작업 분야">
+        {ALL_PRO_KEYS.map(({ key, icon }) => (
+          <Link key={key} href={`/pro/${key}${eventFilter === "all" ? "" : "?event=" + encodeURIComponent(eventFilter)}`}
+            aria-current={key === validCategory ? "page" : undefined}>
+            {icon} {PRO_CATEGORY_META[key].shortLabel}
+          </Link>
+        ))}
+        <Link href="/partner">작업자 등록</Link>
+      </nav>
 
       {/* Header & Sub-tab Switcher */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
         <div>
-          <h1 className="text-2xl font-bold text-[var(--ink)]">
+          <h1 className="page-heading">
             {meta.label}
           </h1>
           <p className="text-sm text-[var(--sub)] mt-1">{meta.description}</p>
@@ -161,7 +142,7 @@ function ProCategoryInner({ category }: { category: string }) {
                 : "text-[var(--sub)] hover:text-[var(--ink)]"
             }`}
           >
-            코스어 구인글 ({categoryRequests.length})
+            구인글 ({categoryRequests.length})
           </button>
         </div>
       </div>
