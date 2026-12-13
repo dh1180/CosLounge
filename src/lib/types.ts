@@ -109,6 +109,7 @@ export interface ProProfile {
   region: string;
   leadTime: string;
   basePriceLabel: string;
+  coverImage?: string;
   priceItems: PriceItem[];
   portfolioSamples: {
     title: string;

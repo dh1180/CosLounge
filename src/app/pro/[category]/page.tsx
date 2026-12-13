@@ -2,6 +2,7 @@
 
 import React, { Suspense, use, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import {
   Calendar,
@@ -98,8 +99,8 @@ function ProCategoryInner({ category }: { category: string }) {
 
   return (
     <div className="space-y-6">
-      {/* Clean 4-Domain Segmented Tab Navigation */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      {/* Clean 4-Domain Category Bar */}
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
         {ALL_PRO_KEYS.map(({ key, icon }) => {
           const itemMeta = PRO_CATEGORY_META[key];
           const active = key === validCategory;
@@ -107,10 +108,10 @@ function ProCategoryInner({ category }: { category: string }) {
             <Link
               key={key}
               href={`/pro/${key}`}
-              className={`rounded-xl px-4 py-3 border text-sm font-bold flex items-center justify-center gap-2 transition-colors ${
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-semibold shrink-0 transition-colors ${
                 active
-                  ? "bg-gray-900 text-white border-gray-900 dark:bg-indigo-600 dark:border-indigo-600"
-                  : "bg-white dark:bg-[#181b23] border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+                  ? "bg-[var(--ink)] text-[var(--surface)] border-[var(--ink)]"
+                  : "bg-[var(--surface)] border-[var(--line)] text-[var(--sub)] hover:text-[var(--ink)] hover:border-[var(--line-strong)]"
               }`}
             >
               {icon}
@@ -118,27 +119,32 @@ function ProCategoryInner({ category }: { category: string }) {
             </Link>
           );
         })}
+
+        <Link
+          href="/partner"
+          className="ml-auto hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[var(--wash)] text-[var(--accent)] text-xs font-bold shrink-0 hover:opacity-90"
+        >
+          작업자 초기 무료 입점 →
+        </Link>
       </div>
 
       {/* Header & Sub-tab Switcher */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-gray-200 dark:border-gray-800">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
         <div>
-          <h1 className="text-2xl font-bold text-gray-950 dark:text-white">
+          <h1 className="text-2xl font-bold text-[var(--ink)]">
             {meta.label}
           </h1>
-          <p className="text-[15px] text-gray-600 dark:text-gray-400 mt-1.5">
-            {meta.description}
-          </p>
+          <p className="text-sm text-[var(--sub)] mt-1">{meta.description}</p>
         </div>
 
-        <div className="inline-flex rounded-xl bg-gray-100 dark:bg-gray-800/80 p-1 self-start md:self-auto shrink-0">
+        <div className="inline-flex rounded-xl bg-[var(--quiet)] p-1 self-start md:self-auto shrink-0">
           <button
             type="button"
             onClick={() => setSubTab("catalog")}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
               subTab === "catalog"
-                ? "bg-white dark:bg-[#181b23] text-gray-950 dark:text-white shadow-xs"
-                : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
+                ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                : "text-[var(--sub)] hover:text-[var(--ink)]"
             }`}
           >
             영업 프로필 ({categoryPros.length})
@@ -146,10 +152,10 @@ function ProCategoryInner({ category }: { category: string }) {
           <button
             type="button"
             onClick={() => setSubTab("requests")}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
               subTab === "requests"
-                ? "bg-white dark:bg-[#181b23] text-gray-950 dark:text-white shadow-xs"
-                : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
+                ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                : "text-[var(--sub)] hover:text-[var(--ink)]"
             }`}
           >
             코스어 구인글 ({categoryRequests.length})
@@ -157,16 +163,16 @@ function ProCategoryInner({ category }: { category: string }) {
         </div>
       </div>
 
-      {/* Event Filter & Action */}
+      {/* Event Schedule Filter */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setEventFilter("all")}
-            className={`px-3.5 py-2 rounded-lg text-sm font-semibold border shrink-0 cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-lg text-[13px] font-semibold border shrink-0 transition-colors ${
               eventFilter === "all"
-                ? "bg-gray-900 text-white border-gray-900 dark:bg-indigo-600 dark:border-indigo-600"
-                : "bg-white dark:bg-[#181b23] border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300"
+                ? "bg-[var(--ink)] text-[var(--surface)] border-[var(--ink)]"
+                : "bg-[var(--surface)] border-[var(--line)] text-[var(--sub)] hover:text-[var(--ink)]"
             }`}
           >
             전체 일정
@@ -176,10 +182,10 @@ function ProCategoryInner({ category }: { category: string }) {
               key={ev.id}
               type="button"
               onClick={() => setEventFilter(ev.id)}
-              className={`px-3.5 py-2 rounded-lg text-sm font-semibold border shrink-0 cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-lg text-[13px] font-semibold border shrink-0 transition-colors ${
                 eventFilter === ev.id
-                  ? "bg-indigo-600 text-white border-indigo-600"
-                  : "bg-white dark:bg-[#181b23] border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+                  ? "bg-[var(--accent)] text-white border-[var(--accent)]"
+                  : "bg-[var(--surface)] border-[var(--line)] text-[var(--sub)] hover:text-[var(--ink)]"
               }`}
             >
               {ev.shortName}
@@ -197,7 +203,7 @@ function ProCategoryInner({ category }: { category: string }) {
               }
               setReqModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-indigo-600 text-white text-sm font-semibold cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-sm font-semibold shrink-0 transition-colors"
           >
             <Plus className="w-4 h-4" />
             {meta.shortLabel} 구인글 등록
@@ -205,11 +211,11 @@ function ProCategoryInner({ category }: { category: string }) {
         )}
       </div>
 
-      {/* SUB-TAB 1: 영업 프로필 카탈로그 */}
+      {/* SUB-TAB 1: Crepe + Artmug Split Editorial Portfolio Catalog */}
       {subTab === "catalog" && (
         <div className="space-y-5">
           {categoryPros.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 bg-white dark:bg-[#181b23] p-10 text-center text-sm text-gray-600">
+            <div className="cm-panel p-12 text-center text-sm text-[var(--sub)]">
               선택한 행사 일정에 예약 가능한 {meta.shortLabel} 프로필이 없습니다.
             </div>
           ) : (
@@ -227,152 +233,138 @@ function ProCategoryInner({ category }: { category: string }) {
               }
 
               return (
-                <div
+                <article
                   key={pro.id}
-                  className="rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-6 sm:p-7 space-y-6"
+                  className="cm-panel overflow-hidden"
                 >
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2 flex-wrap text-[13px]">
-                        {pro.isBoosted && (
-                          <span className="px-2.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold">
-                            추천
-                          </span>
+                  <div className="grid grid-cols-1 lg:grid-cols-12">
+                    {/* Left Visual Cover + Schedule Info */}
+                    <div className="lg:col-span-5 border-b lg:border-b-0 lg:border-r border-[var(--line)] flex flex-col">
+                      <div className="relative aspect-[4/3] bg-[var(--quiet)] overflow-hidden">
+                        {pro.coverImage && (
+                          <Image
+                            src={pro.coverImage}
+                            alt={pro.title}
+                            fill
+                            sizes="(max-width: 1024px) 100vw, 480px"
+                            className="object-cover"
+                          />
                         )}
-                        {pro.styleTags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="text-gray-600 dark:text-gray-400 font-medium"
-                          >
-                            #{tag}
+                        <div className="absolute top-3.5 left-3.5 flex items-center gap-1.5">
+                          <span className="px-2.5 py-1 rounded-md bg-[var(--surface)]/95 backdrop-blur-xs text-xs font-bold text-[var(--ink)] shadow-xs">
+                            {meta.shortLabel}
                           </span>
-                        ))}
+                          {pro.isBoosted && (
+                            <span className="px-2.5 py-1 rounded-md bg-[var(--accent)] text-white text-xs font-bold">
+                              초기 입점 추천
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <h2 className="text-xl font-bold text-gray-950 dark:text-white leading-snug">
-                        {pro.title}
-                      </h2>
-                      <p className="text-[15px] text-gray-700 dark:text-gray-300 leading-relaxed">
-                        {pro.summary}
-                      </p>
-                    </div>
 
-                    <div className="sm:text-right shrink-0">
-                      <span className="text-xs font-medium text-gray-500 block">
-                        기본 시작가
-                      </span>
-                      <span className="text-xl font-bold text-gray-950 dark:text-white">
-                        {pro.basePriceLabel}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Portfolio Samples (Restrained Clean Cards) */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {pro.portfolioSamples.map((sample, idx) => (
-                      <div
-                        key={idx}
-                        className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-[#111318] p-4 flex flex-col justify-between min-h-24"
-                      >
-                        <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-400">
-                          {sample.tag}
-                        </span>
-                        <p className="font-semibold text-[15px] text-gray-900 dark:text-gray-100 mt-2">
-                          {sample.title}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Info & Structured Price Table */}
-                  <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
-                    <div className="lg:col-span-2 rounded-xl bg-gray-50 dark:bg-[#111318] border border-gray-100 dark:border-gray-800 p-4 space-y-3.5 text-sm">
-                      <div className="flex items-start gap-2.5">
-                        <Calendar className="w-4 h-4 text-emerald-600 shrink-0 mt-1" />
-                        <div>
-                          <span className="font-semibold block text-gray-900 dark:text-gray-100">
-                            예약 가능 일정
-                          </span>
-                          <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                      <div className="p-5 space-y-2.5 text-[13px] bg-[var(--surface)] flex-1">
+                        <div className="flex items-start gap-2">
+                          <Calendar className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                          <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
                             {pro.availableDatesLabel}
                           </span>
                         </div>
-                      </div>
-                      <div className="flex items-start gap-2.5">
-                        <MapPin className="w-4 h-4 text-gray-400 shrink-0 mt-1" />
-                        <div>
-                          <span className="font-semibold block text-gray-900 dark:text-gray-100">
-                            활동 지역 · 방식
-                          </span>
-                          <span className="text-gray-600 dark:text-gray-400">
-                            {pro.region}
-                          </span>
+                        <div className="flex items-start gap-2 text-[var(--sub)]">
+                          <MapPin className="w-4 h-4 text-[var(--muted)] shrink-0 mt-0.5" />
+                          <span>{pro.region}</span>
                         </div>
-                      </div>
-                      <div className="flex items-start gap-2.5">
-                        <Clock className="w-4 h-4 text-gray-400 shrink-0 mt-1" />
-                        <div>
-                          <span className="font-semibold block text-gray-900 dark:text-gray-100">
-                            소요 시간 · 납기
-                          </span>
-                          <span className="text-gray-600 dark:text-gray-400">
-                            {pro.leadTime}
-                          </span>
+                        <div className="flex items-start gap-2 text-[var(--sub)]">
+                          <Clock className="w-4 h-4 text-[var(--muted)] shrink-0 mt-0.5" />
+                          <span>{pro.leadTime}</span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="lg:col-span-3 rounded-xl border border-gray-200 dark:border-gray-800 p-4">
-                      <span className="text-sm font-bold text-gray-900 dark:text-white">
-                        세부 단가표
-                      </span>
-                      <div className="mt-3 divide-y divide-gray-100 dark:divide-gray-800">
-                        {pro.priceItems.map((item, idx) => (
-                          <div
-                            key={idx}
-                            className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-4"
-                          >
-                            <div>
-                              <p className="font-semibold text-[15px] text-gray-900 dark:text-gray-100">
-                                {item.name}
-                              </p>
-                              {item.detail && (
-                                <p className="text-[13px] text-gray-600 dark:text-gray-400 mt-0.5">
-                                  {item.detail}
-                                </p>
-                              )}
+                    {/* Right Structured Detail & Artmug-style Price Table */}
+                    <div className="lg:col-span-7 p-6 flex flex-col justify-between gap-5">
+                      <div>
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="space-y-1.5">
+                            <div className="flex flex-wrap gap-1.5 text-xs text-[var(--sub)]">
+                              {pro.styleTags.map((tag) => (
+                                <span
+                                  key={tag}
+                                  className="px-2 py-0.5 rounded-md bg-[var(--quiet)] font-medium"
+                                >
+                                  #{tag}
+                                </span>
+                              ))}
                             </div>
-                            <div className="flex items-center gap-3 shrink-0">
-                              <span className="font-bold text-[15px] text-gray-950 dark:text-white">
-                                {item.price}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  openApplicationModal({
-                                    contextType: "pro",
-                                    contextTitle: `[${meta.shortLabel} 의뢰] ${pro.title}`,
-                                    contextLink: `/pro/${validCategory}`,
-                                    partnerHandle: pro.userHandle,
-                                    presetRoleOrOption: `${item.name} (${item.price})`,
-                                    openChatUrl: owner?.openChatUrl,
-                                  })
-                                }
-                                className="px-3.5 py-2 rounded-lg bg-gray-900 hover:bg-gray-800 dark:bg-indigo-600 text-white text-[13px] font-semibold cursor-pointer"
-                              >
-                                문의
-                              </button>
-                            </div>
+                            <h2 className="text-lg sm:text-xl font-bold text-[var(--ink)] leading-snug">
+                              {pro.title}
+                            </h2>
                           </div>
-                        ))}
+                          <div className="text-right shrink-0">
+                            <span className="text-[11px] font-medium text-[var(--muted)] block">
+                              시작가
+                            </span>
+                            <span className="tnum text-lg font-extrabold text-[var(--ink)]">
+                              {pro.basePriceLabel}
+                            </span>
+                          </div>
+                        </div>
+
+                        <p className="text-sm text-[var(--sub)] mt-2.5 leading-relaxed">
+                          {pro.summary}
+                        </p>
+
+                        {/* Structured Option / Price Table */}
+                        <div className="mt-5 rounded-xl border border-[var(--line)] divide-y divide-[var(--line)]">
+                          {pro.priceItems.map((item, idx) => (
+                            <div
+                              key={idx}
+                              className="px-4 py-3 flex items-center justify-between gap-4"
+                            >
+                              <div className="min-w-0">
+                                <p className="font-semibold text-sm text-[var(--ink)]">
+                                  {item.name}
+                                </p>
+                                {item.detail && (
+                                  <p className="text-xs text-[var(--sub)] mt-0.5">
+                                    {item.detail}
+                                  </p>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-3 shrink-0">
+                                <span className="tnum font-bold text-sm text-[var(--ink)]">
+                                  {item.price}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openApplicationModal({
+                                      contextType: "pro",
+                                      contextTitle: `[${meta.shortLabel} 의뢰] ${pro.title}`,
+                                      contextLink: `/pro/${validCategory}`,
+                                      partnerHandle: pro.userHandle,
+                                      presetRoleOrOption: `${item.name} (${item.price})`,
+                                      openChatUrl: owner?.openChatUrl,
+                                    })
+                                  }
+                                  className="px-3 py-1.5 rounded-lg bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-xs font-semibold transition-colors"
+                                >
+                                  의뢰
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="pt-4 border-t border-[var(--line)] flex items-center justify-between flex-wrap gap-3">
+                        {owner && (
+                          <UserInlineCard user={owner} showAge={false} />
+                        )}
+                        <ReportButton targetLabel={pro.title} />
                       </div>
                     </div>
                   </div>
-
-                  <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between flex-wrap gap-3">
-                    {owner && <UserInlineCard user={owner} showAge={false} />}
-                    <ReportButton targetLabel={pro.title} />
-                  </div>
-                </div>
+                </article>
               );
             })
           )}
@@ -383,7 +375,7 @@ function ProCategoryInner({ category }: { category: string }) {
       {subTab === "requests" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {categoryRequests.length === 0 ? (
-            <div className="md:col-span-2 rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 bg-white dark:bg-[#181b23] p-10 text-center text-sm text-gray-600">
+            <div className="md:col-span-2 cm-panel p-12 text-center text-sm text-[var(--sub)]">
               현재 등록된 {meta.shortLabel} 구인글이 없습니다.
             </div>
           ) : (
@@ -391,54 +383,50 @@ function ProCategoryInner({ category }: { category: string }) {
               const author = getUserByHandle(req.authorHandle);
               const linkedEv = events.find((e) => e.id === req.eventId);
               return (
-                <div
+                <article
                   key={req.id}
-                  className="rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-6 flex flex-col justify-between gap-5"
+                  className="cm-panel p-5 sm:p-6 flex flex-col justify-between gap-4"
                 >
                   <div>
-                    <div className="flex items-center justify-between gap-2 flex-wrap text-[13px] font-semibold">
+                    <div className="flex items-center justify-between gap-2 flex-wrap text-xs font-semibold">
                       <div className="flex items-center gap-2">
-                        <span className="text-emerald-700 dark:text-emerald-400">
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
                           구인중
                         </span>
-                        <span className="text-gray-300 dark:text-gray-700">·</span>
-                        <span className="text-indigo-700 dark:text-indigo-400">
+                        <span className="text-[var(--accent)] font-bold">
                           {req.genreCharacter}
                         </span>
                         {linkedEv && (
-                          <>
-                            <span className="text-gray-300 dark:text-gray-700">·</span>
-                            <span className="text-gray-700 dark:text-gray-300">
-                              {linkedEv.shortName}
-                            </span>
-                          </>
+                          <span className="text-[var(--sub)]">
+                            · {linkedEv.shortName}
+                          </span>
                         )}
                       </div>
-                      <span className="font-bold text-gray-950 dark:text-white">
+                      <span className="tnum font-bold text-sm text-[var(--ink)]">
                         예산 {req.budgetText}
                       </span>
                     </div>
 
-                    <h3 className="font-bold text-[17px] text-gray-950 dark:text-white mt-3 leading-snug">
+                    <h3 className="font-bold text-base text-[var(--ink)] mt-3 leading-snug">
                       {req.title}
                     </h3>
-                    <p className="text-sm text-gray-600 dark:text-gray-400 mt-2 leading-relaxed">
+                    <p className="text-sm text-[var(--sub)] mt-2 leading-relaxed">
                       {req.description}
                     </p>
 
-                    <div className="flex items-center gap-4 mt-4 text-[13px] text-gray-600 dark:text-gray-400">
+                    <div className="tnum flex items-center gap-4 mt-3.5 text-xs text-[var(--sub)]">
                       <span className="inline-flex items-center gap-1.5">
-                        <Calendar className="w-4 h-4 text-gray-400" />
+                        <Calendar className="w-3.5 h-3.5 text-[var(--muted)]" />
                         {req.targetDate}
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <MapPin className="w-4 h-4 text-gray-400" />
+                        <MapPin className="w-3.5 h-3.5 text-[var(--muted)]" />
                         {req.region}
                       </span>
                     </div>
                   </div>
 
-                  <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between gap-3">
+                  <div className="pt-4 border-t border-[var(--line)] flex items-center justify-between gap-3">
                     {author && <UserInlineCard user={author} />}
 
                     <button
@@ -453,13 +441,13 @@ function ProCategoryInner({ category }: { category: string }) {
                           openChatUrl: author?.openChatUrl,
                         })
                       }
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-indigo-600 text-white text-[13px] font-semibold cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-xs font-semibold shrink-0 transition-colors"
                     >
                       <Send className="w-3.5 h-3.5" />
                       제안하기
                     </button>
                   </div>
-                </div>
+                </article>
               );
             })
           )}
@@ -468,15 +456,15 @@ function ProCategoryInner({ category }: { category: string }) {
 
       {/* New Client Request Modal */}
       {reqModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-7 shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-7 shadow-2xl">
             <div className="flex items-center justify-between">
-              <h3 className="text-xl font-bold">
+              <h3 className="text-xl font-bold text-[var(--ink)]">
                 {meta.shortLabel} 구인글 등록
               </h3>
               <button
                 onClick={() => setReqModalOpen(false)}
-                className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 cursor-pointer"
+                className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -484,14 +472,16 @@ function ProCategoryInner({ category }: { category: string }) {
 
             <form onSubmit={handleCreateRequest} className="mt-5 space-y-4">
               <div>
-                <label className="block text-sm font-semibold mb-1.5">제목</label>
+                <label className="block text-sm font-semibold mb-1.5">
+                  제목
+                </label>
                 <input
                   type="text"
                   required
                   value={reqTitle}
                   onChange={(e) => setReqTitle(e.target.value)}
                   placeholder={`예: 12월 서코 일요일 남캐 ${meta.shortLabel} 구합니다`}
-                  className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3.5 py-2.5 text-sm"
+                  className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
                 />
               </div>
 
@@ -506,28 +496,32 @@ function ProCategoryInner({ category }: { category: string }) {
                     value={reqGenreChar}
                     onChange={(e) => setReqGenreChar(e.target.value)}
                     placeholder="예: 원신 - 느비예트"
-                    className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3.5 py-2.5 text-sm"
+                    className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold mb-1.5">희망 예산</label>
+                  <label className="block text-sm font-semibold mb-1.5">
+                    희망 예산
+                  </label>
                   <input
                     type="text"
                     required
                     value={reqBudget}
                     onChange={(e) => setReqBudget(e.target.value)}
-                    className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3.5 py-2.5 text-sm"
+                    className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-semibold mb-1.5">연동 행사</label>
+                  <label className="block text-sm font-semibold mb-1.5">
+                    연동 행사
+                  </label>
                   <select
                     value={reqEventId}
                     onChange={(e) => setReqEventId(e.target.value)}
-                    className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3.5 py-2.5 text-sm"
+                    className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
                   >
                     <option value="none">개인 일정</option>
                     {events.map((ev) => (
@@ -538,36 +532,42 @@ function ProCategoryInner({ category }: { category: string }) {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold mb-1.5">희망 날짜</label>
+                  <label className="block text-sm font-semibold mb-1.5">
+                    희망 날짜
+                  </label>
                   <input
                     type="date"
                     value={reqDate}
                     onChange={(e) => setReqDate(e.target.value)}
-                    className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3.5 py-2.5 text-sm"
+                    className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-semibold mb-1.5">희망 지역 · 수령 방식</label>
+                <label className="block text-sm font-semibold mb-1.5">
+                  희망 지역 · 수령 방식
+                </label>
                 <input
                   type="text"
                   required
                   value={reqRegion}
                   onChange={(e) => setReqRegion(e.target.value)}
-                  className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3.5 py-2.5 text-sm"
+                  className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold mb-1.5">상세 요청 사항</label>
+                <label className="block text-sm font-semibold mb-1.5">
+                  상세 요청 사항
+                </label>
                 <textarea
                   rows={3}
                   required
                   value={reqDesc}
                   onChange={(e) => setReqDesc(e.target.value)}
                   placeholder="원하시는 스타일, 시간대, 특이사항을 적어주세요."
-                  className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3.5 py-2.5 text-sm"
+                  className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
                 />
               </div>
 
@@ -575,13 +575,13 @@ function ProCategoryInner({ category }: { category: string }) {
                 <button
                   type="button"
                   onClick={() => setReqModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-gray-300 dark:border-gray-700 text-sm font-semibold cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-[var(--line-strong)] text-sm font-semibold"
                 >
                   취소
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-semibold"
                 >
                   등록하기
                 </button>
@@ -603,7 +603,7 @@ export default function ProCategoryPage({
   return (
     <Suspense
       fallback={
-        <div className="p-10 text-center text-sm text-gray-500">
+        <div className="p-10 text-center text-sm text-[var(--sub)]">
           전문 직군 정보를 불러오는 중...
         </div>
       }
