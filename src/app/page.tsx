@@ -33,7 +33,7 @@ function Spotlight({ events, onPick }: { events: CosEvent[]; onPick: (id: string
   return (
     <section className="spotlight" aria-label="주요 행사">
       {src === "winter" ? (
-        <Image src="/images/winter-spotlight.jpg" alt="" fill sizes="(max-width: 760px) 1100px, 1216px"
+        <Image src="/images/winter-spotlight.jpg" alt={`${event.title} 공식 코스프레 행사`} fill sizes="(max-width: 760px) 1100px, 1216px"
           loading="eager" fetchPriority="high" />
       ) : (
         <div className="scene-window" aria-hidden="true"><div className={src} /></div>
