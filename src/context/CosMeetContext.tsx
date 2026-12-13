@@ -117,10 +117,24 @@ interface CosMeetContextValue {
     title: string;
     content: string;
     tags: string[];
+    imageUrls?: string[];
     visibility: VisibilityMode;
   }) => void;
   toggleCommunityLike: (postId: string) => void;
+  toggleCommunityRepost: (postId: string) => void;
+  toggleCommunityBookmark: (postId: string) => void;
   addCommunityComment: (postId: string, body: string) => void;
+
+  addUserPortfolioPhoto: (
+    handle: string,
+    photo: {
+      title: string;
+      genre: string;
+      caption: string;
+      imageUrl: string;
+    }
+  ) => void;
+  removeUserPortfolioPhoto: (handle: string, photoIndex: number) => void;
 
   bumpUserPromo: (handle: string) => void;
   updateUserVisibility: (handle: string, visibility: VisibilityMode) => void;
@@ -455,14 +469,19 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
           ? "from-violet-600 via-fuchsia-500 to-pink-400"
           : undefined,
       thumbnailLabel: input.board === "gallery" ? "COSPLAY SNAP" : undefined,
+      imageUrl: input.imageUrls?.[0],
+      imageUrls: input.imageUrls && input.imageUrls.length > 0 ? input.imageUrls : undefined,
       likeCount: 0,
       likedByMe: false,
+      repostCount: 0,
+      repostedByMe: false,
+      bookmarkedByMe: false,
       visibility: input.visibility,
       createdAt: "방금 전",
       comments: [],
     };
     setCommunityPosts((prev) => [newPost, ...prev]);
-    showToast("커뮤니티 게시글이 등록되었습니다!");
+    showToast("타임라인에 새 글이 게시되었습니다.");
   };
 
   const toggleCommunityLike = (postId: string) => {
@@ -477,6 +496,72 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
         };
       })
     );
+  };
+
+  const toggleCommunityRepost = (postId: string) => {
+    setCommunityPosts((prev) =>
+      prev.map((p) => {
+        if (p.id !== postId) return p;
+        const nextReposted = !p.repostedByMe;
+        const base = p.repostCount ?? 0;
+        return {
+          ...p,
+          repostedByMe: nextReposted,
+          repostCount: nextReposted ? base + 1 : Math.max(0, base - 1),
+        };
+      })
+    );
+  };
+
+  const toggleCommunityBookmark = (postId: string) => {
+    setCommunityPosts((prev) =>
+      prev.map((p) => {
+        if (p.id !== postId) return p;
+        const nextSaved = !p.bookmarkedByMe;
+        return { ...p, bookmarkedByMe: nextSaved };
+      })
+    );
+    showToast("북마크 상태가 변경되었습니다.");
+  };
+
+  const addUserPortfolioPhoto: CosMeetContextValue["addUserPortfolioPhoto"] = (
+    handle,
+    photo
+  ) => {
+    setUsers((prev) =>
+      prev.map((u) => {
+        if (u.handle !== handle) return u;
+        return {
+          ...u,
+          showcasePhotos: [
+            {
+              id: `sp-${Date.now()}`,
+              title: photo.title,
+              genre: photo.genre,
+              caption: photo.caption,
+              imageUrl: photo.imageUrl,
+              gradient: "from-rose-500 to-pink-500",
+              createdAt: "방금 전",
+            },
+            ...u.showcasePhotos,
+          ],
+        };
+      })
+    );
+    showToast("프로필 포트폴리오에 새 작업물·사진이 등록되었습니다.");
+  };
+
+  const removeUserPortfolioPhoto = (handle: string, photoIndex: number) => {
+    setUsers((prev) =>
+      prev.map((u) => {
+        if (u.handle !== handle) return u;
+        return {
+          ...u,
+          showcasePhotos: u.showcasePhotos.filter((_, idx) => idx !== photoIndex),
+        };
+      })
+    );
+    showToast("포트폴리오에서 사진이 삭제되었습니다.");
   };
 
   const addCommunityComment = (postId: string, body: string) => {
@@ -694,7 +779,11 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
         createClientRequest,
         createCommunityPost,
         toggleCommunityLike,
+        toggleCommunityRepost,
+        toggleCommunityBookmark,
         addCommunityComment,
+        addUserPortfolioPhoto,
+        removeUserPortfolioPhoto,
         bumpUserPromo,
         updateUserVisibility,
         applicationTarget,
