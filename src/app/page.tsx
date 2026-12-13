@@ -275,7 +275,7 @@ export default function HomePage() {
                         <p className="tnum text-[15px] font-extrabold text-[var(--ink)] mt-2">
                           {pro.basePriceLabel}
                         </p>
-                        <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium mt-1 line-clamp-1">
+                        <p className="text-xs text-[var(--sub)] font-medium mt-1 line-clamp-1">
                           {pro.availableDatesLabel}
                         </p>
                       </div>
@@ -423,7 +423,7 @@ export default function HomePage() {
               href="/partner"
               className="mt-3 pt-3 border-t border-[var(--line)] flex items-center justify-between px-1 text-xs font-semibold text-[var(--accent)] hover:underline"
             >
-              <span>작업자 무료 입점 안내</span>
+              <span>작업자 프로필 올리기</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>

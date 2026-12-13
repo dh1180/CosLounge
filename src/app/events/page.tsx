@@ -76,7 +76,7 @@ export default function EventsHubPage() {
           href="/partner"
           className="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] hover:bg-[var(--quiet)] text-[13.5px] font-semibold text-[var(--ink)] shrink-0 transition-colors"
         >
-          작업자 입점 안내
+          작업자 프로필 등록
         </Link>
       </div>
 

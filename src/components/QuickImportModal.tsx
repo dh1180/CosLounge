@@ -202,7 +202,7 @@ export function QuickImportModal({
             onSubmit={handleSubmitTeam}
             className="mt-6 pt-5 border-t border-gray-200 dark:border-gray-800 space-y-4"
           >
-            <div className="flex items-center gap-2 text-sm font-bold text-emerald-700 dark:text-emerald-400">
+            <div className="flex items-center gap-2 text-sm font-bold text-[var(--accent)]">
               <CheckCircle2 className="w-4 h-4" />
               자동 분석 완료! 아래 항목을 가볍게 확인한 뒤 바로 등록하세요.
             </div>
@@ -427,7 +427,7 @@ export function QuickImportModal({
             onSubmit={handleSubmitPromo}
             className="mt-6 pt-5 border-t border-gray-200 dark:border-gray-800 space-y-4"
           >
-            <div className="flex items-center gap-2 text-sm font-bold text-emerald-700 dark:text-emerald-400">
+            <div className="flex items-center gap-2 text-sm font-bold text-[var(--accent)]">
               <CheckCircle2 className="w-4 h-4" />
               성향·장르·X 핸들이 자동 추출되었습니다!
             </div>
