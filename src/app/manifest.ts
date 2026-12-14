@@ -9,12 +9,17 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     display: "standalone",
     background_color: "#fafafa",
-    theme_color: "#2356df",
+    theme_color: "#3065ff",
     lang: "ko",
     categories: ["entertainment", "social", "lifestyle"],
     icons: [
       {
-        src: "/icon",
+        src: "/brand/coslounge-app-192.png",
+        sizes: "192x192",
+        type: "image/png",
+      },
+      {
+        src: "/brand/coslounge-app-512.png",
         sizes: "512x512",
         type: "image/png",
       },
@@ -25,7 +30,7 @@ export default function manifest(): MetadataRoute.Manifest {
       },
       {
         src: "/favicon.ico",
-        sizes: "any",
+        sizes: "16x16 24x24 32x32 48x48 64x64 128x128 256x256",
         type: "image/x-icon",
       },
     ],
