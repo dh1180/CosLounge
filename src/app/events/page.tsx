@@ -18,6 +18,7 @@ import {
   Ticket,
   Users,
 } from "lucide-react";
+import { eventListings } from "@/lib/event-listings";
 import { useCosMeet } from "@/context/CosMeetContext";
 
 function computeDDayLabel(startDate: string, endDate: string): {
@@ -39,6 +40,8 @@ export default function EventsHubPage() {
     isSyncingEvents,
     eventsSyncedAt,
     syncOfficialEvents,
+    isBlocked,
+    isLoggedIn,
     teamPosts,
     proProfiles,
     showToast,
@@ -53,11 +56,11 @@ export default function EventsHubPage() {
   const handleCopyEventPromo = async (
     eventId: string,
     shortName: string,
-    dateLabel: string,
-    teamCount: number,
-    proCount: number
+    dateLabel: string
   ) => {
-    const shareUrl = `${window.location.origin}/team?event=${eventId}`;
+    // Shared text only describes listings visible without a membership.
+    const { teamCount, proCount } = eventListings(eventId, teamPosts, proProfiles, false, isBlocked);
+    const shareUrl = `${window.location.origin}/events#${encodeURIComponent(eventId)}`;
     const text = `[${shortName} (${dateLabel}) 코스프레 모아보기]\n• 현재 모집 중인 팀코: ${teamCount}팀\n• 해당 행사 예약 가능 작업자(메쿠·진사·가발·수주): ${proCount}명\n공석 확인 및 예약 바로가기 👉 ${shareUrl}\n#${shortName.replace(/\s+/g, "")} #코스프레_팀구 #메쿠사 #코스라운지`;
     try {
       await navigator.clipboard.writeText(text);
@@ -136,15 +139,9 @@ export default function EventsHubPage() {
         {filteredEvents.length === 0 && <p className="py-8 text-center text-sm">현재 확인된 예정 행사가 없어요.</p>}
         {filteredEvents.map((ev) => {
           const dday = computeDDayLabel(ev.startDate, ev.endDate);
-          const evTeams = teamPosts.filter((t) => t.eventId === ev.id && t.slots.some(s => s.status === "open"));
-          const openTeamSlots = evTeams.reduce(
-            (sum, post) =>
-              sum + post.slots.filter((s) => s.status === "open").length,
-            0
-          );
-          const evPros = proProfiles.filter((p) =>
-            p.availableEventIds.includes(ev.id)
-          );
+          const { teamCount, openTeamSlots, proCount, category } =
+            eventListings(ev.id, teamPosts, proProfiles, isLoggedIn, isBlocked);
+          const dateLabel = ev.startDate.slice(0, 4) + "." + ev.dateLabel;
 
           return (
             <article key={ev.id} id={ev.id} className="event-entry cm-panel p-6 space-y-5">
@@ -175,6 +172,7 @@ export default function EventsHubPage() {
                       </span>
                       <span className="text-[13px] font-semibold text-[var(--accent)]">
                         {ev.organizer}
+                        {ev.fromSnapshot && " · 이전 확인 일정"}
                       </span>
                       <span className="text-[var(--line-strong)]">·</span>
                       <span className="text-[13px] text-[var(--sub)]">
@@ -189,7 +187,7 @@ export default function EventsHubPage() {
                     <div className="tnum flex items-center gap-x-4 gap-y-1 flex-wrap text-[15px] text-[var(--sub)]">
                       <span className="inline-flex items-center gap-1.5">
                         <Calendar className="w-3.5 h-3.5 text-[var(--muted)]" />
-                        {ev.dateLabel}
+                        {dateLabel}
                       </span>
                       <span className="inline-flex items-center gap-1.5">
                         <MapPin className="w-3.5 h-3.5 text-[var(--muted)]" />
@@ -238,13 +236,13 @@ export default function EventsHubPage() {
                   <span className="text-[var(--ink)]">
                     모집 팀코{" "}
                     <strong className="text-[var(--accent)]">
-                      {evTeams.length}팀
+                      {teamCount}팀
                     </strong>{" "}
                     (공석 {openTeamSlots}자리)
                   </span>
                   <span className="text-[var(--line-strong)]">·</span>
                   <span className="text-[var(--sub)]">
-                    예약 가능 작업자 {evPros.length}명
+                    예약 가능 작업자 {proCount}명
                   </span>
                 </div>
 
@@ -260,9 +258,7 @@ export default function EventsHubPage() {
                       handleCopyEventPromo(
                         ev.id,
                         ev.shortName,
-                        ev.dateLabel,
-                        evTeams.length,
-                        evPros.length
+                        dateLabel
                       )
                     }
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--line)] hover:bg-[var(--quiet)] text-xs font-semibold text-[var(--sub)] hover:text-[var(--ink)] transition-colors"
@@ -271,13 +267,13 @@ export default function EventsHubPage() {
                     X 홍보 문구
                   </button>
                   <Link
-                    href={`/pro/makeup?event=${ev.id}`}
+                    href={`/pro/${category}?event=${encodeURIComponent(ev.id)}`}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--line-strong)] hover:bg-[var(--quiet)] text-xs font-semibold text-[var(--ink)] transition-colors"
                   >
                     작업자 보기
                   </Link>
                   <Link
-                    href={`/team?event=${ev.id}`}
+                    href={`/team?event=${encodeURIComponent(ev.id)}&open=1`}
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-xs font-semibold transition-colors"
                   >
                     <Users className="w-3.5 h-3.5" />
@@ -293,6 +289,7 @@ export default function EventsHubPage() {
       <div className="flex items-start gap-2.5 px-1 text-xs text-[var(--muted)]">
         <Info className="w-4 h-4 shrink-0 mt-0.5" />
         <p>
+          {filteredEvents.some(event => event.fromSnapshot) && "‘이전 확인 일정’은 이번 조회에서 주최 측 원문을 읽지 못해 마지막으로 확인한 날짜를 표시한 행사예요. "}
           일정 받기를 누르면 캘린더용 파일(.ics)이 다운로드됩니다. 방문 전 주최 측 공지에서 날짜와 장소를 확인하세요.
           {eventsSyncedAt && (
             <span className="tnum ml-1.5 text-[var(--sub)]">

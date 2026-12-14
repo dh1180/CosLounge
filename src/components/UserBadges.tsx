@@ -243,14 +243,17 @@ export function ReportButton({
         showToast(data.error || "신고 접수에 실패했습니다.");
         return;
       }
-      if (alsoBlock && targetHandle) {
-        blockUser(targetHandle);
-      }
+      const requestedBlock = alsoBlock && Boolean(targetHandle);
+      const blocked = alsoBlock && targetHandle && await blockUser(targetHandle);
       setOpen(false);
       setDetails("");
       setAlsoBlock(false);
       showToast(
-        `'${targetLabel}' 신고가 비공개 접수되었습니다. 운영팀이 검토 후 조치합니다.`
+        requestedBlock
+          ? blocked
+            ? "신고를 비공개로 접수하고 사용자를 차단했어요."
+            : "신고는 접수됐지만 사용자를 차단하지 못했어요."
+          : `'${targetLabel}' 신고가 비공개 접수되었습니다. 운영팀이 검토 후 조치합니다.`
       );
     } catch {
       showToast("네트워크 오류로 신고를 접수하지 못했습니다.");
