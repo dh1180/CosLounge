@@ -16,6 +16,7 @@ import {
 const naverVerification = process.env.NEXT_PUBLIC_NAVER_SITE_VERIFICATION;
 const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
 const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || "GTM-536Q3DHG";
+const GA_ID = process.env.NEXT_PUBLIC_GA_ID || "G-G83J4LLRFF";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -101,14 +102,20 @@ export default function RootLayout({
     <html lang="ko" className="h-full">
       <head>
         <Script
+          id="ga4-script"
+          src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`}
+          strategy="afterInteractive"
+        />
+        <Script
           id="gtm-script"
           src={`https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`}
-          strategy="beforeInteractive"
+          strategy="afterInteractive"
         />
-        <Script id="gtm-datalayer-init" strategy="beforeInteractive">
+        <Script id="google-tag-init" strategy="afterInteractive">
           {`window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());`}
+gtag('js', new Date());
+gtag('config', '${GA_ID}');`}
         </Script>
         <link
           rel="stylesheet"
