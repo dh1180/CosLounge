@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
 import "./globals.css";
 import { CosMeetProvider } from "@/context/CosMeetContext";
 import { AppShell } from "@/components/AppShell";
@@ -101,22 +100,22 @@ export default function RootLayout({
   return (
     <html lang="ko" className="h-full">
       <head>
-        <Script
-          id="ga4-script"
+        <script
+          async
           src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`}
-          strategy="afterInteractive"
         />
-        <Script
-          id="gtm-script"
+        <script
+          async
           src={`https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`}
-          strategy="afterInteractive"
         />
-        <Script id="google-tag-init" strategy="afterInteractive">
-          {`window.dataLayer = window.dataLayer || [];
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag('js', new Date());
-gtag('config', '${GA_ID}');`}
-        </Script>
+gtag('config', '${GA_ID}');`,
+          }}
+        />
         <link
           rel="stylesheet"
           as="style"
