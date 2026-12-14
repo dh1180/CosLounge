@@ -11,15 +11,22 @@ export function useBrowserState<T>(
   scope: "localStorage" | "sessionStorage" = "sessionStorage",
 ): [T, Dispatch<SetStateAction<T>>, boolean] {
   const [value, setValue] = useState(initial);
+  const initialRef = useRef(initial);
+  const acceptsRef = useRef(accepts);
   const restored = useRef(initial);
   const [failed, setFailed] = useState(false);
   const key = "cosmeet:v1:" + name;
 
   useEffect(() => {
+    initialRef.current = initial;
+    acceptsRef.current = accepts;
+  }, [initial, accepts]);
+
+  useEffect(() => {
     let cancelled = false;
     function restore(raw: string | null) {
-      const parsed = raw === null ? initial : JSON.parse(raw);
-      if (!accepts(parsed)) throw new Error("Invalid saved data");
+      const parsed = raw === null ? initialRef.current : JSON.parse(raw);
+      if (!acceptsRef.current(parsed)) throw new Error("Invalid saved data");
       restored.current = parsed;
       setValue(parsed);
     }
@@ -44,7 +51,7 @@ export function useBrowserState<T>(
       cancelled = true;
       window.removeEventListener("storage", sync);
     };
-  }, [accepts, initial, key, scope]);
+  }, [key, scope]);
 
   useEffect(() => {
     if (value === restored.current) return;
