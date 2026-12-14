@@ -381,7 +381,7 @@ begin
     new.raw_user_meta_data->>'avatar_url',
     new.raw_user_meta_data->>'picture'
   );
-  if v_provider = 'twitter' then
+  if v_provider in ('x', 'twitter') then
     v_x_handle := nullif(trim(coalesce(
       new.raw_user_meta_data->>'user_name',
       new.raw_user_meta_data->>'preferred_username',
@@ -403,7 +403,7 @@ begin
     left(v_raw_name, 30),
     v_avatar,
     v_x_handle,
-    (v_provider = 'twitter'),
+    (v_provider in ('x', 'twitter')),
     false
   )
   on conflict (id) do nothing;
