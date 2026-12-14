@@ -44,10 +44,7 @@ export default function PartnerOnboardingPage() {
   const [leadTime, setLeadTime] = useState("시술 약 60분 소요");
   const [basePriceLabel, setBasePriceLabel] = useState("45,000원~");
   const [tagsInput, setTagsInput] = useState("킨텍스출장, 맞춤시공, 새벽예약");
-  const [selectedEvents, setSelectedEvents] = useState<string[]>([
-    "ev-seoko-12",
-    "ev-illfe-01",
-  ]);
+  const [selectedEvents, setSelectedEvents] = useState<string[]>([]);
   const [priceItems, setPriceItems] = useState<
     { name: string; price: string; detail: string }[]
   >([

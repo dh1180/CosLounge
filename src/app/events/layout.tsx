@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { JsonLd } from "@/components/JsonLd";
-import { EXTENDED_OFFICIAL_EVENTS } from "@/lib/events-data";
+import { upcoming } from "@/lib/events-data";
 import { buildBreadcrumbJsonLd, buildEventsJsonLd } from "@/lib/seo";
+
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: "공식 코스프레 행사 일정 · 서코 · 일페 · 부코 · AGF",
@@ -52,7 +54,7 @@ export default function EventsLayout({
 }) {
   return (
     <>
-      <JsonLd data={buildEventsJsonLd(EXTENDED_OFFICIAL_EVENTS)} />
+      <JsonLd data={buildEventsJsonLd(upcoming())} />
       <JsonLd
         data={buildBreadcrumbJsonLd([
           { name: "홈", path: "/" },

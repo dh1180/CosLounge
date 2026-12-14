@@ -3,6 +3,7 @@
 import { SaveButton } from "@/components/SaveButton";
 
 import React, { useState } from "react";
+import { koreaDate } from "@/lib/events-data";
 import { downloadEvent } from "@/lib/calendar";
 import Link from "next/link";
 import {
@@ -23,19 +24,12 @@ function computeDDayLabel(startDate: string, endDate: string): {
   label: string;
   isUrgent: boolean;
 } {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const start = new Date(`${startDate}T00:00:00`);
-  const end = new Date(`${endDate}T23:59:59`);
-
-  if (now >= start && now <= end) {
+  const today = koreaDate();
+  if (startDate <= today && today <= endDate) {
     return { label: "진행중", isUrgent: true };
   }
-  const diffDays = Math.ceil(
-    (start.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
-  );
+  const diffDays = (Date.parse(startDate) - Date.parse(today)) / 86400000;
   if (diffDays < 0) return { label: "종료", isUrgent: false };
-  if (diffDays === 0) return { label: "D-DAY", isUrgent: true };
   return { label: `D-${diffDays}`, isUrgent: diffDays <= 21 };
 }
 
@@ -139,6 +133,7 @@ export default function EventsHubPage() {
 
       {/* Clean Editorial Event List */}
       <div className="space-y-4">
+        {filteredEvents.length === 0 && <p className="py-8 text-center text-sm">현재 확인된 예정 행사가 없어요.</p>}
         {filteredEvents.map((ev) => {
           const dday = computeDDayLabel(ev.startDate, ev.endDate);
           const evTeams = teamPosts.filter((t) => t.eventId === ev.id && t.slots.some(s => s.status === "open"));

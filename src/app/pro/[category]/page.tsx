@@ -485,7 +485,7 @@ function ProCategoryInner({ category }: { category: string }) {
                   required
                   value={reqTitle}
                   onChange={(e) => setReqTitle(e.target.value)}
-                  placeholder={`예: 12월 서코 일요일 남캐 ${meta.shortLabel} 구합니다`}
+                  placeholder={`예: 1월 서코 일요일 남캐 ${meta.shortLabel} 구합니다`}
                   className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
                 />
               </div>

@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { NextRequest } from "next/server";
-import { EXTENDED_OFFICIAL_EVENTS } from "@/lib/events-data";
+import { upcoming } from "@/lib/events-data";
 import {
   getPublicTeamPostForSeo,
   getPublicUserForSeo,
@@ -23,7 +23,8 @@ async function buildCardContent(req: NextRequest): Promise<OgCardContent> {
   const type = searchParams.get("type") || "default";
 
   if (type === "events") {
-    const topEvents = EXTENDED_OFFICIAL_EVENTS.slice(0, 4).map(
+    const events = upcoming();
+    const topEvents = events.slice(0, 4).map(
       (ev) => `${ev.shortName} (${ev.dateLabel.split(" ")[0]})`
     );
     return {
@@ -32,7 +33,7 @@ async function buildCardContent(req: NextRequest): Promise<OgCardContent> {
       subtitle:
         "서울코믹월드·일러스타 페스·부산코믹월드·디쿠·플레이엑스포·AGF 일정과 행사별 팀코·작업자 현황을 한눈에 확인하세요.",
       pills: topEvents,
-      footerLeft: `총 ${EXTENDED_OFFICIAL_EVENTS.length}개 공식 행사 연동 · 소품 규격 · 팀코 매칭`,
+      footerLeft: `총 ${events.length}개 공식 행사 연동 · 소품 규격 · 팀코 매칭`,
     };
   }
 

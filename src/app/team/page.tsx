@@ -328,7 +328,7 @@ function TeamBoardInner() {
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="예: 12월 서코 일요일 팀코원 및 전담 사진사 모집합니다"
+                  placeholder="예: 1월 서코 일요일 팀코원 및 전담 사진사 모집합니다"
                   className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
                 />
               </div>
