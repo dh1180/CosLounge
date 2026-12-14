@@ -887,7 +887,7 @@ body:has(.account-sheet[open], .cm-app .fixed.inset-0.z-50) { overflow: hidden; 
 }
 
 @media (max-width: 760px) {
-  .site-row, .site-main { width: calc(100% - 32px); }
+  .site-row, .site-main { --gutter: 16px; width: calc(100% - 2 * var(--gutter)); }
   .site-row { height: 56px; }
   .cm-brand img { width: clamp(120px, 39vw, 156px); }
   .site-main { padding-top: 16px; }
@@ -923,8 +923,8 @@ body:has(.account-sheet[open], .cm-app .fixed.inset-0.z-50) { overflow: hidden; 
   .board-tools .team-view [aria-pressed=true] { background: var(--wash); box-shadow: none; }
   .event-filters { margin: 10px 0 16px; }
   .event-filters > div {
-    display: flex; position: relative; width: calc(100% + 32px);
-    margin: -3px -16px; padding: 3px 16px; gap: 6px; overscroll-behavior-x: contain;
+    display: flex; position: relative; width: calc(100% + 2 * var(--gutter));
+    margin: -3px calc(-1 * var(--gutter)); padding: 3px var(--gutter); gap: 6px; overscroll-behavior-x: contain;
   }
   .event-filters > :is(select,a) { display: none; }
   .event-filters button { min-height: 38px; padding: 7px 14px; }
@@ -937,7 +937,7 @@ body:has(.account-sheet[open], .cm-app .fixed.inset-0.z-50) { overflow: hidden; 
   .casting-art .team-poster > span { max-width: 63%; }
   .casting summary, .casting footer button { min-height: 44px; }
   .site-main > :is(.team-board,.event-board,.pro-board,.promo-board) > :not(:last-child) { margin-bottom: 16px; }
-  :is(.team-board,.event-board,.promo-board) > div:first-child { padding-bottom: 0; border: 0; gap: 14px; }
+  :is(.team-board,.event-board,.promo-board) > div:first-child { padding-bottom: 0; border: 0; gap: 14px; flex-direction: column; align-items: stretch; }
   :is(.team-board,.event-board,.promo-board) > div:first-child > div:last-child { display: flex; gap: 8px; }
   :is(.team-board,.event-board,.promo-board) > div:first-child > div:last-child > * {
     flex: 1 1 auto; justify-content: center; padding: 9px 8px; min-height: 43px; border-radius: 11px;
@@ -1060,9 +1060,10 @@ body:has(.account-sheet[open], .cm-app .fixed.inset-0.z-50) { overflow: hidden; 
   .cm-app .fixed.inset-0.z-50:not(.team-compose) > div.p-7 { padding: 18px; }
 }
 @media (max-width: 370px) {
-  .site-row, .site-main { width: calc(100% - 26px); }
+  .site-row, .site-main { --gutter: 13px; }
   .community-layout > section { margin-inline: -13px; }
   .site-tools :is(.menu-toggle,.chat-link,.saved-link) { min-width: 39px; }
+  .site-tools .menu-toggle { margin-right: -4px; }
   .site-tools .login-link { margin-inline: 2px; padding-inline: 8px; font-size: 13px; }
   .cm-bottom a { font-size: 11px; }
   .board-switch { gap: 12px; }

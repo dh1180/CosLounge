@@ -50,7 +50,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     storageFailed,
   } = useCosMeet();
 
-  const visibleChatCount = chatRooms.filter(room => !isBlocked(room.partnerHandle)).length;
+  const visibleChatCount = isLoggedIn ? chatRooms.filter(room => !isBlocked(room.partnerHandle)).length : 0;
 
   const handleApplicationSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
