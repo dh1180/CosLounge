@@ -5,7 +5,8 @@ import {
   getPublicTeamPostForSeo,
   getPublicUserForSeo,
 } from "@/lib/supabase/server-queries";
-import { ROLE_LABEL_MAP } from "@/lib/types";
+import { PRO_SEO_META } from "@/lib/seo";
+import { PRO_CATEGORY_META, ProCategory, ROLE_LABEL_MAP } from "@/lib/types";
 
 export const runtime = "nodejs";
 
@@ -86,6 +87,34 @@ async function buildCardContent(req: NextRequest): Promise<OgCardContent> {
         "대표 코스프레 사진, 주력 장르, 즐코·퀄코 성향과 매너온도로 나랑 잘 맞는 코스어·사진사·작업자를 발견하세요.",
       pills: ["대표 코스 사진", "장르 필터", "성향 카드", "X 계정 연동"],
       footerLeft: "코스어 · 사진사 · 메쿠사 · 가발 · 수주 프로필 통합",
+    };
+  }
+
+  if (type === "pro") {
+    const rawCat = searchParams.get("category") || "makeup";
+    const category: ProCategory =
+      rawCat === "photo" || rawCat === "wig" || rawCat === "craft"
+        ? rawCat
+        : "makeup";
+    const meta = PRO_CATEGORY_META[category];
+    const seo = PRO_SEO_META[category];
+    return {
+      badge: `전문 직군 · ${meta.shortLabel}`,
+      title: seo.title,
+      subtitle: seo.description.slice(0, 115),
+      pills: seo.keywords.slice(0, 4),
+      footerLeft: "행사별 예약 슬롯 · 단가표 비교 · 1:1 문의",
+    };
+  }
+
+  if (type === "community") {
+    return {
+      badge: "코스프레 커뮤니티",
+      title: "코스 사진 · 제작 팁 · 행사 후기 타임라인",
+      subtitle:
+        "스튜디오·행사 코스프레 사진 자랑, 가발 세팅·메이크업·소품 제작 노하우, 서코·일페 행사 후기를 실시간으로 소통하세요.",
+      pills: ["코스 사진", "메이크업·가발 팁", "행사 후기", "자유 소통"],
+      footerLeft: "해시태그 검색 · 고화질 세로 사진 지원",
     };
   }
 

@@ -41,6 +41,9 @@ export const metadata: Metadata = {
   category: "entertainment",
   alternates: {
     canonical: "/",
+    languages: {
+      "ko-KR": "/",
+    },
   },
   formatDetection: {
     email: false,

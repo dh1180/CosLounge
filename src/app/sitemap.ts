@@ -2,6 +2,9 @@ import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/seo";
 import { listPublicSitemapEntries } from "@/lib/supabase/server-queries";
 
+// Always query live public team posts & completed public profiles on sitemap crawl
+export const dynamic = "force-dynamic";
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
@@ -86,18 +89,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ];
 
-  const { teamIds, handles } = await listPublicSitemapEntries();
+  const { teams, profiles } = await listPublicSitemapEntries();
 
-  const publicTeamRoutes: MetadataRoute.Sitemap = teamIds.map((id) => ({
-    url: `${SITE_URL}/team/${id}`,
-    lastModified: now,
+  const publicTeamRoutes: MetadataRoute.Sitemap = teams.map((entry) => ({
+    url: `${SITE_URL}/team/${entry.id}`,
+    lastModified: entry.lastModified,
     changeFrequency: "daily",
     priority: 0.8,
   }));
 
-  const publicProfileRoutes: MetadataRoute.Sitemap = handles.map((handle) => ({
-    url: `${SITE_URL}/@${handle}`,
-    lastModified: now,
+  const publicProfileRoutes: MetadataRoute.Sitemap = profiles.map((entry) => ({
+    url: `${SITE_URL}/@${entry.id}`,
+    lastModified: entry.lastModified,
     changeFrequency: "weekly",
     priority: 0.75,
   }));
