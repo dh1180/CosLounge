@@ -1,7 +1,10 @@
 import { ImageResponse } from "next/og";
 import { NextRequest } from "next/server";
-import { INITIAL_TEAM_POSTS, INITIAL_USERS } from "@/lib/mock-data";
 import { EXTENDED_OFFICIAL_EVENTS } from "@/lib/events-data";
+import {
+  getPublicTeamPostForSeo,
+  getPublicUserForSeo,
+} from "@/lib/supabase/server-queries";
 import { ROLE_LABEL_MAP } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -15,7 +18,7 @@ interface OgCardContent {
   isPrivate?: boolean;
 }
 
-function buildCardContent(req: NextRequest): OgCardContent {
+async function buildCardContent(req: NextRequest): Promise<OgCardContent> {
   const { searchParams } = req.nextUrl;
   const type = searchParams.get("type") || "default";
 
@@ -36,7 +39,7 @@ function buildCardContent(req: NextRequest): OgCardContent {
   if (type === "team") {
     const id = searchParams.get("id");
     if (id) {
-      const post = INITIAL_TEAM_POSTS.find((item) => item.id === id);
+      const post = await getPublicTeamPostForSeo(id);
       if (post && post.visibility === "members_only") {
         return {
           badge: "회원 전용 팀코",
@@ -99,9 +102,7 @@ function buildCardContent(req: NextRequest): OgCardContent {
   if (type === "profile") {
     const rawHandle = searchParams.get("handle") || "";
     const cleanHandle = rawHandle.replace(/^@/, "");
-    const user = INITIAL_USERS.find(
-      (item) => item.handle.toLowerCase() === cleanHandle.toLowerCase()
-    );
+    const user = await getPublicUserForSeo(cleanHandle);
 
     if (user && user.visibility === "members_only") {
       return {
@@ -173,7 +174,7 @@ async function loadKoreanFont(
 }
 
 export async function GET(req: NextRequest) {
-  const card = buildCardContent(req);
+  const card = await buildCardContent(req);
 
   const allText = [
     "CosMeet코스밋cosmeet.krC·",

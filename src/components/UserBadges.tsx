@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Flame, Flag, Lock } from "lucide-react";
+import { CheckCircle2, Flame, Flag, Lock, X } from "lucide-react";
 import { CosUser } from "@/lib/types";
 import { useCosMeet } from "@/context/CosMeetContext";
 
@@ -141,20 +141,178 @@ export function MembersOnlyLockCard({
   );
 }
 
-export function ReportButton({ targetLabel }: { targetLabel: string }) {
-  const { showToast } = useCosMeet();
-  return (
-    <button
-      type="button"
-      onClick={() =>
-        showToast(
-          `'${targetLabel}' 신고가 비공개 접수되었습니다. 운영팀이 검토합니다.`
-        )
+const REPORT_REASONS = [
+  { value: "noshow_fraud", label: "노쇼 · 금전 사기 의심" },
+  { value: "impersonation", label: "타인 사진·계정 사칭 및 도용" },
+  { value: "harassment", label: "비방 · 괴롭힘 · 공개 박제" },
+  { value: "nsfw_minor", label: "음란물 · 청소년 보호 원칙 위반" },
+  { value: "spam", label: "스팸 · 도배 · 상업성 광고" },
+  { value: "other", label: "기타 운영 정책 위반" },
+] as const;
+
+export function ReportButton({
+  targetLabel,
+  targetType = "other",
+  targetId,
+  targetHandle,
+}: {
+  targetLabel: string;
+  targetType?: "team" | "pro" | "user" | "community" | "chat" | "other";
+  targetId?: string;
+  targetHandle?: string;
+}) {
+  const { showToast, blockUser } = useCosMeet();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] =
+    useState<(typeof REPORT_REASONS)[number]["value"]>("noshow_fraud");
+  const [details, setDetails] = useState("");
+  const [alsoBlock, setAlsoBlock] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          targetType,
+          targetId,
+          targetLabel,
+          reason,
+          details,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "신고 접수에 실패했습니다.");
+        return;
       }
-      className="inline-flex items-center gap-1 text-xs font-medium text-[var(--muted)] hover:text-[var(--accent)] transition-colors"
-    >
-      <Flag className="w-3.5 h-3.5" />
-      신고
-    </button>
+      if (alsoBlock && targetHandle) {
+        blockUser(targetHandle);
+      }
+      setOpen(false);
+      setDetails("");
+      setAlsoBlock(false);
+      showToast(
+        `'${targetLabel}' 신고가 비공개 접수되었습니다. 운영팀이 검토 후 조치합니다.`
+      );
+    } catch {
+      showToast("네트워크 오류로 신고를 접수하지 못했습니다.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="inline-flex items-center gap-1 text-xs font-medium text-[var(--muted)] hover:text-[var(--accent)] transition-colors"
+      >
+        <Flag className="w-3.5 h-3.5" />
+        신고
+      </button>
+
+      {open && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+          onClick={() => setOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-6 shadow-2xl text-left"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-[var(--ink)]">
+                  비공개 신고 접수
+                </h3>
+                <p className="text-xs text-[var(--sub)] mt-0.5 line-clamp-1">
+                  대상: {targetLabel}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="닫기"
+                onClick={() => setOpen(false)}
+                className="p-1 rounded-lg text-[var(--muted)] hover:text-[var(--ink)]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
+              <fieldset className="space-y-2">
+                <legend className="text-xs font-semibold text-[var(--ink)] mb-1">
+                  신고 사유 선택
+                </legend>
+                {REPORT_REASONS.map((item) => (
+                  <label
+                    key={item.value}
+                    className="flex items-center gap-2 text-xs sm:text-sm text-[var(--ink)] cursor-pointer"
+                  >
+                    <input
+                      type="radio"
+                      name="report-reason"
+                      value={item.value}
+                      checked={reason === item.value}
+                      onChange={() => setReason(item.value)}
+                      className="accent-[var(--accent)]"
+                    />
+                    {item.label}
+                  </label>
+                ))}
+              </fieldset>
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--ink)] mb-1">
+                  상세 내용 (선택)
+                </label>
+                <textarea
+                  rows={3}
+                  maxLength={2000}
+                  value={details}
+                  onChange={(e) => setDetails(e.target.value)}
+                  placeholder="발생 일시나 확인이 필요한 정황을 적어주시면 빠르게 검토합니다."
+                  className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-xs sm:text-sm"
+                />
+              </div>
+
+              {targetHandle && (
+                <label className="flex items-center gap-2 text-xs text-[var(--sub)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={alsoBlock}
+                    onChange={(e) => setAlsoBlock(e.target.checked)}
+                    className="accent-[var(--accent)]"
+                  />
+                  @{targetHandle} 계정도 함께 차단하기
+                </label>
+              )}
+
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="px-3.5 py-2 rounded-xl border border-[var(--line-strong)] text-xs font-semibold"
+                >
+                  취소
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-4 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold disabled:opacity-60"
+                >
+                  {submitting ? "접수 중..." : "신고 접수하기"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
