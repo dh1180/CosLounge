@@ -86,7 +86,7 @@ export default function TeamDetailPage({
   const openCount = post.slots.filter((s) => s.status === "open").length;
 
   return (
-    <div className="space-y-6">
+    <div className="team-detail space-y-6">
       <div className="flex items-center justify-between">
         <Link
           href="/team"
@@ -172,17 +172,17 @@ export default function TeamDetailPage({
 
             {/* Structured Slot Table (Crepe-style clean rows) */}
             <div className="cm-panel overflow-hidden">
-              <div className="px-6 py-4 border-b border-[var(--line)] flex items-center justify-between">
+              <div className="slots-heading px-6 py-4 border-b border-[var(--line)] flex items-center justify-between">
                 <div>
                   <h2 className="text-base font-bold text-[var(--ink)]">
-                    모집 슬롯 현황
+                    모집 현황
                   </h2>
                   <p className="text-xs text-[var(--sub)] mt-0.5">
                     {canManage ? "상태 변경을 누르면 공석 → 조율 중 → 확정 순서로 바뀝니다." : "공석에 지원하면 1:1 채팅방으로 지원서가 전달됩니다."}
                   </p>
                 </div>
                 <span className="tnum text-xs font-bold px-2.5 py-1 rounded-md bg-[var(--wash)] text-[var(--accent)]">
-                  남은 공석 {openCount} / {post.slots.length}
+                  공석 {openCount} / {post.slots.length}
                 </span>
               </div>
 

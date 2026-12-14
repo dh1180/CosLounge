@@ -38,6 +38,8 @@ const FEED_TABS: { key: "all" | CommunityBoardType; label: string }[] = [
 ];
 
 export default function CommunityPage() {
+  const [writing, setWriting] = useState(false);
+  const composer = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const {
@@ -148,6 +150,7 @@ export default function CommunityPage() {
       visibility: composerVisibility,
     });
 
+    setWriting(false);
     setComposerText("");
     setAttachedImages([]);
   };
@@ -168,10 +171,21 @@ export default function CommunityPage() {
 
   return (
     <div className="community-layout grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <h1 className="page-heading lg:col-span-12">커뮤니티</h1>
+      <div className="feed-head lg:col-span-12">
+        <h1 className="page-heading">커뮤니티</h1>
+        <button type="button" aria-controls="feed-composer" aria-expanded={writing}
+          onClick={() => {
+            if (!isLoggedIn) return setLoginModalOpen(true);
+            setWriting(!writing);
+            if (!writing) requestAnimationFrame(() => composer.current?.focus());
+          }}>
+          {writing ? <X size={16} /> : <Pencil size={15} />}
+          {writing ? "접기" : composerText || attachedImages.length ? "이어쓰기" : "글쓰기"}
+        </button>
+      </div>
       <section className="lg:col-span-8 cm-panel overflow-hidden">
         {/* Sticky Underline Feed Tabs */}
-        <div className="border-b border-[var(--line)] px-4 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+        <div className="feed-tabs border-b border-[var(--line)] px-4 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
           <div className="flex items-center gap-5">
             {FEED_TABS.map((tab) => {
               const active = boardFilter === tab.key;
@@ -180,6 +194,7 @@ export default function CommunityPage() {
                   key={tab.key}
                   type="button"
                   onClick={() => setBoardFilter(tab.key)}
+                  aria-pressed={active}
                   className={`py-4 text-[15px] border-b-2 transition-colors shrink-0 ${
                     active
                       ? "border-[var(--ink)] text-[var(--ink)] font-bold"
@@ -206,6 +221,7 @@ export default function CommunityPage() {
 
         {/* Inline X-Style Composer */}
         <form
+          id="feed-composer" data-writing={writing}
           onSubmit={handlePublish}
           className="p-4 sm:p-5 border-b border-[var(--line)] flex items-start gap-3"
         >
@@ -216,7 +232,7 @@ export default function CommunityPage() {
           />
 
           <div className="flex-1 min-w-0">
-            <textarea
+            <textarea ref={composer} aria-label="새 게시글"
               rows={2}
               value={composerText}
               onChange={(e) => setComposerText(e.target.value)}
@@ -263,7 +279,7 @@ export default function CommunityPage() {
             )}
 
             {/* Composer Toolbar */}
-            <div className="mt-3 pt-3 border-t border-[var(--line)] flex items-center justify-between gap-2 flex-wrap">
+            <div className="feed-tools mt-3 pt-3 border-t border-[var(--line)] flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <input
                   ref={fileInputRef}
@@ -285,7 +301,7 @@ export default function CommunityPage() {
                 </button>
 
                 <select
-                  value={composerBoard}
+                  aria-label="게시판 선택" value={composerBoard}
                   onChange={(e) =>
                     setComposerBoard(e.target.value as CommunityBoardType)
                   }
@@ -587,12 +603,13 @@ export default function CommunityPage() {
                       )}
 
                       {/* X-Style Action Bar */}
-                      <div className="mt-3 flex items-center justify-between max-w-md text-[var(--muted)]">
+                      <div className="feed-reactions mt-3 flex items-center justify-between max-w-md text-[var(--muted)]">
                         <button
                           type="button"
                           onClick={() =>
                             setOpenThreadId(isThreadOpen ? null : post.id)
                           }
+                          aria-label="댓글" aria-expanded={isThreadOpen}
                           className={`tnum inline-flex items-center gap-1.5 text-xs font-semibold hover:text-[var(--ink)] transition-colors ${
                             isThreadOpen ? "text-[var(--ink)]" : ""
                           }`}
@@ -603,6 +620,7 @@ export default function CommunityPage() {
 
                         <button
                           type="button"
+                          aria-label="리포스트" aria-pressed={!!post.repostedByMe}
                           onClick={() => toggleCommunityRepost(post.id)}
                           className={`tnum inline-flex items-center gap-1.5 text-xs font-semibold hover:text-[var(--accent)] transition-colors ${
                             post.repostedByMe ? "text-[var(--accent)]" : ""
@@ -614,6 +632,7 @@ export default function CommunityPage() {
 
                         <button
                           type="button"
+                          aria-label="좋아요" aria-pressed={!!post.likedByMe}
                           onClick={() => toggleCommunityLike(post.id)}
                           className={`tnum inline-flex items-center gap-1.5 text-xs font-semibold hover:text-[var(--accent)] transition-colors ${
                             post.likedByMe ? "text-[var(--accent)]" : ""

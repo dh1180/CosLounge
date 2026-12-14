@@ -158,14 +158,14 @@ function TeamBoardInner() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="team-board space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
         <div>
           <h1 className="text-2xl font-bold text-[var(--ink)] tracking-tight">
-            팀코 구인
+            팀코 모집
           </h1>
           <p className="text-sm text-[var(--sub)] mt-1">
-            함께할 캐릭터를 찾거나 모집표를 만들어 공유해 보세요.
+            함께할 팀을 찾고 빈자리에 지원해 보세요.
           </p>
         </div>
 
@@ -196,13 +196,13 @@ function TeamBoardInner() {
       </div>
 
       {/* Filter Bar */}
-      <div className="cm-panel p-4 space-y-3">
+      <div className="team-filters cm-panel p-4 space-y-3">
         <div className="flex flex-col sm:flex-row gap-2.5">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-[var(--muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              value={searchQuery}
+              aria-label="팀코 검색" value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="작품명 또는 캐릭터 이름 검색"
               className="w-full pl-10 pr-4 py-2 rounded-lg bg-[var(--quiet)] border border-transparent focus:border-[var(--ink)] focus:bg-[var(--surface)] text-sm focus:outline-none transition-colors"
@@ -210,7 +210,7 @@ function TeamBoardInner() {
           </div>
 
           <select
-            value={eventFilter}
+            aria-label="행사" value={eventFilter}
             onChange={(e) => setEventFilter(e.target.value)}
             className="px-3.5 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-sm font-medium text-[var(--ink)]"
           >
@@ -223,7 +223,7 @@ function TeamBoardInner() {
           </select>
 
           <select
-            value={purposeFilter}
+            aria-label="촬영 목적" value={purposeFilter}
             onChange={(e) => setPurposeFilter(e.target.value)}
             className="px-3.5 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-sm font-medium text-[var(--ink)]"
           >
@@ -246,7 +246,7 @@ function TeamBoardInner() {
               onChange={(e) => setOnlyOpenSlots(e.target.checked)}
               className="w-4 h-4 rounded accent-[var(--accent)]"
             />
-            공석이 남은 팀코만 보기
+            모집 중만 보기
           </label>
           {view.switcher}
         </div>
@@ -271,7 +271,7 @@ function TeamBoardInner() {
 
       {/* Create Team Post Modal */}
       {createOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto">
+        <div className="team-compose fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto">
           <div className="w-full max-w-2xl rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-7 shadow-2xl my-8 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h3 className="text-xl font-bold text-[var(--ink)]">
@@ -279,6 +279,7 @@ function TeamBoardInner() {
               </h3>
               <button
                 onClick={() => setCreateOpen(false)}
+                aria-label="작성 창 닫기"
                 className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)]"
               >
                 <X className="w-5 h-5" />
@@ -358,7 +359,7 @@ function TeamBoardInner() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="slot-options grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
                   <label className="block text-sm font-semibold mb-1.5">
                     구분
@@ -470,10 +471,10 @@ function TeamBoardInner() {
                 </div>
                 <div className="space-y-2">
                   {draftSlots.map((slot, idx) => (
-                    <div key={idx} className="flex items-center gap-2">
+                    <div key={idx} className="slot-editor flex items-center gap-2">
                       <input
                         type="text"
-                        value={slot.characterName}
+                        aria-label={`${idx + 1}번 캐릭터 또는 역할`} value={slot.characterName}
                         onChange={(e) =>
                           setDraftSlots((prev) =>
                             prev.map((item, i) =>
@@ -488,7 +489,7 @@ function TeamBoardInner() {
                         required
                       />
                       <select
-                        value={slot.roleType}
+                        aria-label={`${idx + 1}번 역할 종류`} value={slot.roleType}
                         onChange={(e) =>
                           setDraftSlots((prev) =>
                             prev.map((item, i) =>
@@ -508,7 +509,7 @@ function TeamBoardInner() {
                         <option value="supporter">서포터</option>
                       </select>
                       <select
-                        value={slot.status}
+                        aria-label={`${idx + 1}번 모집 상태`} value={slot.status}
                         onChange={(e) =>
                           setDraftSlots((prev) =>
                             prev.map((item, i) =>

@@ -46,6 +46,7 @@ export default function EventsHubPage() {
     proProfiles,
     showToast,
   } = useCosMeet();
+  const [expanded, setExpanded] = useState<string[]>([]);
   const [regionFilter, setRegionFilter] = useState<string>("all");
 
   const regions = Array.from(new Set(events.map((e) => e.region)));
@@ -71,14 +72,14 @@ export default function EventsHubPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="event-board space-y-6">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
         <div>
           <h1 className="text-2xl font-bold text-[var(--ink)] tracking-tight">
             공식 행사 일정
           </h1>
           <p className="text-sm text-[var(--sub)] mt-1">
-            행사별 장소와 참가 안내, 모집 중인 팀과 작업자를 확인하세요.
+            행사별 일정과 모집 중인 팀을 확인하세요.
           </p>
         </div>
 
@@ -94,7 +95,7 @@ export default function EventsHubPage() {
                 isSyncingEvents ? "animate-spin" : ""
               }`}
             />
-            공식 일정 동기화
+            일정 새로고침
           </button>
           <Link
             href="/partner"
@@ -208,8 +209,12 @@ export default function EventsHubPage() {
                 </a>
               </div>
 
-              {/* Flat Key-Value Info Strip (Zero Card-ception) */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-[var(--line)] text-[13.5px]">
+              <div className="guide-disclosure">
+                <button type="button" aria-expanded={expanded.includes(ev.id)} aria-controls={"guide-" + ev.id}
+                  onClick={() => setExpanded(prev => prev.includes(ev.id) ? prev.filter(id => id !== ev.id) : [...prev, ev.id])}>
+                  예매 · 탈의실 · 촬영 안내
+                </button>
+              <div id={"guide-" + ev.id} className="event-guide grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-[var(--line)] text-[13.5px]">
                 <div className="flex items-start gap-2.5">
                   <Ticket className="w-4 h-4 text-[var(--muted)] shrink-0 mt-0.5" />
                   <div>
@@ -230,8 +235,10 @@ export default function EventsHubPage() {
                 </div>
               </div>
 
+              </div>
+
               {/* Footer Actions */}
-              <div className="pt-4 border-t border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="event-footer pt-4 border-t border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="tnum flex items-center gap-3 text-[13px] font-semibold">
                   <span className="text-[var(--ink)]">
                     모집 팀코{" "}
@@ -242,12 +249,12 @@ export default function EventsHubPage() {
                   </span>
                   <span className="text-[var(--line-strong)]">·</span>
                   <span className="text-[var(--sub)]">
-                    예약 가능 작업자 {proCount}명
+                    작업자 {proCount}명
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2 flex-wrap">
-                  <SaveButton item={"event:" + ev.id} title={ev.title} />
+                <div className="event-buttons flex items-center gap-2 flex-wrap">
+                  <SaveButton item={"event:" + ev.id} title={ev.title} compact />
                   <button type="button" className="save-button" onClick={() => downloadEvent(ev)}
                     title="캘린더에 추가할 .ics 파일 다운로드">
                     <CalendarPlus size={17} /> 일정 받기
@@ -264,7 +271,7 @@ export default function EventsHubPage() {
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--line)] hover:bg-[var(--quiet)] text-xs font-semibold text-[var(--sub)] hover:text-[var(--ink)] transition-colors"
                   >
                     <Copy className="w-3.5 h-3.5" />
-                    X 홍보 문구
+                    X 문구 복사
                   </button>
                   <Link
                     href={`/pro/${category}?event=${encodeURIComponent(ev.id)}`}

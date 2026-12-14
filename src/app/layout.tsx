@@ -20,6 +20,8 @@ const GA_ID = process.env.NEXT_PUBLIC_GA_ID || "G-G83J4LLRFF";
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#fafafa" },
     { media: "(prefers-color-scheme: dark)", color: "#0d0f14" },

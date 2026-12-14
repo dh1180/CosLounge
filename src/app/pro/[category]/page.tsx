@@ -145,12 +145,12 @@ function ProCategoryInner({ category }: { category: string }) {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="pro-board space-y-6">
       <nav className="pro-nav" aria-label="작업 분야">
         {ALL_PRO_KEYS.map(({ key, icon }) => (
           <Link key={key} href={`/pro/${key}${eventFilter === "all" ? "" : "?event=" + encodeURIComponent(eventFilter)}`}
             aria-current={key === validCategory ? "page" : undefined}>
-            {icon} {PRO_CATEGORY_META[key].shortLabel}
+            {icon} {key === "craft" ? "의상·소품" : PRO_CATEGORY_META[key].shortLabel}
           </Link>
         ))}
         <Link href="/partner">작업자 등록</Link>
@@ -159,6 +159,7 @@ function ProCategoryInner({ category }: { category: string }) {
       {/* Header & Sub-tab Switcher */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
         <div>
+          <Link className="pro-signup" href="/partner">작업자 등록</Link>
           <h1 className="page-heading">
             {meta.label}
           </h1>
@@ -192,7 +193,7 @@ function ProCategoryInner({ category }: { category: string }) {
       </div>
 
       {/* Event Schedule Filter */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="pro-events flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
           <button
             type="button"
@@ -266,11 +267,11 @@ function ProCategoryInner({ category }: { category: string }) {
               return (
                 <article
                   key={pro.id} id={pro.id}
-                  className="cm-panel overflow-hidden"
+                  className="pro-entry cm-panel overflow-hidden"
                 >
                   <div className="grid grid-cols-1 lg:grid-cols-12">
                     {/* Left Visual Cover + Schedule Info */}
-                    <div className="lg:col-span-5 border-b lg:border-b-0 lg:border-r border-[var(--line)] flex flex-col">
+                    <div className="pro-visual lg:col-span-5 border-b lg:border-b-0 lg:border-r border-[var(--line)] flex flex-col">
                       <div className="relative aspect-[4/3] bg-[var(--quiet)] overflow-hidden">
                         {pro.coverImage && (
                           <Image
@@ -314,9 +315,9 @@ function ProCategoryInner({ category }: { category: string }) {
                     </div>
 
                     {/* Right Structured Detail & Artmug-style Price Table */}
-                    <div className="lg:col-span-7 p-6 flex flex-col justify-between gap-5">
+                    <div className="pro-details lg:col-span-7 p-6 flex flex-col justify-between gap-5">
                       <div>
-                        <div className="flex items-start justify-between gap-4">
+                        <div className="pro-heading flex items-start justify-between gap-4">
                           <div className="space-y-1.5">
                             <div className="flex flex-wrap gap-1.5 text-xs text-[var(--sub)]">
                               {pro.styleTags.map((tag) => (
@@ -347,7 +348,7 @@ function ProCategoryInner({ category }: { category: string }) {
                         </p>
 
                         {/* Structured Option / Price Table */}
-                        <div className="mt-5 rounded-xl border border-[var(--line)] divide-y divide-[var(--line)]">
+                        <div className="price-table mt-5 rounded-xl border border-[var(--line)] divide-y divide-[var(--line)]">
                           {pro.priceItems.map((item, idx) => (
                             <div
                               key={idx}

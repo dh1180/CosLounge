@@ -83,7 +83,7 @@ export default function AccountPromoPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="promo-board space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
         <div>
           <h1 className="text-2xl font-bold text-[var(--ink)] tracking-tight">
@@ -107,7 +107,7 @@ export default function AccountPromoPage() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] hover:bg-[var(--quiet)] text-[13.5px] font-semibold text-[var(--ink)] transition-colors"
           >
             <ClipboardPaste className="w-4 h-4 text-[var(--accent)]" />
-            X 트친소 불러오기
+            X 글 불러오기
           </button>
           {currentUser && (
             <>
@@ -117,7 +117,7 @@ export default function AccountPromoPage() {
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--quiet)] text-[13.5px] font-semibold text-[var(--sub)] hover:text-[var(--ink)] transition-colors"
               >
                 <Copy className="w-3.5 h-3.5" />
-                /@{currentUser.handle}
+                내 링크 복사
               </button>
               <button
                 type="button"
@@ -125,7 +125,7 @@ export default function AccountPromoPage() {
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-[13.5px] font-semibold transition-colors"
               >
                 <ArrowUpCircle className="w-4 h-4" />
-                상단 끌올
+                끌어올리기
               </button>
             </>
           )}
@@ -133,7 +133,7 @@ export default function AccountPromoPage() {
       </div>
 
       {/* Filters */}
-      <div className="cm-panel p-4">
+      <div className="promo-filters cm-panel p-4">
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
           <div className="relative sm:col-span-2">
             <Search className="w-4 h-4 text-[var(--muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -147,7 +147,7 @@ export default function AccountPromoPage() {
           </div>
 
           <select
-            value={roleFilter}
+            aria-label="역할" value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
             className="px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-sm font-medium text-[var(--ink)]"
           >
@@ -155,28 +155,28 @@ export default function AccountPromoPage() {
             <option value="cosplayer">코스어</option>
             <option value="makeup">메쿠사</option>
             <option value="photo">사진사</option>
-            <option value="wig">가발 세팅사</option>
-            <option value="craft">의상·소품 수주사</option>
+            <option value="wig">가발 세팅</option>
+            <option value="craft">의상·소품</option>
           </select>
 
           <div className="grid grid-cols-2 gap-2">
             <select
-              value={styleFilter}
+              aria-label="성향" value={styleFilter}
               onChange={(e) => setStyleFilter(e.target.value)}
               className="px-2.5 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-sm font-medium text-[var(--ink)]"
             >
-              <option value="all">성향 전체</option>
+              <option value="all">성향</option>
               <option value="즐코 위주">즐코</option>
               <option value="즐코·퀄코 밸런스">밸런스</option>
               <option value="퀄코·싱크 중심">퀄코</option>
             </select>
 
             <select
-              value={ageFilter}
+              aria-label="연령" value={ageFilter}
               onChange={(e) => setAgeFilter(e.target.value)}
               className="px-2.5 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-sm font-medium text-[var(--ink)]"
             >
-              <option value="all">연령 전체</option>
+              <option value="all">연령</option>
               <option value="adult">성인</option>
               <option value="minor">학생</option>
             </select>

@@ -112,7 +112,7 @@ function SettingsInner() {
   };
 
   return (
-    <div className="max-w-2xl mx-auto py-8 space-y-6">
+    <div className="account-settings max-w-2xl mx-auto py-8 space-y-6">
       <header className="border-b border-[var(--line)] pb-5 flex items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-[var(--ink)] tracking-tight">
@@ -122,9 +122,7 @@ function SettingsInner() {
             공개 범위, 차단 목록, 데이터 백업 및 계정 관리를 한곳에서 설정합니다.
           </p>
         </div>
-        <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--quiet)] text-[var(--sub)] shrink-0">
-          {backendMode === "supabase" ? "실서비스 연동" : "로컬 프리뷰 모드"}
-        </span>
+        {backendMode === "demo" && <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--quiet)] text-[var(--sub)] shrink-0">체험 모드</span>}
       </header>
 
       {/* 1. Profile Visibility */}
