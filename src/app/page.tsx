@@ -9,6 +9,7 @@ import {
   ArrowRight, CalendarDays, Camera, ChevronLeft, ChevronRight,
   Hammer, MapPin, Scissors, Search, Sparkles,
 } from "lucide-react";
+import { eventListings } from "@/lib/event-listings";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { PRO_CATEGORY_META, type CosEvent } from "@/lib/types";
 import { useTeamView } from "@/components/TeamView";
@@ -27,7 +28,7 @@ const sceneByEvent: Record<string, string> = {
 
 function Spotlight({ events, onPick }: { events: CosEvent[]; onPick: (id: string, teams: boolean) => void }) {
   const [position, setPosition] = useState(0);
-  const { teamPosts, proProfiles } = useCosMeet();
+  const { teamPosts, proProfiles, isBlocked, isLoggedIn } = useCosMeet();
   if (!events.length) return null;
   const index = position % events.length;
   const event = events[index];
@@ -35,8 +36,9 @@ function Spotlight({ events, onPick }: { events: CosEvent[]; onPick: (id: string
   const theme = edition && event.title.match(/\(([^()]+)\)$/)?.[1];
   const name = edition ? event.title.slice(edition.length).split(" (")[0].trim() : event.title;
   const scene = sceneByEvent[event.id] ?? scenes[index % scenes.length];
-  const hasTeams = teamPosts.some((p) => p.eventId === event.id && p.slots.some((s) => s.status === "open"));
-  const hasPros = proProfiles.some((p) => p.availableEventIds.includes(event.id));
+  const { teamCount, proCount } = eventListings(event.id, teamPosts, proProfiles, isLoggedIn, isBlocked);
+  const hasTeams = teamCount > 0;
+  const hasPros = proCount > 0;
 
   return (
     <section className="spotlight" data-art={scene} aria-label="주요 행사">
@@ -133,6 +135,8 @@ export default function HomePage() {
 
   const isTeams = board === "teams";
   const count = isTeams ? filteredTeams.length : filteredPros.length;
+  const firstCategory = filteredPros.find(pro => isLoggedIn || pro.visibility === "public")?.category ?? "makeup";
+  const boardPath = isTeams ? "/team" : "/pro/" + firstCategory;
 
   function showEvent(id: string, teams: boolean) {
     setSelectedEventId(id);
@@ -178,7 +182,7 @@ export default function HomePage() {
             <option value="all">모든 행사</option>
             {events.map((ev) => <option key={ev.id} value={ev.id}>{ev.shortName} · {ev.dateLabel}</option>)}
           </select>
-          <Link href={(isTeams ? "/team" : "/pro/makeup") + (activeEvent ? "?event=" + encodeURIComponent(activeEvent.id) : "")}>
+          <Link href={boardPath + (activeEvent ? "?event=" + encodeURIComponent(activeEvent.id) + (isTeams ? "&open=1" : "") : "")}>
             {isTeams ? "팀코 게시판" : "직군별 보기"} <ChevronRight size={16} />
           </Link>
         </div>

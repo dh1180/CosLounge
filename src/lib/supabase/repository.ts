@@ -24,8 +24,8 @@ export interface ProductionSnapshot {
   clientRequests: ClientRequest[];
   communityPosts: CommunityPost[];
   chatRooms: ChatRoom[];
-  saved: string[];
-  blockedHandles: string[];
+  saved: string[] | null;
+  blockedHandles: string[] | null;
 }
 
 function formatShortTime(iso?: string | null): string {
@@ -400,8 +400,8 @@ export async function fetchProductionSnapshot(
     };
   });
 
-  const saved = (savedRes.data ?? []).map((s) => s.item_key);
-  const blockedHandles = (blocksRes.data ?? [])
+  const saved = savedRes.error ? null : (savedRes.data ?? []).map((s) => s.item_key);
+  const blockedHandles = blocksRes.error ? null : (blocksRes.data ?? [])
     .map((b) => userIdToHandle.get(b.blocked_id)?.toLowerCase())
     .filter((h): h is string => Boolean(h));
 

@@ -56,6 +56,7 @@ export interface CosUser {
 }
 
 export interface CosEvent {
+  fromSnapshot?: boolean;
   id: string;
   title: string;
   shortName: string;

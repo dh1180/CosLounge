@@ -19,10 +19,29 @@ type Entry = {
 
 export default function SavedPage() {
   const { saved, teamPosts, proProfiles, communityPosts, events, getUserByHandle,
-    isLoggedIn, setLoginModalOpen } = useCosMeet();
+    backendMode, isHydrating, isLoggedIn, isBlocked, setLoginModalOpen } = useCosMeet();
   const [tab, setTab] = useState<Kind>("all");
+  const account = backendMode === "supabase";
+  if (account && (isHydrating || !isLoggedIn)) {
+    return (
+      <section className="shelf">
+        <h1 className="page-heading">보관함</h1>
+        {isHydrating ? <p role="status">보관함을 불러오고 있어요.</p> : (
+          <div className="empty-results">
+            <p>로그인하면 저장한 항목을 다른 기기에서도 볼 수 있어요.</p>
+            <button type="button" className="save-button" onClick={() => setLoginModalOpen(true)}>로그인</button>
+          </div>
+        )}
+      </section>
+    );
+  }
+  const hidden = new Set<string>();
   const entries = new Map<string, Entry>();
   for (const team of teamPosts) {
+    if (isBlocked(team.authorHandle)) {
+      hidden.add("team:" + team.id);
+      continue;
+    }
     if (!isLoggedIn && team.visibility === "members_only") continue;
     const count = team.slots.filter(s => s.status === "open").length;
     entries.set("team:" + team.id, {
@@ -32,6 +51,10 @@ export default function SavedPage() {
     });
   }
   for (const pro of proProfiles) {
+    if (isBlocked(pro.userHandle)) {
+      hidden.add("pro:" + pro.id);
+      continue;
+    }
     if (!isLoggedIn && pro.visibility === "members_only") continue;
     entries.set("pro:" + pro.id, {
       title: pro.title,
@@ -41,26 +64,31 @@ export default function SavedPage() {
   }
   for (const event of events) {
     entries.set("event:" + event.id, {
-      title: event.title, info: event.dateLabel + " · " + event.venue,
+      title: event.title, info: event.startDate.slice(0, 4) + "." + event.dateLabel + " · " + event.venue,
       href: "/events#" + event.id, event,
     });
   }
   for (const post of communityPosts) {
+    if (isBlocked(post.authorHandle)) {
+      hidden.add("post:" + post.id);
+      continue;
+    }
     if (!isLoggedIn && post.visibility === "members_only") continue;
     entries.set("post:" + post.id, {
-      title: post.title, info: "@" + post.authorHandle + " · 댓글 " + post.comments.length,
+      title: post.title, info: "@" + post.authorHandle + " · 댓글 " + post.comments.filter(c => !isBlocked(c.authorHandle)).length,
       href: "/community#" + post.id,
     });
   }
-  const items = saved.filter(key => tab === "all" || key.startsWith(tab + ":"));
+  const visible = saved.filter(key => !hidden.has(key));
+  const items = visible.filter(key => tab === "all" || key.startsWith(tab + ":"));
   return (
     <section className="shelf">
       <h1 className="page-heading">보관함</h1>
-      <p>이 브라우저에 저장한 항목을 최근 저장한 순서로 보여드려요.</p>
+      <p>{account ? "내 계정" : "이 브라우저"}에 저장한 항목을 최근 저장한 순서로 보여드려요.</p>
       <div className="shelf-tabs" aria-label="보관함 분류">
         {(Object.keys(tabs) as Kind[]).map(key => (
           <button key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>
-            {tabs[key]} {key === "all" ? saved.length : saved.filter(s => s.startsWith(key + ":")).length}
+            {tabs[key]} {key === "all" ? visible.length : visible.filter(s => s.startsWith(key + ":")).length}
           </button>
         ))}
       </div>

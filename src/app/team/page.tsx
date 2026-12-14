@@ -68,7 +68,7 @@ function TeamBoardInner() {
 
   const [eventFilter, setEventFilter] = useState<string>(initialEvent);
   const [purposeFilter, setPurposeFilter] = useState<string>("all");
-  const [onlyOpenSlots, setOnlyOpenSlots] = useState<boolean>(false);
+  const [onlyOpenSlots, setOnlyOpenSlots] = useState<boolean>(searchParams.get("open") === "1");
   const [searchQuery, setSearchQuery] = useState<string>(searchParams.get("q") || "");
   const [quickImportOpen, setQuickImportOpen] = useState<boolean>(false);
 

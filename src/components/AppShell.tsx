@@ -38,12 +38,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     darkMode,
     toggleDarkMode,
     chatRooms,
+    isBlocked,
     applicationTarget,
     closeApplicationModal,
     submitApplication,
     toast,
     storageFailed,
   } = useCosMeet();
+
+  const visibleChatCount = chatRooms.filter(room => !isBlocked(room.partnerHandle)).length;
 
   const handleApplicationSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -140,9 +143,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               aria-current={pathname === "/saved" ? "page" : undefined} className="saved-link">
               <Bookmark size={21} fill={pathname === "/saved" ? "currentColor" : "none"} />
             </Link>
-            <Link href="/chat" aria-label={`채팅 ${chatRooms.length}개`} className="chat-link">
+            <Link href="/chat" aria-label={`채팅 ${visibleChatCount}개`} className="chat-link">
               <MessageCircle size={22} />
-              {chatRooms.length > 0 && <b>{chatRooms.length}</b>}
+              {visibleChatCount > 0 && <b>{visibleChatCount}</b>}
             </Link>
             {isLoggedIn && currentUser ? (
               <div className="site-user">

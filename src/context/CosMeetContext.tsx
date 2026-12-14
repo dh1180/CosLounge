@@ -2,6 +2,7 @@
 
 import { upcoming, koreaDate } from "@/lib/events-data";
 import { useBrowserState } from "./useBrowserState";
+import { persistBlock, persistSavedItem } from "@/lib/supabase/preferences";
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import {
   INITIAL_CHAT_ROOMS,
@@ -66,7 +67,7 @@ interface CosMeetContextValue {
   toggleSaved: (key: string) => void;
   blockedHandles: string[];
   isBlocked: (handle?: string) => boolean;
-  blockUser: (handle: string) => void;
+  blockUser: (handle: string) => Promise<boolean>;
   unblockUser: (handle: string) => void;
   resetDemoSession: () => void;
 
@@ -307,6 +308,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     "sessionStorage",
     !isLiveBackend
   );
+  const preferences = useRef({ uid: null as string | null, revision: 0, blockRevision: 0, pending: new Set<string>() });
   const [authUserId, setAuthUserId] = useState<string | null>(null);
   const [isHydrating, setIsHydrating] = useState<boolean>(isLiveBackend);
   const [isLoginModalOpen, setLoginModalOpen] = useState(false);
@@ -409,6 +411,19 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     }, 3200);
   };
 
+  // Supabase query builders are lazy. Optimistic updates must still await the write.
+  const syncChange = async (label: string, query: PromiseLike<{ error: unknown }>) => {
+    const session = preferences.current;
+    try {
+      const { error } = await query;
+      if (error) throw error;
+    } catch {
+      if (session === preferences.current) {
+        showToast(`${label} 변경 사항이 서버에 저장되지 않았어요. 새로고침 후 다시 시도해 주세요.`);
+      }
+    }
+  };
+
   // Production Supabase auth & live snapshot hydration
   useEffect(() => {
     if (!isLiveBackend) return;
@@ -417,10 +432,20 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
 
     let cancelled = false;
 
+    let request = 0;
     const hydrate = async (uid: string | null) => {
+      const current = ++request;
+      if (uid !== preferences.current.uid) {
+        preferences.current = { uid, revision: 0, blockRevision: 0, pending: new Set() };
+        setSaved(EMPTY_STRINGS);
+        setBlockedHandles(EMPTY_STRINGS);
+        setIsHydrating(true);
+      }
+      setAuthUserId(uid);
+      const { revision, blockRevision } = preferences.current;
       try {
         const snapshot = await fetchProductionSnapshot(supabase, uid);
-        if (cancelled || !snapshot) return;
+        if (cancelled || current !== request || !snapshot) return;
         setUsers(snapshot.users);
         setTeamPosts(snapshot.teamPosts);
         setProProfiles(snapshot.proProfiles);
@@ -428,29 +453,27 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
         setCommunityPosts(snapshot.communityPosts);
         setChatRooms(snapshot.chatRooms);
         if (uid) {
-          setSaved(snapshot.saved);
-          setBlockedHandles(snapshot.blockedHandles);
+          // A refresh started before a completed save must not undo that save.
+          if (snapshot.saved && revision === preferences.current.revision) setSaved(snapshot.saved);
+          if (snapshot.blockedHandles && blockRevision === preferences.current.blockRevision) {
+            setBlockedHandles(snapshot.blockedHandles);
+          }
         } else {
           setSaved(EMPTY_STRINGS);
           setBlockedHandles(EMPTY_STRINGS);
         }
       } finally {
-        if (!cancelled) setIsHydrating(false);
+        if (!cancelled && current === request) setIsHydrating(false);
       }
     };
 
     supabase.auth.getUser().then(({ data }) => {
-      if (cancelled) return;
-      const uid = data.user?.id ?? null;
-      setAuthUserId(uid);
-      void hydrate(uid);
+      if (!cancelled && request === 0) void hydrate(data.user?.id ?? null);
     });
 
     const { data: authSub } = supabase.auth.onAuthStateChange((_event, session) => {
       if (cancelled) return;
-      const uid = session?.user?.id ?? null;
-      setAuthUserId(uid);
-      void hydrate(uid);
+      void hydrate(session?.user?.id ?? null);
     });
 
     return () => {
@@ -728,43 +751,39 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     return blockedHandles.includes(handle.replace(/^@/, "").toLowerCase());
   };
 
-  const blockUser = (handle: string) => {
+  const changeBlock = async (handle: string, blocked: boolean) => {
     const normalized = handle.replace(/^@/, "").toLowerCase();
-    if (!normalized || normalized === currentUser?.handle.toLowerCase()) return;
-    setBlockedHandles((prev) =>
-      prev.includes(normalized) ? prev : [normalized, ...prev]
-    );
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      const targetUser = users.find(
-        (u) => u.handle.toLowerCase() === normalized
-      );
-      if (supabase && targetUser) {
-        void supabase
-          .from("user_blocks")
-          .upsert({ blocker_id: authUserId, blocked_id: targetUser.id });
+    if (!normalized || normalized === currentUser?.handle.toLowerCase()) return false;
+    if (isLiveBackend) {
+      const session = preferences.current;
+      const key = "block:" + normalized;
+      const client = getBrowserSupabaseClient();
+      const target = users.find((u) => u.handle.toLowerCase() === normalized);
+      if (!client || !target || !authUserId || session.uid !== authUserId || isHydrating) return false;
+      if (session.pending.has(key)) return false;
+      session.pending.add(key);
+      try {
+        await persistBlock(client, authUserId, target.id, blocked);
+        if (session !== preferences.current) return false;
+        session.blockRevision++;
+      } catch {
+        return false;
+      } finally {
+        session.pending.delete(key);
       }
     }
-    showToast(`@${normalized}님을 차단했습니다. 설정에서 언제든 해제할 수 있어요.`);
+
+    setBlockedHandles((prev) => {
+      const others = prev.filter((item) => item !== normalized);
+      return blocked ? [normalized, ...others] : others;
+    });
+    return true;
   };
 
-  const unblockUser = (handle: string) => {
-    const normalized = handle.replace(/^@/, "").toLowerCase();
-    setBlockedHandles((prev) => prev.filter((item) => item !== normalized));
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      const targetUser = users.find(
-        (u) => u.handle.toLowerCase() === normalized
-      );
-      if (supabase && targetUser) {
-        void supabase
-          .from("user_blocks")
-          .delete()
-          .eq("blocker_id", authUserId)
-          .eq("blocked_id", targetUser.id);
-      }
-    }
-    showToast(`@${normalized}님 차단을 해제했습니다.`);
+  const blockUser = (handle: string) => changeBlock(handle, true);
+  const unblockUser = async (handle: string) => {
+    const ok = await changeBlock(handle, false);
+    showToast(ok ? `@${handle}님 차단을 해제했습니다.` : "차단을 해제하지 못했어요. 다시 시도해 주세요.");
   };
 
   const resetDemoSession = () => {
@@ -824,13 +843,13 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     if (isLiveBackend) {
       const supabase = getBrowserSupabaseClient();
       if (supabase) {
-        void supabase
+        void syncChange("모집 상태", supabase
           .from("team_slots")
           .update({
             status: nextStatus,
             ...(nextStatus !== "filled" ? { matched_handle: null } : {}),
           })
-          .eq("id", slotId);
+          .eq("id", slotId));
       }
     }
 
@@ -1747,7 +1766,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     if (isLiveBackend && authUserId) {
       const supabase = getBrowserSupabaseClient();
       if (supabase) {
-        void supabase.from("client_requests").insert({
+        void syncChange("구인글", supabase.from("client_requests").insert({
           id: newId,
           author_id: authUserId,
           category: input.category,
@@ -1758,7 +1777,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
           region: input.region,
           budget_text: input.budgetText,
           description: input.description,
-        });
+        }));
       }
     }
 
@@ -1798,11 +1817,11 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
         if (patch.eventId !== undefined)
           dbPatch.event_slug = patch.eventId || null;
 
-        void supabase
+        void syncChange("구인글", supabase
           .from("client_requests")
           .update(dbPatch)
           .eq("id", reqId)
-          .eq("author_id", authUserId);
+          .eq("author_id", authUserId));
       }
     }
 
@@ -1832,11 +1851,11 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     if (isLiveBackend && authUserId) {
       const supabase = getBrowserSupabaseClient();
       if (supabase) {
-        void supabase
+        void syncChange("구인글", supabase
           .from("client_requests")
           .delete()
           .eq("id", reqId)
-          .eq("author_id", authUserId);
+          .eq("author_id", authUserId));
       }
     }
 
@@ -1935,7 +1954,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     if (isLiveBackend && authUserId) {
       const supabase = getBrowserSupabaseClient();
       if (supabase) {
-        void supabase
+        void syncChange("커뮤니티 글", supabase
           .from("community_posts")
           .update({
             board: patch.board,
@@ -1945,7 +1964,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
             visibility: patch.visibility,
           })
           .eq("id", postId)
-          .eq("author_id", authUserId);
+          .eq("author_id", authUserId));
       }
     }
 
@@ -1969,11 +1988,11 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     if (isLiveBackend && authUserId) {
       const supabase = getBrowserSupabaseClient();
       if (supabase) {
-        void supabase
+        void syncChange("커뮤니티 글", supabase
           .from("community_posts")
           .delete()
           .eq("id", postId)
-          .eq("author_id", authUserId);
+          .eq("author_id", authUserId));
       }
     }
 
@@ -1998,15 +2017,15 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       const supabase = getBrowserSupabaseClient();
       if (supabase) {
         if (nextLiked) {
-          void supabase
+          void syncChange("좋아요", supabase
             .from("community_likes")
-            .upsert({ post_id: postId, user_id: authUserId });
+            .upsert({ post_id: postId, user_id: authUserId }, { ignoreDuplicates: true }));
         } else {
-          void supabase
+          void syncChange("좋아요", supabase
             .from("community_likes")
             .delete()
             .eq("post_id", postId)
-            .eq("user_id", authUserId);
+            .eq("user_id", authUserId));
         }
       }
     }
@@ -2031,43 +2050,46 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       const supabase = getBrowserSupabaseClient();
       if (supabase) {
         if (nextReposted) {
-          void supabase
+          void syncChange("리포스트", supabase
             .from("community_reposts")
-            .upsert({ post_id: postId, user_id: authUserId });
+            .upsert({ post_id: postId, user_id: authUserId }, { ignoreDuplicates: true }));
         } else {
-          void supabase
+          void syncChange("리포스트", supabase
             .from("community_reposts")
             .delete()
             .eq("post_id", postId)
-            .eq("user_id", authUserId);
+            .eq("user_id", authUserId));
         }
       }
     }
   };
 
-  const toggleSaved = (key: string) => {
+  const toggleSaved = async (key: string) => {
     const removing = saved.includes(key);
-    setSaved((prev) =>
-      removing ? prev.filter((item) => item !== key) : [key, ...prev]
-    );
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        if (removing) {
-          void supabase
-            .from("saved_items")
-            .delete()
-            .eq("user_id", authUserId)
-            .eq("item_key", key);
-        } else {
-          void supabase
-            .from("saved_items")
-            .upsert({ user_id: authUserId, item_key: key });
-        }
+    if (isLiveBackend) {
+      if (isHydrating) return showToast("보관함을 불러오는 중이에요. 잠시 후 다시 시도해 주세요.");
+      if (!authUserId) return setLoginModalOpen(true);
+      const session = preferences.current;
+      if (session.uid !== authUserId || session.pending.has(key)) return;
+      session.pending.add(key);
+      try {
+        const client = getBrowserSupabaseClient();
+        if (!client) throw new Error("Missing Supabase client");
+        await persistSavedItem(client, authUserId, key, removing);
+        if (session !== preferences.current) return;
+        session.revision++;
+      } catch {
+        if (session === preferences.current) showToast("보관함을 변경하지 못했어요. 다시 시도해 주세요.");
+        return;
+      } finally {
+        session.pending.delete(key);
       }
     }
 
+    setSaved((prev) => {
+      const others = prev.filter((item) => item !== key);
+      return removing ? others : [key, ...others];
+    });
     showToast(removing ? "보관함에서 뺐어요." : "보관함에 저장했어요.");
   };
 
@@ -2157,11 +2179,11 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     if (isLiveBackend && authUserId && targetPhotoId) {
       const supabase = getBrowserSupabaseClient();
       if (supabase) {
-        void supabase
+        void syncChange("포트폴리오", supabase
           .from("user_portfolio_photos")
           .delete()
           .eq("id", targetPhotoId)
-          .eq("user_id", authUserId);
+          .eq("user_id", authUserId));
       }
     }
 
@@ -2195,7 +2217,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     if (isLiveBackend && authUserId) {
       const supabase = getBrowserSupabaseClient();
       if (supabase) {
-        void supabase
+        void syncChange("포트폴리오", supabase
           .from("user_portfolio_photos")
           .update({
             title: patch.title,
@@ -2203,7 +2225,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
             caption: patch.caption,
           })
           .eq("id", photoId)
-          .eq("user_id", authUserId);
+          .eq("user_id", authUserId));
       }
     }
 
@@ -2267,11 +2289,11 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     if (isLiveBackend && authUserId) {
       const supabase = getBrowserSupabaseClient();
       if (supabase) {
-        void supabase
+        void syncChange("댓글", supabase
           .from("community_comments")
           .delete()
           .eq("id", commentId)
-          .eq("author_id", authUserId);
+          .eq("author_id", authUserId));
       }
     }
 
@@ -2309,12 +2331,12 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     if (isLiveBackend && authUserId) {
       const supabase = getBrowserSupabaseClient();
       if (supabase) {
-        void supabase.from("community_comments").insert({
+        void syncChange("댓글", supabase.from("community_comments").insert({
           id: commentId,
           post_id: postId,
           author_id: authUserId,
           body,
-        });
+        }));
       }
     }
   };
@@ -2334,30 +2356,38 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     if (isLiveBackend && authUserId) {
       const supabase = getBrowserSupabaseClient();
       if (supabase) {
-        void supabase
+        void syncChange("코스친소 끌올", supabase
           .from("users")
           .update({ bumped_at: new Date().toISOString() })
-          .eq("id", authUserId);
+          .eq("id", authUserId));
       }
     }
 
     showToast("내 계정 홍보(코스친소) 카드가 최상단으로 끌올되었습니다!");
   };
 
-  const updateUserVisibility = (handle: string, visibility: VisibilityMode) => {
+  const updateUserVisibility = async (handle: string, visibility: VisibilityMode) => {
+    if (isLiveBackend) {
+      const client = getBrowserSupabaseClient();
+      const session = preferences.current;
+      if (!client || !authUserId || session.uid !== authUserId || currentUser?.handle !== handle) return;
+      if (session.pending.has("visibility")) return;
+      session.pending.add("visibility");
+      try {
+        const { error } = await client.from("users").update({ visibility })
+          .eq("id", authUserId).select("id").single();
+        if (error) throw error;
+        if (session !== preferences.current) return;
+      } catch {
+        if (session === preferences.current) showToast("프로필 공개 범위를 변경하지 못했어요.");
+        return;
+      } finally {
+        session.pending.delete("visibility");
+      }
+    }
     setUsers((prev) =>
       prev.map((u) => (u.handle === handle ? { ...u, visibility } : u))
     );
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        void supabase
-          .from("users")
-          .update({ visibility })
-          .eq("id", authUserId);
-      }
-    }
 
     showToast(
       visibility === "public"
@@ -2494,13 +2524,13 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       if (isLiveBackend && authUserId) {
         const supabase = getBrowserSupabaseClient();
         if (supabase) {
-          void supabase.from("chat_messages").insert({
+          void syncChange("지원서 전송", supabase.from("chat_messages").insert({
             id: msgId,
             room_id: existing.id,
             sender_id: authUserId,
             body: formSummary,
             is_application_form: true,
-          });
+          }));
         }
       }
 
@@ -2661,10 +2691,10 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     if (isLiveBackend && authUserId) {
       const supabase = getBrowserSupabaseClient();
       if (supabase) {
-        void supabase
+        void syncChange("매칭 확정", supabase
           .from("chat_rooms")
           .update({ match_confirmed: true })
-          .eq("id", roomId);
+          .eq("id", roomId));
       }
     }
 
@@ -2708,12 +2738,12 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       const supabase = getBrowserSupabaseClient();
       const reviewee = getUserByHandle(room.partnerHandle);
       if (supabase && reviewee) {
-        void supabase.from("manner_reviews").insert({
+        void syncChange("매너 평가", supabase.from("manner_reviews").insert({
           room_id: roomId,
           reviewer_id: authUserId,
           reviewee_id: reviewee.id,
           keywords,
-        });
+        }));
       }
     }
 

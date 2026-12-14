@@ -59,7 +59,7 @@ export async function GET() {
   const events = upcoming(rows);
   const live = new Set(rows.map(event => event.id));
   return NextResponse.json({
-    events,
+    events: events.map(event => ({ ...event, fromSnapshot: !live.has(event.id) })),
     sources: results.map(result => result.status),
     includesSnapshot: events.some(event => !live.has(event.id)),
     syncedAt: events.some(event => live.has(event.id)) ? new Date().toISOString() : null,
