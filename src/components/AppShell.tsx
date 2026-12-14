@@ -6,6 +6,7 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
   House,
+  Menu,
   Bookmark,
   Briefcase,
   CalendarDays,
@@ -27,6 +28,9 @@ import { UserAvatar } from "@/components/UserBadges";
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const menu = React.useRef<HTMLDialogElement>(null);
+  const closeMenu = () => menu.current?.close();
+  React.useEffect(closeMenu, [pathname]);
   const {
     backendMode,
     isLoggedIn,
@@ -136,7 +140,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <div className="site-tools">
             <Link href="/partner" className="register-link">작업자 등록</Link>
-            <button type="button" onClick={toggleDarkMode} aria-label="테마 전환">
+            <button type="button" className="theme-toggle" onClick={toggleDarkMode} aria-label="테마 전환">
               {darkMode ? <Sun size={21} /> : <Moon size={21} />}
             </button>
             <Link href="/saved" aria-label="보관함" title="보관함"
@@ -187,14 +191,47 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setLoginModalOpen(true)}
-                className="px-4 py-1.5 rounded-lg bg-[var(--ink)] text-[var(--surface)] hover:opacity-90 text-[13px] font-semibold transition-opacity"
+                className="login-link px-4 py-1.5 rounded-lg bg-[var(--ink)] text-[var(--surface)] hover:opacity-90 text-[13px] font-semibold transition-opacity"
               >
                 로그인
               </button>
             )}
+            <button type="button" className="menu-toggle" aria-label="내 메뉴" aria-haspopup="dialog"
+              onClick={() => menu.current?.showModal()}>
+              {isLoggedIn && currentUser
+                ? <UserAvatar nickname={currentUser.nickname} avatarUrl={currentUser.avatarUrl} size="sm" />
+                : <Menu size={22} />}
+            </button>
           </div>
         </div>
       </header>
+
+      <dialog ref={menu} className="account-sheet" aria-labelledby="account-title"
+        onClick={e => { if (e.target === e.currentTarget) closeMenu(); }}>
+        <div>
+          <div className="sheet-head">
+            <h2 id="account-title">내 메뉴</h2>
+            <button type="button" onClick={closeMenu} aria-label="메뉴 닫기"><X size={21} /></button>
+          </div>
+          {isLoggedIn && currentUser ? (
+            <Link href={`/@${currentUser.handle}`} onClick={closeMenu} className="sheet-profile">
+              <UserAvatar nickname={currentUser.nickname} avatarUrl={currentUser.avatarUrl} size="md" />
+              <span>{currentUser.nickname}<small>@{currentUser.handle}</small></span>
+              <span>내 프로필</span>
+            </Link>
+          ) : (
+            <button type="button" onClick={() => { closeMenu(); setLoginModalOpen(true); }}>로그인</button>
+          )}
+          <Link href="/partner" onClick={closeMenu}><Briefcase />작업자 등록</Link>
+          <Link href="/settings" onClick={closeMenu}><Settings />계정 설정</Link>
+          <button type="button" onClick={toggleDarkMode} aria-pressed={darkMode}>
+            {darkMode ? <Moon /> : <Sun />}다크 모드<span className="theme-track" aria-hidden="true" />
+          </button>
+          {isLoggedIn && <button type="button" onClick={() => { closeMenu(); logout(); }}>
+            <LogOut />{backendMode === "demo" ? "체험 로그아웃" : "로그아웃"}
+          </button>}
+        </div>
+      </dialog>
 
       {/* Main Content */}
       <main className="site-main">
@@ -268,7 +305,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </footer>
 
       {/* Compact Mobile Legal Footer */}
-      <div className="lg:hidden border-t border-[var(--line)] bg-[var(--surface)] px-4 pt-4 pb-24 text-center text-xs text-[var(--muted)] space-y-2">
+      <div className="mobile-legal lg:hidden border-t border-[var(--line)] bg-[var(--surface)] px-4 pt-4 pb-24 text-center text-xs text-[var(--muted)] space-y-2">
         <div className="flex flex-wrap items-center justify-center gap-3">
           <Link href="/terms" className="hover:text-[var(--ink)]">이용약관</Link>
           <span>·</span>
@@ -282,8 +319,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="lg:hidden fixed cm-bottom bottom-0 inset-x-0 z-40 bg-[var(--surface)]/95 backdrop-blur-md border-t border-[var(--line)] px-2 py-2">
-        <div className="grid grid-cols-6 gap-1" aria-label="모바일 메뉴">
+      <nav aria-label="모바일 메뉴" className="lg:hidden fixed cm-bottom bottom-0 inset-x-0 z-40 bg-[var(--surface)]/95 backdrop-blur-md border-t border-[var(--line)] px-2 py-2">
+        <div className="grid grid-cols-6 gap-1">
           {primaryNav.map((item) => (
             <Link
               key={item.href}
@@ -302,7 +339,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Toast */}
       {toast && (
-        <div role="status" className="fixed bottom-20 lg:bottom-6 right-4 left-4 lg:left-auto lg:max-w-md z-50 rounded-xl bg-[var(--ink)] text-[var(--surface)] px-5 py-3.5 text-sm font-medium shadow-xl">
+        <div role="status" className="site-toast fixed bottom-20 lg:bottom-6 right-4 left-4 lg:left-auto lg:max-w-md z-50 rounded-xl bg-[var(--ink)] text-[var(--surface)] px-5 py-3.5 text-sm font-medium shadow-xl">
           {toast}
         </div>
       )}

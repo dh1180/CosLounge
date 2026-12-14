@@ -2,7 +2,7 @@
 
 import { SaveButton } from "@/components/SaveButton";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -27,6 +27,7 @@ const sceneByEvent: Record<string, string> = {
 };
 
 function Spotlight({ events, onPick }: { events: CosEvent[]; onPick: (id: string, teams: boolean) => void }) {
+  const swipe = useRef<{ x: number; y: number } | null>(null);
   const [position, setPosition] = useState(0);
   const { teamPosts, proProfiles, isBlocked, isLoggedIn } = useCosMeet();
   if (!events.length) return null;
@@ -41,7 +42,22 @@ function Spotlight({ events, onPick }: { events: CosEvent[]; onPick: (id: string
   const hasPros = proCount > 0;
 
   return (
-    <section className="spotlight" data-art={scene} aria-label="주요 행사">
+    <section className="spotlight" data-art={scene} aria-label="주요 행사"
+      onTouchStart={e => {
+        const point = e.touches[0];
+        swipe.current = e.touches.length === 1 ? { x: point.clientX, y: point.clientY } : null;
+      }}
+      onTouchCancel={() => { swipe.current = null; }}
+      onTouchEnd={e => {
+        const start = swipe.current;
+        swipe.current = null;
+        if (!start || !events.length) return;
+        const dx = e.changedTouches[0].clientX - start.x;
+        const dy = e.changedTouches[0].clientY - start.y;
+        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          setPosition((index + events.length + (dx < 0 ? 1 : -1)) % events.length);
+        }
+      }}>
       <span aria-hidden="true" className="issue-number">{edition?.slice(1, -1) ?? event.startDate.slice(5, 7)}</span>
       <div className="poster" aria-hidden="true">
         {scene === "ilsan" ? (
@@ -95,6 +111,7 @@ export default function HomePage() {
     openApplicationModal,
   } = useCosMeet();
 
+  const eventStrip = useRef<HTMLDivElement>(null);
   const [selectedEventId, setSelectedEventId] = useState<string>("all");
   const activeEvent = events.find((e) => e.id === selectedEventId);
 
@@ -140,6 +157,9 @@ export default function HomePage() {
 
   function showEvent(id: string, teams: boolean) {
     setSelectedEventId(id);
+    const strip = eventStrip.current;
+    const chip = Array.from(strip?.querySelectorAll("button") ?? []).find(el => el.dataset.event === id);
+    if (strip && chip) strip.scrollLeft = chip.offsetLeft - strip.clientWidth / 2 + chip.offsetWidth / 2;
     setQuery("");
     setBoard(teams ? "teams" : "pros");
     const listings = document.getElementById("listings");
@@ -147,6 +167,7 @@ export default function HomePage() {
     listings?.scrollIntoView({ block: "start" });
   }
 
+  const boardHref = boardPath + (activeEvent ? "?event=" + encodeURIComponent(activeEvent.id) + (isTeams ? "&open=1" : "") : "");
   return (
     <div className="discover">
       <Spotlight events={events.slice(0, scenes.length)} onPick={showEvent} />
@@ -155,6 +176,9 @@ export default function HomePage() {
           <div className="board-switch">
             <button aria-pressed={isTeams} onClick={() => setBoard("teams")}>팀코 모집</button>
             <button aria-pressed={!isTeams} onClick={() => setBoard("pros")}>작업자 예약</button>
+            <Link className="board-all" href={boardHref}>
+              {isTeams ? "게시판" : "직군별"} <ChevronRight size={15} />
+            </Link>
           </div>
           <div className="board-tools">
           <label className="board-search">
@@ -167,10 +191,10 @@ export default function HomePage() {
           </div>
         </div>
         <div className="event-filters">
-          <div className="no-scrollbar" aria-label="행사 필터">
+          <div ref={eventStrip} className="no-scrollbar" aria-label="행사 필터">
             <button aria-pressed={!activeEvent} onClick={() => setSelectedEventId("all")}>전체</button>
-            {events.slice(0, 5).map((ev) => (
-              <button key={ev.id} aria-pressed={ev === activeEvent} title={ev.title + " · " + ev.dateLabel}
+            {events.map((ev) => (
+              <button key={ev.id} data-event={ev.id} aria-pressed={ev === activeEvent} title={ev.title + " · " + ev.dateLabel}
                 onClick={() => setSelectedEventId(ev === activeEvent ? "all" : ev.id)}>
                 {ev.shortName}
               </button>
@@ -182,7 +206,7 @@ export default function HomePage() {
             <option value="all">모든 행사</option>
             {events.map((ev) => <option key={ev.id} value={ev.id}>{ev.shortName} · {ev.dateLabel}</option>)}
           </select>
-          <Link href={boardPath + (activeEvent ? "?event=" + encodeURIComponent(activeEvent.id) + (isTeams ? "&open=1" : "") : "")}>
+          <Link href={boardHref}>
             {isTeams ? "팀코 게시판" : "직군별 보기"} <ChevronRight size={16} />
           </Link>
         </div>

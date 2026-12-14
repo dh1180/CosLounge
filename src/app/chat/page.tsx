@@ -4,6 +4,7 @@ import React, { Suspense, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  ArrowLeft,
   CheckCircle2,
   ExternalLink,
   Flame,
@@ -42,13 +43,39 @@ function ChatRoomInner() {
 
   const visibleRooms = chatRooms.filter((r) => !isBlocked(r.partnerHandle));
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [pendingImage, setPendingImage] = useState<string | null>(null);
+  const [attachments, setAttachments] = useState<Record<string, string | undefined>>({});
+  const thread = useRef<HTMLElement>(null);
   const [lightboxItem, setLightboxItem] = useState<LightboxItem | null>(null);
   const [reviewRoom, setReviewRoom] = useState<string | null>(null);
   const messageList = useRef<HTMLDivElement>(null);
   const chatImageRef = useRef<HTMLInputElement>(null);
   const activeRoom =
     visibleRooms.find((r) => r.id === initialRoomParam) ?? visibleRooms[0];
+  const inThread = Boolean(initialRoomParam && activeRoom?.id === initialRoomParam);
+  const pendingImage = attachments[activeRoom?.id];
+  function setPendingImage(value: string | null) {
+    if (activeRoom) setAttachments(prev => ({ ...prev, [activeRoom.id]: value ?? undefined }));
+  }
+
+  // iOS resizes the visual viewport when the keyboard opens.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const pane = thread.current;
+    if (!viewport || !inThread || !pane) return;
+    function resize() {
+      if (!viewport || !pane || viewport.scale !== 1) return;
+      pane.style.setProperty("--chat-height", viewport.height + "px");
+      pane.style.setProperty("--chat-top", viewport.offsetTop + "px");
+    }
+    resize();
+    viewport.addEventListener("resize", resize);
+    viewport.addEventListener("scroll", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", resize);
+    };
+  }, [inThread, isLoggedIn, currentUser?.id]);
+
   const messageInput = drafts[activeRoom?.id] ?? "";
   function setMessageInput(value: string) {
     if (!activeRoom) return;
@@ -57,7 +84,7 @@ function ChatRoomInner() {
   useEffect(() => {
     const list = messageList.current;
     if (list) list.scrollTop = list.scrollHeight;
-  }, [activeRoom?.id, activeRoom?.messages.length, isLoggedIn]);
+  }, [activeRoom?.id, activeRoom?.messages.length, isLoggedIn, inThread, currentUser?.id]);
 
   const handleAttachChatImage = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -106,7 +133,7 @@ function ChatRoomInner() {
   };
 
   return (
-    <div className="cm-panel overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[72vh]">
+    <div data-thread={inThread} className="chat-panel cm-panel overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[72vh]">
       {/* Left Room List */}
       <aside className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[var(--line)] flex flex-col">
         <div className="px-5 py-4 border-b border-[var(--line)] flex items-center justify-between">
@@ -119,6 +146,7 @@ function ChatRoomInner() {
         </div>
 
         <div className="divide-y divide-[var(--line)] flex-1 overflow-y-auto">
+          {!visibleRooms.length && <p className="lg:hidden p-8 text-center text-sm text-[var(--sub)]">진행 중인 채팅방이 없어요.</p>}
           {visibleRooms.map((room) => {
             const p = getUserByHandle(room.partnerHandle);
             const isActive = activeRoom?.id === room.id;
@@ -129,7 +157,7 @@ function ChatRoomInner() {
                 href={`/chat?room=${encodeURIComponent(room.id)}`}
                 scroll={false}
                 aria-current={isActive ? "page" : undefined}
-                className={`w-full text-left px-5 py-4 flex items-start gap-3 transition-colors ${
+                className={`room-row w-full text-left px-5 py-4 flex items-start gap-3 transition-colors ${
                   isActive ? "bg-[var(--wash)]/70" : "hover:bg-[var(--quiet)]/70"
                 }`}
               >
@@ -165,15 +193,18 @@ function ChatRoomInner() {
       </aside>
 
       {/* Right Active Conversation */}
-      <section className="lg:col-span-8 flex flex-col min-w-0">
+      <section ref={thread} className="chat-thread lg:col-span-8 flex flex-col min-w-0">
         {!activeRoom ? (
           <div className="flex-1 flex items-center justify-center p-10 text-sm text-[var(--sub)]">
             진행 중인 채팅방이 없습니다.
           </div>
         ) : (
           <>
-            <div className="px-5 py-4 border-b border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="thread-head px-5 py-4 border-b border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
+                <Link href="/chat" replace className="thread-back" aria-label="채팅 목록으로 돌아가기">
+                  <ArrowLeft size={22} />
+                </Link>
                 {partner && (
                   <UserAvatar
                     nickname={partner.nickname}
@@ -205,7 +236,7 @@ function ChatRoomInner() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap shrink-0">
+              <div className="thread-actions flex items-center gap-2 flex-wrap shrink-0">
                 {activeRoom.openChatUrl && (
                   <a
                     href={activeRoom.openChatUrl}
@@ -251,11 +282,11 @@ function ChatRoomInner() {
             </div>
 
             {backendMode === "demo" ? (
-              <div className="px-5 py-2.5 bg-[var(--quiet)]/70 border-b border-[var(--line)] text-xs text-[var(--sub)]">
+              <div className="chat-notice px-5 py-2.5 bg-[var(--quiet)]/70 border-b border-[var(--line)] text-xs text-[var(--sub)]">
                 체험용 채팅입니다. 메시지는 현재 탭에만 저장되며 상대방에게 전송되지 않습니다.
               </div>
             ) : (
-              <div className="px-5 py-2 bg-[var(--quiet)]/50 border-b border-[var(--line)] text-xs text-[var(--sub)] flex items-center gap-1.5">
+              <div className="chat-notice px-5 py-2 bg-[var(--quiet)]/50 border-b border-[var(--line)] text-xs text-[var(--sub)] flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
                 <span>
                   실시간 1:1 채팅입니다. 안전한 매칭을 위해 일정·장소·비용 조건을 대화로 명확히 확인해 주세요.
@@ -347,7 +378,7 @@ function ChatRoomInner() {
                 setMessageInput("");
                 setPendingImage(null);
               }}
-              className="p-4 border-t border-[var(--line)] flex items-center gap-2"
+              className="chat-composer p-4 border-t border-[var(--line)] flex items-center gap-2"
             >
               <input
                 ref={chatImageRef}
@@ -369,16 +400,17 @@ function ChatRoomInner() {
                 type="text"
                 value={messageInput}
                 onChange={(e) => setMessageInput(e.target.value)}
-                placeholder="메시지를 입력해 주세요"
+                placeholder="메시지 입력" aria-label="메시지 입력"
                 className="flex-1 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-2.5 text-sm focus:outline-none focus:border-[var(--ink)]"
               />
               <button
                 type="submit"
+                aria-label="메시지 전송"
                 disabled={!messageInput.trim() && !pendingImage}
                 className="px-4 py-2.5 rounded-xl bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white disabled:opacity-40 text-sm font-semibold inline-flex items-center gap-1.5 transition-colors"
               >
                 <Send className="w-4 h-4" />
-                전송
+                <span>전송</span>
               </button>
             </form>
           </>

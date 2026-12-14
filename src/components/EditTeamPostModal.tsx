@@ -160,7 +160,7 @@ export function EditTeamPostModal({
             />
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="slot-options grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
               <label className="block text-xs font-semibold text-[var(--ink)] mb-1">
                 구분
@@ -279,11 +279,11 @@ export function EditTeamPostModal({
                 key={slot.id}
                 className="rounded-lg bg-[var(--surface)] border border-[var(--line)] p-2.5 space-y-2"
               >
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="slot-editor flex items-center gap-2 flex-wrap">
                   <input
                     type="text"
                     required
-                    value={slot.characterName}
+                    aria-label={`${idx + 1}번 캐릭터 또는 역할`} value={slot.characterName}
                     onChange={(e) =>
                       setSlots((prev) =>
                         prev.map((item, i) =>
@@ -297,7 +297,7 @@ export function EditTeamPostModal({
                     className="flex-1 min-w-[140px] rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 py-1.5 text-sm"
                   />
                   <select
-                    value={slot.roleType}
+                    aria-label={`${idx + 1}번 역할 종류`} value={slot.roleType}
                     onChange={(e) =>
                       setSlots((prev) =>
                         prev.map((item, i) =>
@@ -317,7 +317,7 @@ export function EditTeamPostModal({
                     <option value="supporter">서포터</option>
                   </select>
                   <select
-                    value={slot.status}
+                    aria-label={`${idx + 1}번 모집 상태`} value={slot.status}
                     onChange={(e) =>
                       setSlots((prev) =>
                         prev.map((item, i) =>

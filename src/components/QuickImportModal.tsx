@@ -335,10 +335,10 @@ export function QuickImportModal({
               </div>
 
               {teamDraft.slots.map((slot, idx) => (
-                <div key={idx} className="flex items-center gap-2">
+                <div key={idx} className="slot-editor flex items-center gap-2">
                   <input
                     type="text"
-                    value={slot.characterName}
+                    aria-label={`${idx + 1}번 캐릭터 또는 역할`} value={slot.characterName}
                     onChange={(e) =>
                       setTeamDraft({
                         ...teamDraft,
@@ -351,7 +351,7 @@ export function QuickImportModal({
                     required
                   />
                   <select
-                    value={slot.roleType}
+                    aria-label={`${idx + 1}번 역할 종류`} value={slot.roleType}
                     onChange={(e) =>
                       setTeamDraft({
                         ...teamDraft,
@@ -369,7 +369,7 @@ export function QuickImportModal({
                     <option value="supporter">서포터</option>
                   </select>
                   <select
-                    value={slot.status}
+                    aria-label={`${idx + 1}번 모집 상태`} value={slot.status}
                     onChange={(e) =>
                       setTeamDraft({
                         ...teamDraft,

@@ -227,7 +227,7 @@ export default function UserHandleProfilePage({
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       {/* Editorial Profile Header */}
-      <section className="cm-panel overflow-hidden">
+      <section className="profile-intro cm-panel overflow-hidden">
         <div className="relative h-40 sm:h-48 bg-[var(--quiet)]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -328,7 +328,7 @@ export default function UserHandleProfilePage({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="profile-actions flex items-center gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={handleCopyProfileLink}
@@ -475,7 +475,7 @@ export default function UserHandleProfilePage({
         </div>
 
         {/* Profile Sub-Navigation Tabs (X / Postype Style) */}
-        <div className="px-6 border-t border-[var(--line)] flex items-center gap-6 overflow-x-auto no-scrollbar">
+        <div className="profile-tabs px-6 border-t border-[var(--line)] flex items-center gap-6 overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setActiveTab("portfolio")}
@@ -485,7 +485,7 @@ export default function UserHandleProfilePage({
                 : "border-transparent text-[var(--sub)] hover:text-[var(--ink)]"
             }`}
           >
-            포트폴리오 · 사진{" "}
+            포트폴리오<span className="hidden sm:inline"> · 사진</span>{" "}
             <span className="tnum text-xs text-[var(--muted)] ml-1">
               {portfolioPhotos.length}
             </span>
@@ -499,7 +499,7 @@ export default function UserHandleProfilePage({
                 : "border-transparent text-[var(--sub)] hover:text-[var(--ink)]"
             }`}
           >
-            성향표 · 매너온도
+            <span className="hidden sm:inline">성향표 · 매너온도</span><span className="sm:hidden">성향·매너</span>
           </button>
           <button
             type="button"
@@ -510,7 +510,7 @@ export default function UserHandleProfilePage({
                 : "border-transparent text-[var(--sub)] hover:text-[var(--ink)]"
             }`}
           >
-            모집 팀코 · 작업자 프로필{" "}
+            <span className="hidden sm:inline">모집 팀코 · 작업자 프로필</span><span className="sm:hidden">모집·작업</span>{" "}
             <span className="tnum text-xs text-[var(--muted)] ml-1">
               {userTeams.length + userPros.length}
             </span>

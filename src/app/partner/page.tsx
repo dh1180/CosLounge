@@ -129,7 +129,7 @@ export default function PartnerOnboardingPage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8">
+    <div className="partner-page max-w-5xl mx-auto space-y-8">
       {/* Editorial Split Header + Live Preview Card */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center pb-8 border-b border-[var(--line)]">
         <div className="lg:col-span-7 space-y-4">
@@ -142,9 +142,10 @@ export default function PartnerOnboardingPage() {
             한 페이지에 가볍게 정리해 보세요
           </h1>
           <p className="text-[15px] text-[var(--sub)] leading-relaxed">
-            트위터에서 금방 묻히는 공지 대신, 행사별 예약 가능 일정과 단가표를 올려두고 필요한 코스어와 1:1로 편하게 연결될 수 있어요.
+            행사별 예약 가능 일정과 단가를 등록하면 코스어가 프로필에서 바로 의뢰할 수 있어요.
           </p>
 
+          <a className="partner-jump" href="#partner-form">프로필 작성하기</a>
           <ul className="space-y-2.5 pt-2">
             {GUARANTEES.map((line) => (
               <li
@@ -174,8 +175,8 @@ export default function PartnerOnboardingPage() {
                 <span className="px-2.5 py-1 rounded-md bg-[var(--surface)]/95 text-xs font-bold text-[var(--ink)]">
                   {PRO_CATEGORY_META[category].shortLabel}
                 </span>
-                <span className="px-2.5 py-1 rounded-md bg-[var(--accent)] text-white text-xs font-bold">
-                  추천
+                <span className="px-2.5 py-1 rounded-md bg-black/60 text-white text-xs font-bold">
+                  미리보기
                 </span>
               </div>
             </div>
@@ -201,7 +202,7 @@ export default function PartnerOnboardingPage() {
       </section>
 
       {/* 30-Second Live Partner Application Form */}
-      <section className="cm-panel p-6 sm:p-8">
+      <section id="partner-form" className="cm-panel p-6 sm:p-8">
         <div className="mb-6">
           <h2 className="text-xl font-bold text-[var(--ink)]">
             작업자 프로필 등록
