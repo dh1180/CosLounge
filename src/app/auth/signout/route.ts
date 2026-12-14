@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { type NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { resolvePublicOrigin } from "@/lib/security";
 
 export async function POST(request: NextRequest) {
   const supabase = await createServerSupabaseClient();
@@ -11,6 +12,7 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  const origin = resolvePublicOrigin(request.headers, request.nextUrl.origin);
   revalidatePath("/", "layout");
-  return NextResponse.redirect(new URL("/", request.url), { status: 302 });
+  return NextResponse.redirect(`${origin}/`, { status: 302 });
 }
