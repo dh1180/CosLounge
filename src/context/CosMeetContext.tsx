@@ -26,7 +26,7 @@ import {
   VisibilityMode,
 } from "@/lib/types";
 import { getBackendMode } from "@/lib/env";
-import { sanitizeExternalUrl } from "@/lib/security";
+import { sanitizeExternalUrl, sanitizeRedirectPath } from "@/lib/security";
 import { uploadMediaImage } from "@/lib/media-upload";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 import { fetchProductionSnapshot } from "@/lib/supabase/repository";
@@ -46,7 +46,10 @@ interface CosMeetContextValue {
   authUserId: string | null;
   isLoggedIn: boolean;
   currentUser: CosUser | null;
-  loginWithProvider: (provider: "x" | "kakao" | "google") => void;
+  loginWithProvider: (
+    provider: "x" | "kakao" | "google",
+    nextOverride?: string
+  ) => void;
   logout: () => void;
   isLoginModalOpen: boolean;
   setLoginModalOpen: (open: boolean) => void;
@@ -464,12 +467,27 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       : users.find((u) => u.handle === "yuna_cos") ?? users[0] ?? null
     : null;
 
-  const loginWithProvider = (provider: "x" | "kakao" | "google") => {
+  const loginWithProvider = (
+    provider: "x" | "kakao" | "google",
+    nextOverride?: string
+  ) => {
     if (isLiveBackend) {
       const supabase = getBrowserSupabaseClient();
       if (!supabase) return;
+      let rawNext = nextOverride;
+      if (!rawNext && typeof window !== "undefined") {
+        if (window.location.pathname === "/login") {
+          rawNext =
+            new URLSearchParams(window.location.search).get("next") ?? "/";
+        } else {
+          rawNext = `${window.location.pathname}${window.location.search}`;
+        }
+      }
+      const sanitized = sanitizeRedirectPath(rawNext);
       const next =
-        typeof window !== "undefined" ? window.location.pathname : "/";
+        sanitized === "/login" || sanitized.startsWith("/login?")
+          ? "/"
+          : sanitized;
       void supabase.auth
         .signInWithOAuth({
           provider,

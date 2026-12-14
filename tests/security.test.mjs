@@ -4,6 +4,7 @@ import {
   checkRateLimit,
   detectImageMime,
   mimeToExtension,
+  resolvePublicOrigin,
   sanitizeExternalUrl,
   sanitizeRedirectPath,
   validateHandle,
@@ -64,4 +65,48 @@ test("슬라이딩 윈도우 속도 제한이 한도를 초과하면 차단하�
   assert.equal(checkRateLimit(key, 2, 10_000, t0 + 1000).allowed, true);
   assert.equal(checkRateLimit(key, 2, 10_000, t0 + 2000).allowed, false);
   assert.equal(checkRateLimit(key, 2, 10_000, t0 + 10_001).allowed, true);
+});
+
+test("리버스 프록시 환경에서 공개 Origin을 해석해 localhost:8080 유출을 방지한다", () => {
+  const railwayHeaders = new Headers({
+    "x-forwarded-host": "coslounge-web-production.up.railway.app",
+    "x-forwarded-proto": "https",
+    host: "localhost:8080",
+  });
+  assert.equal(
+    resolvePublicOrigin(railwayHeaders, "https://localhost:8080", {
+      nodeEnv: "production",
+    }),
+    "https://coslounge-web-production.up.railway.app"
+  );
+
+  const prodFallbackHeaders = new Headers({ host: "localhost:8080" });
+  assert.equal(
+    resolvePublicOrigin(prodFallbackHeaders, "http://localhost:8080", {
+      nodeEnv: "production",
+      siteUrl: "https://coslounge.kr/",
+    }),
+    "https://coslounge.kr"
+  );
+
+  const localDevHeaders = new Headers({ host: "localhost:3000" });
+  assert.equal(
+    resolvePublicOrigin(localDevHeaders, "http://localhost:3000", {
+      nodeEnv: "development",
+      siteUrl: "https://coslounge.kr",
+    }),
+    "http://localhost:3000"
+  );
+
+  const forgedHeaders = new Headers({
+    "x-forwarded-host": "evil.com/path@victim.com",
+    "x-forwarded-proto": "https",
+  });
+  assert.equal(
+    resolvePublicOrigin(forgedHeaders, "http://localhost:8080", {
+      nodeEnv: "production",
+      siteUrl: "https://coslounge.kr",
+    }),
+    "https://coslounge.kr"
+  );
 });

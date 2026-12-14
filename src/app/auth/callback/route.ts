@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { sanitizeRedirectPath } from "@/lib/security";
+import { resolvePublicOrigin, sanitizeRedirectPath } from "@/lib/security";
 
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = request.nextUrl;
+  const { searchParams } = request.nextUrl;
+  const origin = resolvePublicOrigin(request.headers, request.nextUrl.origin);
   const code = searchParams.get("code");
-  const nextPath = sanitizeRedirectPath(searchParams.get("next"));
+  const rawNext = sanitizeRedirectPath(searchParams.get("next"));
+  const nextPath =
+    rawNext === "/login" || rawNext.startsWith("/login?") ? "/" : rawNext;
 
   if (!code) {
     return NextResponse.redirect(`${origin}/login?auth_error=missing_code`);

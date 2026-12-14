@@ -100,6 +100,77 @@ export function sanitizeRedirectPath(raw?: string | null): string {
   return trimmed;
 }
 
+const SAFE_HOST_REGEX = /^[a-z0-9.-]+(?::\d{1,5})?$/i;
+
+function isLoopbackHost(host: string): boolean {
+  const hostname = host.replace(/:\d+$/, "").toLowerCase();
+  return (
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname === "0.0.0.0" ||
+    hostname === "::1" ||
+    hostname === "[::1]"
+  );
+}
+
+function firstHeaderValue(headers: Headers, name: string): string | null {
+  const raw = headers.get(name);
+  if (!raw) return null;
+  const first = raw.split(",")[0]?.trim();
+  return first || null;
+}
+
+/**
+ * Resolves the externally visible origin behind reverse proxies (Railway, Vercel, Cloudflare, etc.)
+ * so Route Handlers and Proxy redirects never leak internal container hosts like localhost:8080.
+ */
+export function resolvePublicOrigin(
+  headers: Headers,
+  fallbackOrigin: string,
+  options?: { siteUrl?: string | null; nodeEnv?: string }
+): string {
+  const forwardedProto = firstHeaderValue(headers, "x-forwarded-proto");
+  const proto =
+    forwardedProto === "http" || forwardedProto === "https"
+      ? forwardedProto
+      : null;
+
+  const forwardedHost = firstHeaderValue(headers, "x-forwarded-host");
+  if (
+    forwardedHost &&
+    SAFE_HOST_REGEX.test(forwardedHost) &&
+    !isLoopbackHost(forwardedHost)
+  ) {
+    return `${proto ?? "https"}://${forwardedHost}`;
+  }
+
+  const hostHeader = firstHeaderValue(headers, "host");
+  if (
+    hostHeader &&
+    SAFE_HOST_REGEX.test(hostHeader) &&
+    !isLoopbackHost(hostHeader)
+  ) {
+    return `${proto ?? "https"}://${hostHeader}`;
+  }
+
+  const nodeEnv = options?.nodeEnv ?? process.env.NODE_ENV;
+  const siteUrl = options?.siteUrl ?? process.env.NEXT_PUBLIC_SITE_URL;
+  try {
+    const parsedFallback = new URL(fallbackOrigin);
+    if (nodeEnv === "production" && isLoopbackHost(parsedFallback.host)) {
+      if (siteUrl && /^https?:\/\//.test(siteUrl.trim())) {
+        return siteUrl.trim().replace(/\/+$/, "");
+      }
+    }
+    return parsedFallback.origin;
+  } catch {
+    if (siteUrl && /^https?:\/\//.test(siteUrl.trim())) {
+      return siteUrl.trim().replace(/\/+$/, "");
+    }
+    return fallbackOrigin;
+  }
+}
+
 export type AllowedImageMime =
   | "image/jpeg"
   | "image/png"

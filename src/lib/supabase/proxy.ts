@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabasePublishableKey, getSupabaseUrl } from "@/lib/env";
-import { sanitizeRedirectPath } from "@/lib/security";
+import { resolvePublicOrigin, sanitizeRedirectPath } from "@/lib/security";
 
 const PROTECTED_PREFIXES = ["/chat", "/settings", "/onboarding"];
 
@@ -48,9 +48,8 @@ export async function refreshSupabaseSession(
   const { pathname, search } = request.nextUrl;
 
   if (!isAuthenticated && isProtectedPath(pathname)) {
-    const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = "/login";
-    loginUrl.search = "";
+    const origin = resolvePublicOrigin(request.headers, request.nextUrl.origin);
+    const loginUrl = new URL("/login", origin);
     loginUrl.searchParams.set("next", `${pathname}${search}`);
 
     const redirectResponse = NextResponse.redirect(loginUrl);
@@ -61,9 +60,11 @@ export async function refreshSupabaseSession(
   }
 
   if (isAuthenticated && pathname === "/login") {
-    const nextPath = sanitizeRedirectPath(request.nextUrl.searchParams.get("next"));
-    const targetUrl = new URL(nextPath, request.url);
-    const redirectResponse = NextResponse.redirect(targetUrl);
+    const rawNext = sanitizeRedirectPath(request.nextUrl.searchParams.get("next"));
+    const nextPath =
+      rawNext === "/login" || rawNext.startsWith("/login?") ? "/" : rawNext;
+    const origin = resolvePublicOrigin(request.headers, request.nextUrl.origin);
+    const redirectResponse = NextResponse.redirect(`${origin}${nextPath}`);
     supabaseResponse.cookies.getAll().forEach((cookie) => {
       redirectResponse.cookies.set(cookie);
     });

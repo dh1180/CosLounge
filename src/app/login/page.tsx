@@ -241,7 +241,7 @@ function LoginInner() {
         <div className="space-y-2">
           <button
             type="button"
-            onClick={() => loginWithProvider("x")}
+            onClick={() => loginWithProvider("x", nextPath)}
             className="w-full py-2.5 px-4 rounded-xl bg-[#141418] hover:opacity-90 dark:bg-white dark:text-[#141418] text-white font-semibold text-sm flex items-center justify-center gap-2"
           >
             <span>𝕏</span>
@@ -249,14 +249,14 @@ function LoginInner() {
           </button>
           <button
             type="button"
-            onClick={() => loginWithProvider("kakao")}
+            onClick={() => loginWithProvider("kakao", nextPath)}
             className="w-full py-2.5 px-4 rounded-xl bg-[#FEE500] hover:bg-[#f2da00] text-[#191919] font-semibold text-sm flex items-center justify-center gap-2"
           >
             <span>카카오 계정으로 계속하기</span>
           </button>
           <button
             type="button"
-            onClick={() => loginWithProvider("google")}
+            onClick={() => loginWithProvider("google", nextPath)}
             className="w-full py-2.5 px-4 rounded-xl border border-[var(--line-strong)] hover:bg-[var(--quiet)] font-semibold text-sm flex items-center justify-center gap-2"
           >
             <span>Google 계정으로 계속하기</span>
