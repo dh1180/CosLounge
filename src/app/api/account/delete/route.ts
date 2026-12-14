@@ -46,6 +46,25 @@ export async function DELETE(request: NextRequest) {
     );
   }
 
+  // Clean up user's uploaded media files in Supabase Storage before deleting auth record
+  const folders = ["avatars", "covers", "portfolio", "team", "community", "chat"];
+  await Promise.allSettled(
+    folders.map(async (folder) => {
+      const prefix = `uploads/${user.id}/${folder}`;
+      const { data: files } = await admin.storage
+        .from("coslounge-media")
+        .list(prefix, { limit: 200 });
+      if (files && files.length > 0) {
+        const paths = files
+          .filter((item) => item.name)
+          .map((item) => `${prefix}/${item.name}`);
+        if (paths.length > 0) {
+          await admin.storage.from("coslounge-media").remove(paths);
+        }
+      }
+    })
+  );
+
   // Revoke active sessions first before deleting user (per Supabase Auth security best practices)
   await supabase.auth.signOut({ scope: "global" });
 

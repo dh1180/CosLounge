@@ -60,6 +60,7 @@ function TeamBoardInner() {
     events,
     teamPosts,
     isLoggedIn,
+    isBlocked,
     setLoginModalOpen,
     createTeamPost,
     showToast,
@@ -78,6 +79,7 @@ function TeamBoardInner() {
   const [purpose, setPurpose] = useState<"event" | "studio" | "outdoor">("event");
   const [ageLimit, setAgeLimit] = useState<"all" | "adult_only">("all");
   const [visibility, setVisibility] = useState<VisibilityMode>("public");
+  const [openChatUrl, setOpenChatUrl] = useState("");
   const [description, setDescription] = useState("");
   const [draftSlots, setDraftSlots] = useState<
     { characterName: string; roleType: SlotRoleType; status: "open" | "filled" }[]
@@ -88,6 +90,7 @@ function TeamBoardInner() {
   ]);
 
   const filteredPosts = teamPosts.filter((post) => {
+    if (isBlocked(post.authorHandle)) return false;
     if (eventFilter !== "all" && post.eventId !== eventFilter) return false;
     if (purposeFilter !== "all" && post.purpose !== purposeFilter) return false;
     if (
@@ -140,6 +143,7 @@ function TeamBoardInner() {
       region,
       ageLimit,
       visibility,
+      openChatUrl: openChatUrl.trim() || undefined,
       description,
       slots: validSlots.map((s) => ({
         characterName: s.characterName.trim(),
@@ -417,17 +421,31 @@ function TeamBoardInner() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-semibold mb-1.5">
-                  지역 · 장소
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={region}
-                  onChange={(e) => setRegion(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-semibold mb-1.5">
+                    지역 · 장소
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={region}
+                    onChange={(e) => setRegion(e.target.value)}
+                    className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold mb-1.5">
+                    카카오 오픈채팅 링크 (선택)
+                  </label>
+                  <input
+                    type="url"
+                    value={openChatUrl}
+                    onChange={(e) => setOpenChatUrl(e.target.value)}
+                    placeholder="https://open.kakao.com/o/..."
+                    className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
+                  />
+                </div>
               </div>
 
               <div className="rounded-xl bg-[var(--quiet)] border border-[var(--line)] p-4">

@@ -15,6 +15,7 @@ import {
   MessageSquare,
   Moon,
   Send,
+  Settings,
   Sun,
   UserCheck,
   Users,
@@ -157,10 +158,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   />
                   <span className="site-name">{currentUser.nickname}</span>
                 </Link>
+                <Link
+                  href="/settings"
+                  aria-label="계정 설정"
+                  title="계정 · 프라이버시 설정"
+                  className="p-2 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--quiet)] transition-colors"
+                >
+                  <Settings className="w-4 h-4" />
+                </Link>
                 <button
                   type="button"
                   onClick={logout}
-                  title="비회원 열람 모드로 전환"
+                  title={
+                    backendMode === "supabase"
+                      ? "로그아웃"
+                      : "비회원 열람 모드로 전환"
+                  }
+                  aria-label="로그아웃"
                   className="p-2 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--quiet)] transition-colors"
                 >
                   <LogOut className="w-4 h-4" />

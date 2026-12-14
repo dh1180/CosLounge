@@ -6,17 +6,26 @@ import { resolvePublicOrigin, sanitizeRedirectPath } from "@/lib/security";
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const origin = resolvePublicOrigin(request.headers, request.nextUrl.origin);
+  const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
   const nextPath = sanitizeRedirectPath(searchParams.get("next") ?? "/onboarding");
 
-  if (!tokenHash || !type) {
-    return NextResponse.redirect(`${origin}/login?auth_error=invalid_link`);
-  }
-
   const supabase = await createServerSupabaseClient();
   if (!supabase) {
     return NextResponse.redirect(`${origin}/`);
+  }
+
+  if (code) {
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) {
+      return NextResponse.redirect(`${origin}/login?auth_error=otp_expired`);
+    }
+    return NextResponse.redirect(`${origin}${nextPath}`);
+  }
+
+  if (!tokenHash || !type) {
+    return NextResponse.redirect(`${origin}/login?auth_error=invalid_link`);
   }
 
   const { error } = await supabase.auth.verifyOtp({

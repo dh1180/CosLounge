@@ -1,11 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
+  CheckCircle2,
   Download,
+  ExternalLink,
   Globe,
+  Link2,
   Lock,
   Moon,
   RotateCcw,
@@ -15,14 +18,17 @@ import {
   UserX,
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
+import { buildXProfileUrl } from "@/lib/security";
 
-export default function SettingsPage() {
+function SettingsInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const {
     backendMode,
     isLoggedIn,
     currentUser,
     setLoginModalOpen,
+    linkXIdentity,
     darkMode,
     toggleDarkMode,
     updateUserVisibility,
@@ -33,6 +39,15 @@ export default function SettingsPage() {
     logout,
     showToast,
   } = useCosMeet();
+
+  const [linkingX, setLinkingX] = useState(false);
+
+  useEffect(() => {
+    if (searchParams.get("x_linked") === "1") {
+      showToast("X 계정 연동이 완료되어 X 인증 뱃지가 적용되었습니다!");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
@@ -176,6 +191,62 @@ export default function SettingsPage() {
           </div>
         )}
       </section>
+
+      {/* 1.5 X Account Verification Linking */}
+      {isLoggedIn && currentUser && (
+        <section className="cm-panel p-6 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h2 className="text-base font-bold text-[var(--ink)] flex items-center gap-2">
+                <span>𝕏</span>
+                <span>X (트위터) 실계정 인증</span>
+                {currentUser.xVerified && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    인증 완료
+                  </span>
+                )}
+              </h2>
+              <p className="text-xs text-[var(--sub)]">
+                {currentUser.xVerified
+                  ? "X OAuth 인증이 완료되어 프로필과 게시글에 공식 X 인증 뱃지가 표시됩니다."
+                  : "카카오·Google·이메일로 가입했더라도 본인 X 계정을 한 번 연동하면 공식 X 인증 뱃지와 프로필 링크가 활성화됩니다."}
+              </p>
+            </div>
+
+            {currentUser.xVerified ? (
+              buildXProfileUrl(currentUser.xHandle) ? (
+                <a
+                  href={buildXProfileUrl(currentUser.xHandle)!}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--line-strong)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--quiet)] shrink-0"
+                >
+                  {currentUser.xHandle}
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              ) : null
+            ) : (
+              <button
+                type="button"
+                disabled={linkingX}
+                onClick={async () => {
+                  setLinkingX(true);
+                  try {
+                    await linkXIdentity("/settings");
+                  } finally {
+                    setLinkingX(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#141418] hover:opacity-90 dark:bg-white dark:text-[#141418] text-white text-xs font-semibold shrink-0 disabled:opacity-60"
+              >
+                <Link2 className="w-3.5 h-3.5" />
+                {linkingX ? "연결 중..." : "X 계정 연동 · 인증하기"}
+              </button>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* 2. Theme & Data Backup */}
       <section className="cm-panel p-6 space-y-4">
@@ -352,5 +423,19 @@ export default function SettingsPage() {
         </div>
       </section>
     </div>
+  );
+}
+
+export default function SettingsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-10 text-center text-sm text-[var(--sub)]">
+          설정을 불러오는 중...
+        </div>
+      }
+    >
+      <SettingsInner />
+    </Suspense>
   );
 }

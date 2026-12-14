@@ -15,7 +15,7 @@ function LoginInner() {
   const authErrorParam = searchParams.get("auth_error");
   const { backendMode, loginWithProvider, showToast } = useCosMeet();
 
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup" | "reset">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -45,6 +45,23 @@ function LoginInner() {
 
     setSubmitting(true);
     try {
+      if (mode === "reset") {
+        const { error } = await supabase.auth.resetPasswordForEmail(
+          email.trim(),
+          {
+            redirectTo: `${window.location.origin}/auth/confirm?next=/auth/reset-password`,
+          }
+        );
+        if (error) {
+          setErrorMsg(error.message);
+          return;
+        }
+        setNoticeMsg(
+          `${email.trim()} 주소로 비밀번호 재설정 링크를 보냈습니다. 메일함에서 링크를 클릭해 새 비밀번호를 설정해 주세요.`
+        );
+        return;
+      }
+
       if (mode === "signin") {
         const { error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
@@ -108,7 +125,11 @@ function LoginInner() {
             {backendMode === "supabase" ? "코스라운지 회원 인증" : "로컬 프리뷰 모드"}
           </div>
           <h1 className="text-2xl font-bold text-[var(--ink)] tracking-tight pt-1">
-            {mode === "signin" ? "코스라운지 로그인" : "코스라운지 회원가입"}
+            {mode === "signin"
+              ? "코스라운지 로그인"
+              : mode === "signup"
+              ? "코스라운지 회원가입"
+              : "비밀번호 재설정"}
           </h1>
           <p className="text-xs sm:text-sm text-[var(--sub)]">
             {nextPath !== "/"
@@ -195,25 +216,49 @@ function LoginInner() {
             </div>
           </div>
 
-          <div>
-            <label
-              htmlFor="login-password"
-              className="block text-xs font-semibold text-[var(--ink)] mb-1"
-            >
-              비밀번호 {mode === "signup" && <span className="text-[var(--muted)] font-normal">(8자 이상)</span>}
-            </label>
-            <input
-              id="login-password"
-              type="password"
-              autoComplete={mode === "signin" ? "current-password" : "new-password"}
-              required
-              minLength={mode === "signup" ? 8 : 6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-sm"
-            />
-          </div>
+          {mode !== "reset" && (
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label
+                  htmlFor="login-password"
+                  className="block text-xs font-semibold text-[var(--ink)]"
+                >
+                  비밀번호{" "}
+                  {mode === "signup" && (
+                    <span className="text-[var(--muted)] font-normal">
+                      (8자 이상)
+                    </span>
+                  )}
+                </label>
+                {mode === "signin" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("reset");
+                      setErrorMsg(null);
+                      setNoticeMsg(null);
+                    }}
+                    className="text-[11px] font-semibold text-[var(--sub)] hover:text-[var(--accent)] underline"
+                  >
+                    비밀번호를 잊으셨나요?
+                  </button>
+                )}
+              </div>
+              <input
+                id="login-password"
+                type="password"
+                autoComplete={
+                  mode === "signin" ? "current-password" : "new-password"
+                }
+                required
+                minLength={mode === "signup" ? 8 : 6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-sm"
+              />
+            </div>
+          )}
 
           <button
             type="submit"
@@ -224,8 +269,24 @@ function LoginInner() {
               ? "처리 중..."
               : mode === "signin"
               ? "이메일로 로그인"
-              : "이메일로 회원가입"}
+              : mode === "signup"
+              ? "이메일로 회원가입"
+              : "재설정 링크 이메일 받기"}
           </button>
+
+          {mode === "reset" && (
+            <button
+              type="button"
+              onClick={() => {
+                setMode("signin");
+                setErrorMsg(null);
+                setNoticeMsg(null);
+              }}
+              className="w-full py-1.5 text-xs font-semibold text-[var(--sub)] hover:text-[var(--ink)]"
+            >
+              ← 로그인 화면으로 돌아가기
+            </button>
+          )}
         </form>
 
         {/* Divider */}

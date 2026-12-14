@@ -2,8 +2,9 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Flame, Flag, Lock, X } from "lucide-react";
+import { CheckCircle2, ExternalLink, Flame, Flag, Lock, X } from "lucide-react";
 import { CosUser } from "@/lib/types";
+import { buildXProfileUrl, upgradeAvatarUrl } from "@/lib/security";
 import { useCosMeet } from "@/context/CosMeetContext";
 
 const AVATAR_TONES = [
@@ -30,14 +31,16 @@ export function UserAvatar({
       ? "w-7 h-7 text-xs"
       : "w-9 h-9 text-sm";
 
-  if (avatarUrl) {
+  const resolvedAvatar = upgradeAvatarUrl(avatarUrl);
+
+  if (resolvedAvatar) {
     return (
       <span
         className={`${dims} rounded-full overflow-hidden inline-flex items-center justify-center shrink-0 ring-1 ring-black/10 dark:ring-white/15 bg-[var(--quiet)]`}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={avatarUrl}
+          src={resolvedAvatar}
           alt={nickname}
           className="w-full h-full object-cover"
         />
@@ -66,7 +69,56 @@ export function MannerTempPill({ temp }: { temp: number }) {
   );
 }
 
-export function XVerifiedBadge({ handle }: { handle?: string }) {
+export function XVerifiedBadge({
+  handle,
+  nestedInLink = false,
+}: {
+  handle?: string;
+  nestedInLink?: boolean;
+}) {
+  const xUrl = buildXProfileUrl(handle);
+
+  if (xUrl && !nestedInLink) {
+    return (
+      <a
+        href={xUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={(e) => e.stopPropagation()}
+        className="inline-flex items-center gap-1 rounded-md bg-[var(--quiet)] hover:bg-[var(--wash)] text-[var(--sub)] hover:text-[var(--accent)] px-1.5 py-0.5 text-[11px] font-semibold shrink-0 transition-colors"
+        title={`X 프로필 열기 (${handle})`}
+      >
+        <CheckCircle2 className="w-3 h-3 text-[var(--ink)]" />
+        <span>X 인증</span>
+        <ExternalLink className="w-2.5 h-2.5 opacity-75" />
+      </a>
+    );
+  }
+
+  if (xUrl && nestedInLink) {
+    const openProfile = (e: React.SyntheticEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      window.open(xUrl, "_blank", "noopener,noreferrer");
+    };
+    return (
+      <span
+        role="link"
+        tabIndex={0}
+        onClick={openProfile}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") openProfile(e);
+        }}
+        className="inline-flex items-center gap-1 rounded-md bg-[var(--quiet)] hover:bg-[var(--wash)] text-[var(--sub)] hover:text-[var(--accent)] px-1.5 py-0.5 text-[11px] font-semibold shrink-0 cursor-pointer transition-colors"
+        title={`X 프로필 열기 (${handle})`}
+      >
+        <CheckCircle2 className="w-3 h-3 text-[var(--ink)]" />
+        <span>X 인증</span>
+        <ExternalLink className="w-2.5 h-2.5 opacity-75" />
+      </span>
+    );
+  }
+
   return (
     <span
       className="inline-flex items-center gap-1 rounded-md bg-[var(--quiet)] text-[var(--sub)] px-1.5 py-0.5 text-[11px] font-semibold shrink-0"
@@ -97,7 +149,9 @@ export function UserInlineCard({
             {user.nickname}
           </span>
           <span className="text-xs text-[var(--muted)]">@{user.handle}</span>
-          {user.xVerified && <XVerifiedBadge handle={user.xHandle} />}
+          {user.xVerified && (
+            <XVerifiedBadge handle={user.xHandle} nestedInLink />
+          )}
         </div>
         <div className="flex items-center gap-1.5 mt-0.5">
           <MannerTempPill temp={user.mannerTemp} />

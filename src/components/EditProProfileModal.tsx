@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
-import { Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
+import React, { useRef, useState } from "react";
+import { ImagePlus, Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
-import { PRO_CATEGORY_META, ProProfile } from "@/lib/types";
+import { PRO_CATEGORY_META, ProProfile, VisibilityMode } from "@/lib/types";
+import { ImageCropperModal } from "@/components/ImageCropperModal";
 
 export function EditProProfileModal({
   profile,
@@ -12,11 +13,13 @@ export function EditProProfileModal({
   profile: ProProfile;
   onClose: () => void;
 }) {
+  const coverInputRef = useRef<HTMLInputElement | null>(null);
   const {
     events,
     isSyncingEvents,
     syncOfficialEvents,
     updateProProfile,
+    deleteProProfile,
   } = useCosMeet();
 
   const [title, setTitle] = useState(profile.title);
@@ -24,6 +27,12 @@ export function EditProProfileModal({
   const [region, setRegion] = useState(profile.region);
   const [leadTime, setLeadTime] = useState(profile.leadTime);
   const [basePriceLabel, setBasePriceLabel] = useState(profile.basePriceLabel);
+  const [coverImage, setCoverImage] = useState(profile.coverImage || "");
+  const [visibility, setVisibility] = useState<VisibilityMode>(
+    profile.visibility
+  );
+  const [cropSrc, setCropSrc] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [availableDatesLabel, setAvailableDatesLabel] = useState(
     profile.availableDatesLabel
   );
@@ -54,6 +63,8 @@ export function EditProProfileModal({
       region: region.trim(),
       leadTime: leadTime.trim(),
       basePriceLabel: basePriceLabel.trim(),
+      coverImage: coverImage || undefined,
+      visibility,
       availableDatesLabel: availableDatesLabel.trim(),
       availableEventIds: selectedEvents,
       styleTags: tagsInput
@@ -290,6 +301,65 @@ export function EditProProfileModal({
             ))}
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="block text-xs font-semibold text-[var(--sub)] mb-1">
+                대표 커버 사진
+              </label>
+              <div className="flex items-center gap-3">
+                {coverImage && (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={coverImage}
+                    alt="커버 미리보기"
+                    className="w-20 h-14 rounded-lg object-cover border border-[var(--line)] shrink-0"
+                  />
+                )}
+                <input
+                  ref={coverInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      if (typeof reader.result === "string") {
+                        setCropSrc(reader.result);
+                      }
+                    };
+                    reader.readAsDataURL(file);
+                    e.target.value = "";
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => coverInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--line-strong)] hover:bg-[var(--quiet)] text-xs font-semibold text-[var(--ink)]"
+                >
+                  <ImagePlus className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  커버 사진 변경
+                </button>
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[var(--sub)] mb-1">
+                공개 상태 (잠시 휴식 전환 가능)
+              </label>
+              <select
+                value={visibility}
+                onChange={(e) =>
+                  setVisibility(e.target.value as VisibilityMode)
+                }
+                className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-sm"
+              >
+                <option value="public">전체 공개 (예약 접수 중)</option>
+                <option value="members_only">회원만 공개 / 잠시 휴식</option>
+              </select>
+            </div>
+          </div>
+
           <div>
             <label className="block text-xs font-semibold text-[var(--sub)] mb-1">
               강점 태그 (쉼표로 구분)
@@ -302,24 +372,61 @@ export function EditProProfileModal({
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--line)]">
             <button
               type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-[var(--line-strong)] text-sm font-semibold"
+              disabled={deleting}
+              onClick={async () => {
+                if (
+                  !window.confirm(
+                    "이 작업자 프로필을 삭제하시겠습니까? 삭제 후 복구할 수 없습니다."
+                  )
+                ) {
+                  return;
+                }
+                setDeleting(true);
+                const ok = await deleteProProfile(profile.id);
+                setDeleting(false);
+                if (ok) onClose();
+              }}
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-[var(--line)] hover:border-[var(--accent)] text-xs font-semibold text-[var(--sub)] hover:text-[var(--accent)] disabled:opacity-50"
             >
-              취소
+              <Trash2 className="w-3.5 h-3.5" />
+              프로필 삭제
             </button>
-            <button
-              type="submit"
-              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-semibold"
-            >
-              <Save className="w-4 h-4" />
-              변경 사항 저장
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-xl border border-[var(--line-strong)] text-sm font-semibold"
+              >
+                취소
+              </button>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-semibold"
+              >
+                <Save className="w-4 h-4" />
+                변경 사항 저장
+              </button>
+            </div>
           </div>
         </form>
       </div>
+
+      {cropSrc && (
+        <ImageCropperModal
+          imageSrc={cropSrc}
+          shape="rect"
+          aspect={4 / 3}
+          title="작업자 대표 커버 영역 조정"
+          onCancel={() => setCropSrc(null)}
+          onConfirm={(croppedUrl) => {
+            setCoverImage(croppedUrl);
+            setCropSrc(null);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -9,6 +9,7 @@ export function useBrowserState<T>(
   initial: T,
   accepts: (value: unknown) => boolean,
   scope: "localStorage" | "sessionStorage" = "sessionStorage",
+  enabled = true,
 ): [T, Dispatch<SetStateAction<T>>, boolean] {
   const [value, setValue] = useState(initial);
   const initialRef = useRef(initial);
@@ -23,6 +24,7 @@ export function useBrowserState<T>(
   }, [initial, accepts]);
 
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     function restore(raw: string | null) {
       const parsed = raw === null ? initialRef.current : JSON.parse(raw);
@@ -51,9 +53,10 @@ export function useBrowserState<T>(
       cancelled = true;
       window.removeEventListener("storage", sync);
     };
-  }, [key, scope]);
+  }, [enabled, key, scope]);
 
   useEffect(() => {
+    if (!enabled) return;
     if (value === restored.current) return;
     try {
       const storage = window[scope];
@@ -63,7 +66,7 @@ export function useBrowserState<T>(
     } catch {
       queueMicrotask(() => setFailed(true));
     }
-  }, [key, scope, value]);
+  }, [enabled, key, scope, value]);
 
   return [value, setValue, failed];
 }

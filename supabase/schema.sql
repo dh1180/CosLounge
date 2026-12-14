@@ -27,6 +27,7 @@ create table if not exists public.users (
   handle text unique not null check (handle ~ '^[a-zA-Z0-9_]{3,20}$'),
   nickname text not null check (char_length(trim(nickname)) between 1 and 30),
   avatar_url text,
+  cover_url text,
   avatar_gradient text not null default 'from-rose-600 to-pink-500',
   avatar_emoji text not null default '✨',
   bio text not null default '',
@@ -230,9 +231,14 @@ create table if not exists public.chat_messages (
   id uuid primary key default gen_random_uuid(),
   room_id uuid not null references public.chat_rooms(id) on delete cascade,
   sender_id uuid not null references public.users(id) on delete cascade,
-  body text not null check (char_length(trim(body)) between 1 and 2000),
+  body text not null,
+  image_url text,
   is_application_form boolean not null default false,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  constraint chat_messages_body_check check (
+    (char_length(trim(body)) between 1 and 2000)
+    or (image_url is not null and char_length(body) <= 2000)
+  )
 );
 
 create table if not exists public.manner_reviews (

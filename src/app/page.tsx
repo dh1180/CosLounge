@@ -84,6 +84,7 @@ export default function HomePage() {
   const {
     currentUser,
     isLoggedIn,
+    isBlocked,
     events,
     teamPosts,
     proProfiles,
@@ -102,6 +103,7 @@ export default function HomePage() {
     !term || values.some((value) => value.toLowerCase().includes(term));
 
   const filteredTeams = teamPosts.filter((post) => {
+    if (isBlocked(post.authorHandle)) return false;
     if (activeEvent && post.eventId !== activeEvent.id) return false;
     if (!post.slots.some((slot) => slot.status === "open")) return false;
     if (!isLoggedIn && post.visibility === "members_only") {
@@ -117,6 +119,7 @@ export default function HomePage() {
 
   const filteredPros = proProfiles.filter(
     (pro) =>
+      !isBlocked(pro.userHandle) &&
       (!activeEvent || pro.availableEventIds.includes(activeEvent.id)) &&
       (isLoggedIn || pro.visibility !== "members_only" || !term) &&
       matches(
@@ -201,7 +204,13 @@ export default function HomePage() {
                   <Link href={`/pro/${pro.category}${activeEvent ? "?event=" + encodeURIComponent(activeEvent.id) : ""}#${pro.id}`} className="casting-link">
                     <div className="casting-art">
                       {pro.coverImage && (
-                        <Image src={pro.coverImage} alt="" fill sizes="(max-width: 640px) 100vw, 400px" />
+                        <Image
+                          src={pro.coverImage}
+                          alt=""
+                          fill
+                          unoptimized={pro.coverImage.startsWith("data:")}
+                          sizes="(max-width: 640px) 100vw, 400px"
+                        />
                       )}
                       <span className="casting-count">{meta.shortLabel}{pro.isBoosted && " · 추천"}</span>
                     </div>
@@ -267,7 +276,7 @@ export default function HomePage() {
             <h2>코스친소</h2>
             <Link href="/promo">더보기 <ChevronRight size={16} /></Link>
           </div>
-          {users.filter((u) => isLoggedIn || u.visibility !== "members_only").slice(0, 4).map((u) => (
+          {users.filter((u) => !isBlocked(u.handle) && (isLoggedIn || u.visibility !== "members_only")).slice(0, 4).map((u) => (
             <Link key={u.id} className="directory-item" href={`/@${u.handle}`}>
               <UserAvatar nickname={u.nickname} avatarUrl={u.avatarUrl} size="md" />
               <div><b>{u.nickname}</b><p>{u.tendency.headline}</p></div>
