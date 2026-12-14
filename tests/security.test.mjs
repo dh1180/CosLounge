@@ -84,16 +84,16 @@ test("리버스 프록시 환경에서 공개 Origin을 해석해 localhost:8080
   assert.equal(
     resolvePublicOrigin(prodFallbackHeaders, "http://localhost:8080", {
       nodeEnv: "production",
-      siteUrl: "https://coslounge.kr/",
+      siteUrl: "https://coslounge.com/",
     }),
-    "https://coslounge.kr"
+    "https://coslounge.com"
   );
 
   const localDevHeaders = new Headers({ host: "localhost:3000" });
   assert.equal(
     resolvePublicOrigin(localDevHeaders, "http://localhost:3000", {
       nodeEnv: "development",
-      siteUrl: "https://coslounge.kr",
+      siteUrl: "https://coslounge.com",
     }),
     "http://localhost:3000"
   );
@@ -105,8 +105,8 @@ test("리버스 프록시 환경에서 공개 Origin을 해석해 localhost:8080
   assert.equal(
     resolvePublicOrigin(forgedHeaders, "http://localhost:8080", {
       nodeEnv: "production",
-      siteUrl: "https://coslounge.kr",
+      siteUrl: "https://coslounge.com",
     }),
-    "https://coslounge.kr"
+    "https://coslounge.com"
   );
 });

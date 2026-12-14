@@ -137,7 +137,7 @@ export function ShareCardModal({
     ctx.fillStyle = "#868694";
     ctx.font = "17px sans-serif";
     ctx.fillText(
-      `실시간 슬롯 확인 및 1:1 지원  ·  coslounge.kr/team/${post.id}`,
+      `실시간 슬롯 확인 및 1:1 지원  ·  coslounge.com/team/${post.id}`,
       88,
       600
     );
@@ -230,7 +230,7 @@ export function ShareCardModal({
 
             <div className="mt-3.5 pt-2.5 border-t border-[var(--line)] flex items-center justify-between text-[11px] text-[var(--muted)]">
               <span>실시간 지원 및 슬롯 확인</span>
-              <span className="font-mono">coslounge.kr/team/{post.id}</span>
+              <span className="font-mono">coslounge.com/team/{post.id}</span>
             </div>
           </div>
         </div>

@@ -1,7 +1,7 @@
 import { CosEvent, CosUser, PRO_CATEGORY_META, ProCategory, ROLE_LABEL_MAP, TeamPost } from "./types";
 
 export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || "https://coslounge.kr"
+  process.env.NEXT_PUBLIC_SITE_URL || "https://coslounge.com"
 ).replace(/\/+$/, "");
 
 export const SITE_NAME = "코스라운지 (CosLounge)";
