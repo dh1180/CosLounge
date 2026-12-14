@@ -1,39 +1,74 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isSupabaseConfigured } from "@/lib/env";
+import { getSupabasePublishableKey, getSupabaseUrl } from "@/lib/env";
+import { sanitizeRedirectPath } from "@/lib/security";
+
+const PROTECTED_PREFIXES = ["/chat", "/settings", "/onboarding"];
+
+function isProtectedPath(pathname: string): boolean {
+  return PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
 
 export async function refreshSupabaseSession(
   request: NextRequest
 ): Promise<NextResponse> {
-  let response = NextResponse.next({ request });
+  let supabaseResponse = NextResponse.next({ request });
 
-  if (!isSupabaseConfigured()) {
-    return response;
+  const url = getSupabaseUrl();
+  const key = getSupabasePublishableKey();
+  if (!url || !key) {
+    return supabaseResponse;
   }
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) =>
-            request.cookies.set(name, value)
-          );
-          response = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options)
-          );
-        },
+  const supabase = createServerClient(url, key, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
       },
-    }
-  );
+      setAll(cookiesToSet, headers) {
+        cookiesToSet.forEach(({ name, value }) =>
+          request.cookies.set(name, value)
+        );
+        supabaseResponse = NextResponse.next({ request });
+        cookiesToSet.forEach(({ name, value, options }) =>
+          supabaseResponse.cookies.set(name, value, options)
+        );
+        Object.entries(headers).forEach(([headerKey, headerValue]) =>
+          supabaseResponse.headers.set(headerKey, headerValue)
+        );
+      },
+    },
+  });
 
-  // Refreshes expired auth tokens transparently on SSR navigation
-  await supabase.auth.getUser();
+  // IMPORTANT: Validate JWT claims via WebCrypto JWKS & refresh expired tokens
+  const { data } = await supabase.auth.getClaims();
+  const isAuthenticated = Boolean(data?.claims?.sub);
+  const { pathname, search } = request.nextUrl;
 
-  return response;
+  if (!isAuthenticated && isProtectedPath(pathname)) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/login";
+    loginUrl.search = "";
+    loginUrl.searchParams.set("next", `${pathname}${search}`);
+
+    const redirectResponse = NextResponse.redirect(loginUrl);
+    supabaseResponse.cookies.getAll().forEach((cookie) => {
+      redirectResponse.cookies.set(cookie);
+    });
+    return redirectResponse;
+  }
+
+  if (isAuthenticated && pathname === "/login") {
+    const nextPath = sanitizeRedirectPath(request.nextUrl.searchParams.get("next"));
+    const targetUrl = new URL(nextPath, request.url);
+    const redirectResponse = NextResponse.redirect(targetUrl);
+    supabaseResponse.cookies.getAll().forEach((cookie) => {
+      redirectResponse.cookies.set(cookie);
+    });
+    return redirectResponse;
+  }
+
+  return supabaseResponse;
 }

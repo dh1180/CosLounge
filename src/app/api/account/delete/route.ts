@@ -46,6 +46,9 @@ export async function DELETE(request: NextRequest) {
     );
   }
 
+  // Revoke active sessions first before deleting user (per Supabase Auth security best practices)
+  await supabase.auth.signOut({ scope: "global" });
+
   const { error } = await admin.auth.admin.deleteUser(user.id);
   if (error) {
     return NextResponse.json(
@@ -54,7 +57,6 @@ export async function DELETE(request: NextRequest) {
     );
   }
 
-  await supabase.auth.signOut();
   return NextResponse.json({
     ok: true,
     mode: "supabase",
