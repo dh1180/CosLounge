@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
   House,
@@ -107,12 +108,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="site-row">
           <div className="site-links">
             <Link href="/" className="cm-brand" aria-label="코스라운지 홈">
-              <svg width="40" height="34" viewBox="0 0 42 34" fill="none" aria-hidden="true">
-                <path d="M20 8C11-2-2 12 6 23C12 31 20 23 24 16C30 5 39 7 39 17C39 25 31 29 25 24"
-                  stroke="currentColor" strokeWidth="6.5" strokeLinecap="round"/>
-                <path d="M26 1v9M21.5 5.5h9" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"/>
-              </svg>
-              CosLounge
+              <Image
+                src={darkMode ? "/brand/coslounge-logo-dark.svg" : "/brand/coslounge-logo.svg"}
+                width={204}
+                height={38}
+                alt="CosLounge"
+                loading="eager"
+                unoptimized
+              />
             </Link>
             <nav className="cm-nav" aria-label="주 메뉴">
               {primaryNav.map((item) => (

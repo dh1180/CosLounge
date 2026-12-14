@@ -120,13 +120,8 @@ body {
 }
 .site-row { justify-content: space-between; height: 76px; }
 .site-links { gap: clamp(30px, 4vw, 68px); }
-.cm-brand {
-  gap: 5px;
-  font: 900 28px/1 Arial, sans-serif;
-  letter-spacing: -.065em;
-  -webkit-text-stroke: .6px;
-}
-.cm-brand svg { color: #3065ff; }
+.cm-brand { flex: none; }
+.cm-brand img { width: 198px; height: auto; }
 .cm-nav { gap: clamp(18px, 2.3vw, 34px); }
 .cm-nav a {
   position: relative;
@@ -463,8 +458,7 @@ body {
   .site-main { padding-top: 14px; }
   .site-tools, .site-user { gap: 2px; }
   .site-user { margin-left: 6px; }
-  .cm-brand { font-size: 23px; gap: 2px; }
-  .cm-brand svg { width: 32px; }
+  .cm-brand img { width: 156px; }
   .site-name, .register-link { display: none; }
   .discover { gap: 34px; }
   .spotlight {
@@ -520,9 +514,6 @@ body {
 }
 
 .feature-cta a:only-child { background: white; color: #111e35; padding: 12px 19px; border-radius: 10px; }
-.cm-brand svg path { stroke-linecap: round; }
-.cm-brand svg path:first-child { stroke-width: 6.5; }
-.cm-brand svg path + path { stroke-width: 2.6; }
 .cm-app .site-head button[title] { color: var(--sub); }
 .cm-app .site-main .bg-\[var\(--accent\)\].text-white { background: #2454d8; }
 .dark .site-main [class*="hover:bg-[var(--accent)]"]:hover { background: #2454d8; color: white; }
@@ -671,7 +662,7 @@ body:has(.application-dialog[open]) { overflow: hidden; }
   .site-profile > span:first-child { width: 28px; height: 28px; }
   .site-tools { gap: 0; }
   .site-tools > button:not([aria-label]) { padding-inline: 6px; }
-  .cm-brand { font-size: 20px; }
+  .cm-brand img { width: 133px; }
 }
 
 .board-tools { display: flex; min-width: 0; align-items: center; gap: 12px; }
