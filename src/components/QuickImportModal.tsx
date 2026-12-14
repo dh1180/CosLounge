@@ -18,7 +18,7 @@ import {
 } from "@/lib/x-parser";
 import { ProCategory, ROLE_LABEL_MAP, SlotRoleType, VisibilityMode } from "@/lib/types";
 
-const SAMPLE_TEAM_TWEET = `12월 서코 토요일 [원신] 수메르 아카데미아 팀코원 & 진사님 모십니다!
+const SAMPLE_TEAM_TWEET = `1월 서코 토요일 [원신] 수메르 아카데미아 팀코원 & 진사님 모십니다!
 성인 한정 / 즐코·싱크 밸런스로 편하게 촬영하고 교류해요 ✨
 확정: 나히다(본인), 알하이탐(확정)
 공석: 카베(공석), 타이나리(공석), 사이노(공석), 팀 전담 사진사(공석)
@@ -28,7 +28,7 @@ https://x.com/yuna_cos_kr/status/18691234567890`;
 const SAMPLE_PROMO_TWEET = `#코스친소 #트친소
 서울/수도권 위주 활동하는 성인 코스어 @yuna_cos_kr 입니다!
 주력 장르: 원신, 붕괴: 스타레일, 명조, 프리렌
-즐코·퀄코 밸런스 지향하고 12월 서코 / 1월 일페 양일 참여 예정이에요!
+즐코·퀄코 밸런스 지향하고 1월 서코 / 2월 일페 양일 참여 예정이에요!
 #흔적선팔 #맞팔환영 #팀코환영 #스튜디오촬영`;
 
 export function QuickImportModal({
@@ -177,8 +177,8 @@ export function QuickImportModal({
             onChange={(e) => setRawText(e.target.value)}
             placeholder={
               mode === "team"
-                ? "예: 12월 서코 토요일 [원신] 팀코 모집합니다! 확정: 푸리나(본인) / 공석: 느비예트(공석), 나비아(공석), 진사님 구함..."
-                : "예: #코스친소 서울권 성인 코스어 @아이디 입니다! 주력: 원신, 스타레일, 즐코 위주, 12월 서코 참여..."
+                ? "예: 1월 서코 토요일 [원신] 팀코 모집합니다! 확정: 푸리나(본인) / 공석: 느비예트(공석), 나비아(공석), 진사님 구함..."
+                : "예: #코스친소 서울권 성인 코스어 @아이디 입니다! 주력: 원신, 스타레일, 즐코 위주, 1월 서코 참여..."
             }
             className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-[#111318] px-4 py-3 text-sm focus:outline-none focus:border-indigo-600"
           />

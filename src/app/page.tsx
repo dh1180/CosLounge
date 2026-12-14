@@ -19,7 +19,11 @@ const services = [
   ["makeup", Sparkles], ["photo", Camera], ["wig", Scissors], ["craft", Hammer],
 ] as const;
 
-const scenes = ["winter", "ballroom", "coast", "lanterns", "arcade"];
+const scenes = ["ilsan", "suwon", "illustar", "busan", "spring"];
+const sceneByEvent: Record<string, string> = {
+  "ev-cw-341": "ilsan", "ev-cw-342": "suwon", "ev-illustar-15": "illustar",
+  "ev-cw-343": "busan", "ev-cw-344": "spring",
+};
 
 function Spotlight({ events, onPick }: { events: CosEvent[]; onPick: (id: string, teams: boolean) => void }) {
   const [position, setPosition] = useState(0);
@@ -27,22 +31,24 @@ function Spotlight({ events, onPick }: { events: CosEvent[]; onPick: (id: string
   if (!events.length) return null;
   const index = position % events.length;
   const event = events[index];
-  const name = event.title.replace(" (PlayX4)", "").replace(/^제\d+회\s*/, "").replace(/\s*\(\d+월[^)]*\)$/, "");
   const edition = event.title.match(/^제\d+회/)?.[0];
-  const src = scenes[index % scenes.length];
+  const theme = edition && event.title.match(/\(([^()]+)\)$/)?.[1];
+  const name = edition ? event.title.slice(edition.length).split(" (")[0].trim() : event.title;
+  const scene = sceneByEvent[event.id] ?? scenes[index % scenes.length];
   const hasTeams = teamPosts.some((p) => p.eventId === event.id && p.slots.some((s) => s.status === "open"));
   const hasPros = proProfiles.some((p) => p.availableEventIds.includes(event.id));
 
   return (
-    <section className="spotlight" aria-label="주요 행사">
-      {src === "winter" ? (
-        <Image src="/images/winter-spotlight.jpg" alt={`${event.title} 겨울 코스프레 일러스트`} fill sizes="(max-width: 760px) 1100px, 1216px"
-          loading="eager" fetchPriority="high" />
-      ) : (
-        <div className="scene-window" aria-hidden="true"><div className={src} /></div>
-      )}
+    <section className="spotlight" data-art={scene} aria-label="주요 행사">
+      <span aria-hidden="true" className="issue-number">{edition?.slice(1, -1) ?? event.startDate.slice(5, 7)}</span>
+      <div className="poster" aria-hidden="true">
+        {scene === "ilsan" ? (
+          <Image src="/images/winter-spotlight.jpg" alt="" fill sizes="(max-width: 760px) 100vw, 640px"
+            loading="eager" fetchPriority="high" />
+        ) : <div className="scene-window" />}
+      </div>
       <div className="feature-copy" aria-live="polite">
-        <div className="feature-tag">행사 캘린더{edition && <span>{edition}</span>}</div>
+        <div className="feature-tag">행사 캘린더{edition && <span>{edition}{theme && " · " + theme}</span>}</div>
         <h1>{name}</h1>
         <div className="feature-info">
           <span><CalendarDays size={17} />{event.startDate.slice(0,4)}.{event.dateLabel}</span>

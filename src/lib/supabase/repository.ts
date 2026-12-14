@@ -5,7 +5,6 @@ import type {
   ClientRequest,
   CommunityBoardType,
   CommunityPost,
-  CosEvent,
   CosUser,
   MannerBadgeCount,
   ProCategory,
@@ -19,7 +18,6 @@ import type {
 import { sanitizeExternalUrl } from "@/lib/security";
 
 export interface ProductionSnapshot {
-  events: CosEvent[];
   users: CosUser[];
   teamPosts: TeamPost[];
   proProfiles: ProProfile[];
@@ -104,7 +102,6 @@ export async function fetchProductionSnapshot(
   authUserId: string | null
 ): Promise<ProductionSnapshot | null> {
   const [
-    eventsRes,
     usersRes,
     reviewsRes,
     teamsRes,
@@ -116,7 +113,6 @@ export async function fetchProductionSnapshot(
     savedRes,
     roomsRes,
   ] = await Promise.all([
-    supabase.from("events").select("*").order("start_date", { ascending: true }),
     supabase
       .from("users")
       .select("*, user_tendencies(*), user_portfolio_photos(*)")
@@ -229,23 +225,6 @@ export async function fetchProductionSnapshot(
       })),
     };
   });
-
-  const events: CosEvent[] = (eventsRes.data ?? []).map((ev) => ({
-    id: ev.slug || ev.id,
-    title: ev.title,
-    shortName: ev.short_name,
-    startDate: ev.start_date,
-    endDate: ev.end_date,
-    dateLabel: ev.date_label,
-    venue: ev.venue,
-    region: ev.region,
-    accentGradient: ev.accent_gradient || "from-rose-600 to-pink-500",
-    tags: ev.tags || [],
-    organizer: ev.organizer,
-    officialUrl: sanitizeExternalUrl(ev.official_url) || "https://cosmeet.kr/events",
-    ticketInfo: ev.ticket_info || "",
-    cosplayGuide: ev.cosplay_guide || "",
-  }));
 
   const teamPosts: TeamPost[] = (teamsRes.data ?? []).map((tp) => {
     const rawSlots = (tp.team_slots ?? []) as {
@@ -405,7 +384,6 @@ export async function fetchProductionSnapshot(
   const saved = (savedRes.data ?? []).map((s) => s.item_key);
 
   return {
-    events,
     users,
     teamPosts,
     proProfiles,

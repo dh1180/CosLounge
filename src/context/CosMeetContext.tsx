@@ -1,12 +1,12 @@
 "use client";
 
+import { upcoming, koreaDate } from "@/lib/events-data";
 import { useBrowserState } from "./useBrowserState";
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import {
   INITIAL_CHAT_ROOMS,
   INITIAL_CLIENT_REQUESTS,
   INITIAL_COMMUNITY_POSTS,
-  INITIAL_EVENTS,
   INITIAL_PRO_PROFILES,
   INITIAL_TEAM_POSTS,
   INITIAL_USERS,
@@ -232,7 +232,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     "localStorage"
   );
 
-  const [events, setEvents] = useState<CosEvent[]>(INITIAL_EVENTS);
+  const [events, setEvents] = useState<CosEvent[]>(() => upcoming());
   const [isSyncingEvents, setIsSyncingEvents] = useState(false);
   const [eventsSyncedAt, setEventsSyncedAt] = useState<string | null>(null);
   const [users, setUsers, usersFailed] = useBrowserState<CosUser[]>(
@@ -302,7 +302,6 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     const hydrate = async (uid: string | null) => {
       const snapshot = await fetchProductionSnapshot(supabase, uid);
       if (cancelled || !snapshot) return;
-      if (snapshot.events.length > 0) setEvents(snapshot.events);
       setUsers(snapshot.users);
       setTeamPosts(snapshot.teamPosts);
       setProProfiles(snapshot.proProfiles);
@@ -404,20 +403,17 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch("/api/events");
       if (!res.ok) throw new Error("Event sync failed");
       const data = await res.json();
-      if (!Array.isArray(data.events) || !data.events.length) {
+      if (!Array.isArray(data.events)) {
         throw new Error("No events");
       }
       setEvents(data.events);
-      setEventsSyncedAt(data.syncedAt || new Date().toISOString());
+      setEventsSyncedAt(data.syncedAt ?? null);
       if (!silent) {
-        const verified =
-          Array.isArray(data.sources) &&
-          data.sources.length > 0 &&
-          data.sources.every((source: { ok: boolean }) => source.ok);
+        const verified = data.syncedAt && !data.includesSnapshot;
         showToast(
           verified
             ? `행사 일정 ${data.events.length}건을 불러왔어요.`
-            : "일부 주최 측과 연결되지 않아 기본 일정이 포함돼 있어요."
+            : "실시간 확인이 어려운 행사는 마지막으로 확인된 일정을 표시해요."
         );
       }
     } catch {
@@ -431,23 +427,31 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/events")
+    let today = koreaDate();
+    const refresh = () => fetch("/api/events")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (
           !cancelled &&
           data &&
-          Array.isArray(data.events) &&
-          data.events.length > 0
+          Array.isArray(data.events)
         ) {
           setEvents(data.events);
-          setEventsSyncedAt(data.syncedAt || new Date().toISOString());
+          setEventsSyncedAt(data.syncedAt ?? null);
         }
       })
       .catch(() => {
-        // Fallback silently to INITIAL_EVENTS
+        // Keep the last verified schedule on network failure.
       });
+    void refresh();
+    const timer = window.setInterval(() => {
+      if (today === koreaDate()) return;
+      today = koreaDate();
+      setEvents(current => current.filter(event => event.endDate >= today));
+      void refresh();
+    }, 60_000);
     return () => {
+      window.clearInterval(timer);
       cancelled = true;
     };
   }, []);

@@ -1,4 +1,4 @@
-import { CosEvent, ProCategory, SlotRoleType } from "./types";
+import type { CosEvent, ProCategory, SlotRoleType } from "./types";
 
 export interface ParsedTeamDraft {
   title: string;
@@ -68,19 +68,25 @@ export function parseTeamTweetText(
   const openChatMatch = text.match(/https?:\/\/open\.kakao\.com\/[^\s]+/i);
   const openChatUrl = openChatMatch ? openChatMatch[0] : "";
 
-  // Detect event from keywords
-  let matchedEvent: CosEvent | undefined;
-  if (/서코|서울코믹/.test(text)) {
-    matchedEvent = events.find((e) => e.id === "ev-seoko-12");
-  } else if (/일페|일러스타/.test(text)) {
-    matchedEvent = events.find((e) => e.id === "ev-illfe-01");
-  } else if (/부코|부산코믹/.test(text)) {
-    matchedEvent = events.find((e) => e.id === "ev-buko-02");
-  } else if (/디쿠|대전/.test(text)) {
-    matchedEvent = events.find((e) => e.id === "ev-dicu-03");
-  } else if (/플엑|플레이엑스포/.test(text)) {
-    matchedEvent = events.find((e) => e.id === "ev-playx4-05");
-  }
+  const aliases: [RegExp, string][] = [
+    [/서코|서울코믹|코믹월드\s*일산/, "서코"],
+    [/일페|일러스타/, "일페"],
+    [/부코|부산코믹|코믹월드\s*부산/, "부코"],
+    [/수원코믹|코믹월드\s*수원/, "수원코믹"],
+    [/디쿠/, "디쿠"], [/플엑|플레이엑스포/, "플엑"], [/AGF/i, "AGF"],
+  ];
+  const alias = aliases.find(([pattern]) => pattern.test(text))?.[1];
+  const explicit = text.match(/(20\d{2})[-./](\d{1,2})[-./](\d{1,2})/);
+  const monthDay = text.match(/(\d{1,2})월\s*(\d{1,2})일|(\d{1,2})\/(\d{1,2})/);
+  const month = explicit?.[2] ?? monthDay?.[1] ?? monthDay?.[3] ?? text.match(/(\d{1,2})월/)?.[1];
+  const day = explicit?.[3] ?? monthDay?.[2] ?? monthDay?.[4];
+  const suffix = month && day ? "-" + month.padStart(2, "0") + "-" + day.padStart(2, "0") : "";
+  const matchedEvent = events.find(e => {
+    if (!alias || !e.shortName.endsWith(" " + alias)) return false;
+    if (!suffix) return !month || Number(e.startDate.slice(5, 7)) === Number(month);
+    const date = (explicit?.[1] ?? e.startDate.slice(0, 4)) + suffix;
+    return e.startDate <= date && date <= e.endDate;
+  });
 
   // Detect purpose
   let purpose: "event" | "studio" | "outdoor" = "event";
@@ -119,19 +125,13 @@ export function parseTeamTweetText(
       ? "adult_only"
       : "all";
 
-  // Detect date
-  let targetDate = matchedEvent?.startDate || "2026-12-26";
-  const isoDateMatch = text.match(/(202[6-9])[-./](\d{1,2})[-./](\d{1,2})/);
-  const monthDayMatch = text.match(/(\d{1,2})월\s*(\d{1,2})일|(\d{1,2})\/(\d{1,2})/);
-  if (isoDateMatch) {
-    const [, y, m, d] = isoDateMatch;
-    targetDate = `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
-  } else if (monthDayMatch && !matchedEvent) {
-    const m = (monthDayMatch[1] || monthDayMatch[3]).padStart(2, "0");
-    const d = (monthDayMatch[2] || monthDayMatch[4]).padStart(2, "0");
-    const year = Number(m) === 12 ? "2026" : "2027";
-    targetDate = `${year}-${m}-${d}`;
-  }
+  const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  const year = explicit?.[1] ?? matchedEvent?.startDate.slice(0, 4)
+    ?? String(Number(today.slice(0, 4)) + Number(suffix < today.slice(4)));
+  const targetDate = suffix ? year + suffix : matchedEvent
+    ? (/일요일/.test(text) && new Date(matchedEvent.endDate).getUTCDay() === 0
+      ? matchedEvent.endDate : matchedEvent.startDate)
+    : "";
 
   // Detect region
   let region = matchedEvent
