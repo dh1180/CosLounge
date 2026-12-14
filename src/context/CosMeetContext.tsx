@@ -917,10 +917,15 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       "yuna_cos";
 
     setUsers((prev) => {
-      const existing = prev.find((u) => u.handle === cleanHandle);
+      const existing = prev.find(
+        (u) =>
+          (authUserId && u.id === authUserId) ||
+          u.handle.toLowerCase() === cleanHandle
+      );
       if (existing) {
         const updated: CosUser = {
           ...existing,
+          handle: cleanHandle,
           nickname: input.nickname || existing.nickname,
           xHandle: input.xHandle || existing.xHandle,
           roles: input.roles.length > 0 ? input.roles : existing.roles,
@@ -943,13 +948,18 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
             headline: input.headline || existing.tendency.headline,
           },
         };
-        return [updated, ...prev.filter((u) => u.handle !== cleanHandle)];
+        return [
+          updated,
+          ...prev.filter(
+            (u) => u.id !== updated.id && u.handle.toLowerCase() !== cleanHandle
+          ),
+        ];
       }
       const created: CosUser = {
         id: authUserId ?? `u-promo-${Date.now()}`,
         handle: cleanHandle,
         nickname: input.nickname || cleanHandle,
-        avatarGradient: "from-pink-500 to-rose-500",
+        avatarGradient: "from-indigo-600 to-blue-500",
         avatarEmoji: "✦",
         bio: input.bio,
         roles: input.roles.length > 0 ? input.roles : ["cosplayer"],
@@ -971,7 +981,12 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
         },
         showcasePhotos: [],
       };
-      return [created, ...prev];
+      return [
+        created,
+        ...prev.filter(
+          (u) => u.id !== created.id && u.handle.toLowerCase() !== cleanHandle
+        ),
+      ];
     });
 
     if (isLiveBackend && authUserId) {
