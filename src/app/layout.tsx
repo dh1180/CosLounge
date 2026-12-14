@@ -16,6 +16,8 @@ const naverVerification = process.env.NEXT_PUBLIC_NAVER_SITE_VERIFICATION;
 const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
 const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || "GTM-536Q3DHG";
 const GA_ID = process.env.NEXT_PUBLIC_GA_ID || "G-G83J4LLRFF";
+const ADSENSE_CLIENT =
+  process.env.NEXT_PUBLIC_ADSENSE_CLIENT || "ca-pub-3862816878614020";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -120,6 +122,11 @@ function gtag(){dataLayer.push(arguments);}
 gtag('js', new Date());
 gtag('config', '${GA_ID}');`,
           }}
+        />
+        <script
+          async
+          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`}
+          crossOrigin="anonymous"
         />
         <link
           rel="stylesheet"
