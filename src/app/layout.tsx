@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import "./globals.css";
 import { CosMeetProvider } from "@/context/CosMeetContext";
 import { AppShell } from "@/components/AppShell";
@@ -14,6 +15,7 @@ import {
 
 const naverVerification = process.env.NEXT_PUBLIC_NAVER_SITE_VERIFICATION;
 const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
+const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || "GTM-536Q3DHG";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -98,6 +100,16 @@ export default function RootLayout({
   return (
     <html lang="ko" className="h-full">
       <head>
+        <Script
+          id="gtm-script"
+          src={`https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`}
+          strategy="beforeInteractive"
+        />
+        <Script id="gtm-datalayer-init" strategy="beforeInteractive">
+          {`window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());`}
+        </Script>
         <link
           rel="stylesheet"
           as="style"
