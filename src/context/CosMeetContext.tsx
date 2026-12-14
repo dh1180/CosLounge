@@ -468,12 +468,11 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     if (isLiveBackend) {
       const supabase = getBrowserSupabaseClient();
       if (!supabase) return;
-      const oauthProvider = provider === "x" ? "twitter" : provider;
       const next =
         typeof window !== "undefined" ? window.location.pathname : "/";
       void supabase.auth
         .signInWithOAuth({
-          provider: oauthProvider,
+          provider,
           options: {
             redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(
               next
