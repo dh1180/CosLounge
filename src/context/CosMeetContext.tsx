@@ -190,6 +190,7 @@ interface CosMeetContextValue {
 
 const CosMeetContext = createContext<CosMeetContextValue | null>(null);
 
+const EMPTY_STRINGS: string[] = [];
 const initialSaved = INITIAL_COMMUNITY_POSTS.filter((p) => p.bookmarkedByMe).map(
   (p) => "post:" + p.id
 );
@@ -216,9 +217,9 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     isBoolean,
     "localStorage"
   );
-  const [saved, setSaved, saveFailed] = useBrowserState(
+  const [saved, setSaved, saveFailed] = useBrowserState<string[]>(
     "saved",
-    isLiveBackend ? [] : initialSaved,
+    isLiveBackend ? EMPTY_STRINGS : initialSaved,
     isStringList,
     "localStorage"
   );
@@ -226,7 +227,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     string[]
   >(
     "blocked",
-    [],
+    EMPTY_STRINGS,
     isStringList,
     "localStorage"
   );
