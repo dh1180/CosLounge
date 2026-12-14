@@ -27,6 +27,12 @@ export default function robots(): MetadataRoute.Robots {
         disallow: DISALLOWED_PATHS,
       },
       {
+        // Daum / Kakao Search Crawler
+        userAgent: "Daumoa",
+        allow: ["/", "/api/og"],
+        disallow: DISALLOWED_PATHS,
+      },
+      {
         userAgent: "Googlebot",
         allow: ["/", "/api/og"],
         disallow: DISALLOWED_PATHS,

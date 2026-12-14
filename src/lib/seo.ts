@@ -1,3 +1,4 @@
+import { upgradeAvatarUrl } from "./security";
 import { CosEvent, CosUser, PRO_CATEGORY_META, ProCategory, ROLE_LABEL_MAP, TeamPost } from "./types";
 
 export const SITE_URL = (
@@ -139,7 +140,7 @@ export function buildWebsiteJsonLd() {
         url: SITE_URL,
         logo: {
           "@type": "ImageObject",
-          url: absoluteUrl("/icon"),
+          url: absoluteUrl("/brand/coslounge-app-512.png"),
           width: 512,
           height: 512,
         },
@@ -178,6 +179,7 @@ export function buildEventsJsonLd(events: CosEvent[]) {
         endDate: ev.endDate,
         eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
         eventStatus: "https://schema.org/EventScheduled",
+        image: [absoluteUrl("/api/og?type=events")],
         location: {
           "@type": "Place",
           name: ev.venue,
@@ -209,8 +211,24 @@ export function buildTeamPostJsonLd(post: TeamPost, linkedEvent?: CosEvent) {
     "@type": "Event",
     name: post.title,
     startDate: post.targetDate,
+    endDate: post.targetDate,
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
     eventStatus: "https://schema.org/EventScheduled",
+    image: [
+      post.coverImage && !post.coverImage.startsWith("data:")
+        ? absoluteUrl(post.coverImage)
+        : absoluteUrl(`/api/og?type=team&id=${encodeURIComponent(post.id)}`),
+    ],
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "KRW",
+      availability:
+        openChars.length > 0
+          ? "https://schema.org/InStock"
+          : "https://schema.org/SoldOut",
+      url: absoluteUrl(`/team/${post.id}`),
+    },
     location: {
       "@type": "Place",
       name: linkedEvent?.venue || post.region,
@@ -258,9 +276,17 @@ export function buildProfileJsonLd(user: CosUser) {
     sameAs.push(`https://instagram.com/${user.instaHandle.replace(/^@/, "")}`);
   }
 
+  const avatar = upgradeAvatarUrl(user.avatarUrl);
+  const parsedDate = user.bumpedAt ? new Date(user.bumpedAt) : null;
+  const dateModified =
+    parsedDate && !Number.isNaN(parsedDate.getTime())
+      ? parsedDate.toISOString()
+      : undefined;
+
   return {
     "@context": "https://schema.org",
     "@type": "ProfilePage",
+    ...(dateModified ? { dateModified } : {}),
     mainEntity: {
       "@type": "Person",
       name: user.nickname,
@@ -272,8 +298,8 @@ export function buildProfileJsonLd(user: CosUser) {
         name: user.region,
       },
       knowsAbout: user.mainGenres,
-      ...(user.avatarUrl && !user.avatarUrl.startsWith("data:")
-        ? { image: absoluteUrl(user.avatarUrl) }
+      ...(avatar && !avatar.startsWith("data:")
+        ? { image: absoluteUrl(avatar) }
         : {}),
       url: absoluteUrl(`/@${user.handle}`),
       sameAs,

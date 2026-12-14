@@ -14,7 +14,30 @@ function isProtectedPath(pathname: string): boolean {
 export async function refreshSupabaseSession(
   request: NextRequest
 ): Promise<NextResponse> {
+  // Canonical domain enforcement: 308 redirect www.coslounge.com -> coslounge.com
+  const rawHost = (
+    request.headers.get("x-forwarded-host") ||
+    request.headers.get("host") ||
+    request.nextUrl.host
+  )
+    .split(",")[0]
+    ?.trim()
+    .toLowerCase();
+
+  if (rawHost === "www.coslounge.com") {
+    const { pathname, search } = request.nextUrl;
+    return NextResponse.redirect(
+      `https://coslounge.com${pathname}${search}`,
+      308
+    );
+  }
+
+  const isStagingHost = Boolean(rawHost && rawHost.endsWith(".up.railway.app"));
+
   let supabaseResponse = NextResponse.next({ request });
+  if (isStagingHost) {
+    supabaseResponse.headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
 
   const url = getSupabaseUrl();
   const key = getSupabasePublishableKey();
@@ -32,6 +55,9 @@ export async function refreshSupabaseSession(
           request.cookies.set(name, value)
         );
         supabaseResponse = NextResponse.next({ request });
+        if (isStagingHost) {
+          supabaseResponse.headers.set("X-Robots-Tag", "noindex, nofollow");
+        }
         cookiesToSet.forEach(({ name, value, options }) =>
           supabaseResponse.cookies.set(name, value, options)
         );

@@ -52,7 +52,7 @@ export async function generateMetadata({
       url: `/pro/${validCategory}`,
       images: [
         {
-          url: seo.ogImage,
+          url: `/api/og?type=pro&category=${validCategory}`,
           width: 1200,
           height: 630,
           alt: `${seo.title} — 코스라운지`,
@@ -63,7 +63,7 @@ export async function generateMetadata({
       card: "summary_large_image",
       title: seo.title,
       description: seo.description,
-      images: [seo.ogImage],
+      images: [`/api/og?type=pro&category=${validCategory}`],
     },
   };
 }

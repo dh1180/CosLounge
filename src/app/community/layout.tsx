@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     url: "/community",
     images: [
       {
-        url: "/images/gallery-opera.jpg",
+        url: "/api/og?type=community",
         width: 1200,
         height: 630,
         alt: "코스라운지 코스프레 커뮤니티 갤러리",
@@ -37,7 +37,7 @@ export const metadata: Metadata = {
     title: "코스프레 커뮤니티 · 사진 갤러리 · 제작 팁 · 행사 후기",
     description:
       "코스프레 사진 갤러리, 가발·메이크업 제작 팁, 행사 후기 소통 타임라인.",
-    images: ["/images/gallery-opera.jpg"],
+    images: ["/api/og?type=community"],
   },
 };
 
