@@ -76,7 +76,7 @@ function OnboardingInner() {
         checked: true,
         available: Boolean(data.available),
         message: data.available
-          ? `coslounge.kr/@${local.handle} 주소를 사용할 수 있어요.`
+          ? `coslounge.com/@${local.handle} 주소를 사용할 수 있어요.`
           : data.reason || "사용할 수 없는 아이디입니다.",
       });
       return Boolean(data.available);
@@ -188,7 +188,7 @@ function OnboardingInner() {
             나만의 코스라운지 프로필 만들기
           </h1>
           <p className="text-sm text-[var(--sub)]">
-            고유 프로필 주소(<code className="text-xs">coslounge.kr/@아이디</code>)와
+            고유 프로필 주소(<code className="text-xs">coslounge.com/@아이디</code>)와
             활동 정보를 설정하면 팀코 지원과 작업자 문의를 바로 시작할 수 있어요.
           </p>
         </div>

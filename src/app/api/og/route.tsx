@@ -178,7 +178,7 @@ export async function GET(req: NextRequest) {
   const card = await buildCardContent(req);
 
   const allText = [
-    "CosLounge코스라운지coslounge.krC·",
+    "CosLounge코스라운지coslounge.comC·",
     card.badge,
     card.title,
     card.subtitle,
@@ -441,7 +441,7 @@ export async function GET(req: NextRequest) {
                 display: "flex",
               }}
             >
-              coslounge.kr
+              coslounge.com
             </div>
           </div>
         </div>
