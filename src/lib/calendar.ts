@@ -28,9 +28,9 @@ export function calendarFile(event: CosEvent, now = new Date()) {
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//CosMeet//Events//KO",
+    "PRODID:-//CosLounge//Events//KO",
     "BEGIN:VEVENT",
-    "UID:" + encodeURIComponent(event.id) + "@cosmeet",
+    "UID:" + encodeURIComponent(event.id) + "@coslounge",
     "DTSTAMP:" + now.toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z"),
     "DTSTART;VALUE=DATE:" + event.startDate.replaceAll("-", ""),
     "DTEND;VALUE=DATE:" + end.toISOString().slice(0, 10).replaceAll("-", ""),

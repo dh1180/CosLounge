@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     "코스프레 사진사 등록",
     "가발 세팅사 등록",
     "코스프레 수주 등록",
-    "코스밋 작업자 등록",
+    "코스라운지 작업자 등록",
   ],
   alternates: {
     canonical: "/partner",
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
         url: "/api/og?type=partner",
         width: 1200,
         height: 630,
-        alt: "코스밋 작업자 프로필 등록 안내",
+        alt: "코스라운지 작업자 프로필 등록 안내",
       },
     ],
   },

@@ -129,7 +129,7 @@ export default function CommunityPage() {
       board: attachedImages.length > 0 ? "gallery" : composerBoard,
       title,
       content: trimmed,
-      tags: extractedTags.length > 0 ? extractedTags : ["코스밋"],
+      tags: extractedTags.length > 0 ? extractedTags : ["코스라운지"],
       imageUrls: attachedImages,
       visibility: composerVisibility,
     });
@@ -603,7 +603,7 @@ export default function CommunityPage() {
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-bold text-[15px] text-[var(--ink)] flex items-center gap-1.5">
               <Hash className="w-4 h-4 text-[var(--accent)]" />
-              코스밋 실시간 태그
+              코스라운지 실시간 태그
             </h2>
             {activeTag && (
               <button

@@ -55,7 +55,7 @@ export async function generateMetadata({
           url: seo.ogImage,
           width: 1200,
           height: 630,
-          alt: `${seo.title} — 코스밋`,
+          alt: `${seo.title} — 코스라운지`,
         },
       ],
     },

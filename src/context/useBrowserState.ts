@@ -15,7 +15,7 @@ export function useBrowserState<T>(
   const acceptsRef = useRef(accepts);
   const restored = useRef(initial);
   const [failed, setFailed] = useState(false);
-  const key = "cosmeet:v1:" + name;
+  const key = "coslounge:v1:" + name;
 
   useEffect(() => {
     initialRef.current = initial;

@@ -1,5 +1,5 @@
 -- ============================================================================
--- 코스밋 (CosMeet) 프로덕션 Supabase PostgreSQL 스키마 · RLS · 트리거 · 스토리지
+-- 코스라운지 (CosLounge) 프로덕션 Supabase PostgreSQL 스키마 · RLS · 트리거 · 스토리지
 -- Supabase Security & Performance Advisor 준수 (private 스키마 트리거 + (select auth.uid()))
 -- ============================================================================
 
@@ -924,8 +924,8 @@ end $$;
 -- ============================================================================
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
-  'cosmeet-media',
-  'cosmeet-media',
+  'coslounge-media',
+  'coslounge-media',
   true,
   5242880,
   array['image/jpeg', 'image/png', 'image/webp', 'image/gif']
@@ -939,13 +939,13 @@ set
 drop policy if exists "Public read cosmeet media" on storage.objects;
 create policy "Public read cosmeet media" on storage.objects
   for select to anon, authenticated
-  using (bucket_id = 'cosmeet-media');
+  using (bucket_id = 'coslounge-media');
 
 drop policy if exists "Authenticated upload own folder" on storage.objects;
 create policy "Authenticated upload own folder" on storage.objects
   for insert to authenticated
   with check (
-    bucket_id = 'cosmeet-media'
+    bucket_id = 'coslounge-media'
     and (storage.foldername(name))[1] = 'uploads'
     and (storage.foldername(name))[2] = (select auth.uid())::text
   );
@@ -954,12 +954,12 @@ drop policy if exists "Authenticated update own media" on storage.objects;
 create policy "Authenticated update own media" on storage.objects
   for update to authenticated
   using (
-    bucket_id = 'cosmeet-media'
+    bucket_id = 'coslounge-media'
     and (storage.foldername(name))[1] = 'uploads'
     and (storage.foldername(name))[2] = (select auth.uid())::text
   )
   with check (
-    bucket_id = 'cosmeet-media'
+    bucket_id = 'coslounge-media'
     and (storage.foldername(name))[1] = 'uploads'
     and (storage.foldername(name))[2] = (select auth.uid())::text
   );
@@ -968,7 +968,7 @@ drop policy if exists "Authenticated delete own media" on storage.objects;
 create policy "Authenticated delete own media" on storage.objects
   for delete to authenticated
   using (
-    bucket_id = 'cosmeet-media'
+    bucket_id = 'coslounge-media'
     and (storage.foldername(name))[1] = 'uploads'
     and (storage.foldername(name))[2] = (select auth.uid())::text
   );

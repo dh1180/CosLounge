@@ -58,7 +58,7 @@ export default function EventsHubPage() {
     proCount: number
   ) => {
     const shareUrl = `${window.location.origin}/team?event=${eventId}`;
-    const text = `[${shortName} (${dateLabel}) 코스프레 모아보기]\n• 현재 모집 중인 팀코: ${teamCount}팀\n• 해당 행사 예약 가능 작업자(메쿠·진사·가발·수주): ${proCount}명\n공석 확인 및 예약 바로가기 👉 ${shareUrl}\n#${shortName.replace(/\s+/g, "")} #코스프레_팀구 #메쿠사 #코스밋`;
+    const text = `[${shortName} (${dateLabel}) 코스프레 모아보기]\n• 현재 모집 중인 팀코: ${teamCount}팀\n• 해당 행사 예약 가능 작업자(메쿠·진사·가발·수주): ${proCount}명\n공석 확인 및 예약 바로가기 👉 ${shareUrl}\n#${shortName.replace(/\s+/g, "")} #코스프레_팀구 #메쿠사 #코스라운지`;
     try {
       await navigator.clipboard.writeText(text);
       showToast(`${shortName} X(트위터) 홍보 문구가 클립보드에 복사되었습니다.`);

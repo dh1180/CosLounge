@@ -39,11 +39,11 @@ export default function GlobalError({
             style={{
               fontSize: "12px",
               fontWeight: 700,
-              color: "#c81960",
+              color: "#2356df",
               marginBottom: "8px",
             }}
           >
-            COSMEET SERVICE RECOVERY
+            COSLOUNGE SERVICE RECOVERY
           </div>
           <h1 style={{ fontSize: "20px", margin: "0 0 10px" }}>
             서비스 화면을 복구하는 중 문제가 발생했습니다
@@ -64,7 +64,7 @@ export default function GlobalError({
               padding: "10px 20px",
               borderRadius: "10px",
               border: "none",
-              backgroundColor: "#c81960",
+              backgroundColor: "#2356df",
               color: "#ffffff",
               fontSize: "14px",
               fontWeight: 600,

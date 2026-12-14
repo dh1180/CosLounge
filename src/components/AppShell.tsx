@@ -106,13 +106,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <header className="site-head">
         <div className="site-row">
           <div className="site-links">
-            <Link href="/" className="cm-brand" aria-label="코스밋 홈">
+            <Link href="/" className="cm-brand" aria-label="코스라운지 홈">
               <svg width="40" height="34" viewBox="0 0 42 34" fill="none" aria-hidden="true">
                 <path d="M20 8C11-2-2 12 6 23C12 31 20 23 24 16C30 5 39 7 39 17C39 25 31 29 25 24"
                   stroke="currentColor" strokeWidth="6.5" strokeLinecap="round"/>
                 <path d="M26 1v9M21.5 5.5h9" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"/>
               </svg>
-              CosMeet
+              CosLounge
             </Link>
             <nav className="cm-nav" aria-label="주 메뉴">
               {primaryNav.map((item) => (
@@ -191,7 +191,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="max-w-[1264px] mx-auto px-6 py-10 grid grid-cols-12 gap-8 text-sm">
           <div className="col-span-5 space-y-2.5">
             <div className="font-bold text-base text-[var(--ink)]">
-              코스밋 (CosMeet)
+              코스라운지 (CosLounge)
             </div>
             <p className="text-[13px] leading-relaxed text-[var(--sub)] max-w-sm">
               국내 코스프레 팀코 구인, 메쿠사·사진사·가발 세팅·의상/소품 수주 예약, 공식 행사 일정과 코스친소를 한곳에서 연결하는 크리에이터 플랫폼입니다.
@@ -241,7 +241,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link href="/privacy" className="hover:text-[var(--ink)] underline font-semibold">개인정보처리방침</Link>
             </div>
             <p className="text-xs text-[var(--muted)] pt-1">
-              © 2026 CosMeet. All rights reserved.
+              © 2026 CosLounge. All rights reserved.
             </p>
           </div>
         </div>
@@ -258,7 +258,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <span>·</span>
           <Link href="/settings" className="hover:text-[var(--ink)]">설정</Link>
         </div>
-        <p>© 2026 CosMeet</p>
+        <p>© 2026 CosLounge</p>
       </div>
 
       {/* Mobile Bottom Navigation */}
@@ -289,11 +289,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Social Login Modal */}
       {isLoginModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-7 shadow-2xl">
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+          onClick={() => setLoginModalOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="login-modal-title"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-7 shadow-2xl"
+          >
             <div className="flex items-center justify-between">
-              <h3 className="text-xl font-bold text-[var(--ink)]">
-                {backendMode === "supabase" ? "코스밋 로그인" : "코스밋 체험 로그인"}
+              <h3 id="login-modal-title" className="text-xl font-bold text-[var(--ink)]">
+                {backendMode === "supabase" ? "코스라운지 로그인" : "코스라운지 체험 로그인"}
               </h3>
               <button
                 onClick={() => setLoginModalOpen(false)}

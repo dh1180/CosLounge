@@ -34,7 +34,7 @@ export async function GET() {
   return NextResponse.json(
     {
       status: healthy ? "ok" : "degraded",
-      service: "cosmeet",
+      service: "coslounge",
       version: APP_VERSION,
       mode,
       storage,

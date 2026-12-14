@@ -31,7 +31,7 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: "https",
-        hostname: "media.cosmeet.kr",
+        hostname: "media.coslounge.kr",
       },
     ],
   },

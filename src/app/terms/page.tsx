@@ -11,7 +11,7 @@ export default function TermsPage() {
           TERMS OF SERVICE
         </p>
         <h1 className="text-2xl sm:text-3xl font-bold text-[var(--ink)] tracking-tight">
-          코스밋(CosMeet) 서비스 이용약관
+          코스라운지(CosLounge) 서비스 이용약관
         </h1>
         <p className="text-sm text-[var(--sub)]">
           시행일자: 2026년 12월 14일 · 문의:{" "}
@@ -25,7 +25,7 @@ export default function TermsPage() {
         <section className="space-y-2">
           <h2 className="text-base font-bold">제1조 (목적)</h2>
           <p className="text-[var(--sub)]">
-            본 약관은 코스밋(이하 &ldquo;서비스&rdquo;)이 제공하는 국내 코스프레 팀코 구인,
+            본 약관은 코스라운지(이하 &ldquo;서비스&rdquo;)이 제공하는 국내 코스프레 팀코 구인,
             전문 작업자(메쿠사·사진사·가발 세팅·의상/소품 수주) 프로필 연결, 공식 행사 일정
             안내, 코스친소 및 커뮤니티 서비스의 이용 조건과 절차, 이용자와 운영자 간의 권리·의무
             및 책임 사항을 규정함을 목적으로 합니다.
@@ -60,7 +60,7 @@ export default function TermsPage() {
             제3조 (통신판매중개 비관여 및 당사자 간 직접 거래 원칙)
           </h2>
           <p className="text-[var(--sub)]">
-            코스밋은 코스어와 전문 작업자 또는 팀코 참여자 간의 만남과 소통을 지원하는 정보
+            코스라운지은 코스어와 전문 작업자 또는 팀코 참여자 간의 만남과 소통을 지원하는 정보
             플랫폼입니다. 서비스 내에서 결제·에스크로·정산을 대행하거나 중개 수수료를 징수하지
             않으며, 모든 예약금·작업비 정산, 일정 조율, 대관비 분담, 환불 및 작업 결과물에 관한
             계약과 책임은 거래 당사자 간에 직접 귀속됩니다.

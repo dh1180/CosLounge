@@ -57,7 +57,7 @@ export const metadata: Metadata = {
         url: "/api/og",
         width: 1200,
         height: 630,
-        alt: "코스밋 (CosMeet) — 국내 코스프레 팀코·작업자·행사 통합 플랫폼",
+        alt: "코스라운지 (CosLounge) — 국내 코스프레 팀코·작업자·행사 통합 플랫폼",
       },
     ],
   },

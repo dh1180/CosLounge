@@ -41,7 +41,7 @@ export default function SettingsPage() {
   const handleExportData = () => {
     const payload = {
       exportedAt: new Date().toISOString(),
-      service: "CosMeet",
+      service: "CosLounge",
       profile: currentUser
         ? {
             handle: currentUser.handle,
@@ -62,7 +62,7 @@ export default function SettingsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `cosmeet-backup-${currentUser?.handle || "guest"}.json`;
+    a.download = `coslounge-backup-${currentUser?.handle || "guest"}.json`;
     a.click();
     URL.revokeObjectURL(url);
     showToast("내 계정 설정과 보관함 데이터를 JSON으로 내보냈습니다.");

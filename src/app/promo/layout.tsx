@@ -28,7 +28,7 @@ export const metadata: Metadata = {
         url: "/api/og?type=promo",
         width: 1200,
         height: 630,
-        alt: "코스밋 코스친소 · 계정 홍보",
+        alt: "코스라운지 코스친소 · 계정 홍보",
       },
     ],
   },

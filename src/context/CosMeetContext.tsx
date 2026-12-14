@@ -347,7 +347,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     if (!supabase) return;
 
     const channel = supabase
-      .channel(`cosmeet-chat-${authUserId}`)
+      .channel(`coslounge-chat-${authUserId}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "chat_messages" },
@@ -567,7 +567,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
   const resetDemoSession = () => {
     if (typeof window !== "undefined") {
       Object.keys(window.sessionStorage).forEach((k) => {
-        if (k.startsWith("cosmeet:v1:")) window.sessionStorage.removeItem(k);
+        if (k.startsWith("coslounge:v1:")) window.sessionStorage.removeItem(k);
       });
     }
     setUsers(INITIAL_USERS);

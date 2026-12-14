@@ -17,7 +17,7 @@ import { PRO_CATEGORY_META, ProCategory } from "@/lib/types";
 const GUARANTEES = [
   "수수료 없이 기존처럼 1:1 채팅이나 오픈채팅으로 직접 조율·정산해요.",
   "서코·일페 등 참여 가능한 행사만 체크해 두면 해당 행사 코스어에게 바로 보여져요.",
-  "X 바이오에 걸어둘 수 있는 나만의 단가표·포트폴리오 링크(cosmeet.kr/@아이디)가 생겨요.",
+  "X 바이오에 걸어둘 수 있는 나만의 단가표·포트폴리오 링크(coslounge.kr/@아이디)가 생겨요.",
   "언제든 내용을 수정하거나 잠시 휴식(비공개) 상태로 바꿀 수 있어요.",
 ];
 
@@ -108,7 +108,7 @@ export default function PartnerOnboardingPage() {
 
   const handleCopyDmTemplate = async () => {
     const partnerUrl = `${window.location.origin}/partner`;
-    const dmText = `안녕하세요! 국내 코스프레 팀코·메쿠·사진·가발·수주 통합 플랫폼 '코스밋(CosMeet)'입니다.\nX에서 올려주신 작업물 보고 너무 멋져서 프로필 등록을 정중히 제안드려요!\n\n• 수수료 0원 (기존처럼 직접 정산 · 오픈채팅 연결 가능)\n• 서코·일페 등 행사별 예약 가능 일정 & 단가표 한 페이지 정리\n• X 바이오용 고유 링크(/@아이디) 무료 제공\n\n관심 있으시면 아래에서 가볍게 프로필 올려보실 수 있어요!\n👉 ${partnerUrl}`;
+    const dmText = `안녕하세요! 국내 코스프레 팀코·메쿠·사진·가발·수주 통합 플랫폼 '코스라운지(CosLounge)'입니다.\nX에서 올려주신 작업물 보고 너무 멋져서 프로필 등록을 정중히 제안드려요!\n\n• 수수료 0원 (기존처럼 직접 정산 · 오픈채팅 연결 가능)\n• 서코·일페 등 행사별 예약 가능 일정 & 단가표 한 페이지 정리\n• X 바이오용 고유 링크(/@아이디) 무료 제공\n\n관심 있으시면 아래에서 가볍게 프로필 올려보실 수 있어요!\n👉 ${partnerUrl}`;
     try {
       await navigator.clipboard.writeText(dmText);
       showToast("작업자 초대용 X DM 문구와 링크가 복사되었습니다.");

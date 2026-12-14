@@ -6,7 +6,7 @@ export default function Loading() {
       aria-live="polite"
     >
       <div className="w-7 h-7 rounded-full border-2 border-[var(--line-strong)] border-t-[var(--accent)] animate-spin" />
-      <span>코스밋 화면을 불러오는 중...</span>
+      <span>코스라운지 화면을 불러오는 중...</span>
     </div>
   );
 }

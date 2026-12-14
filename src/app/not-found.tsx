@@ -27,7 +27,7 @@ export default function NotFound() {
             <Home className="w-4 h-4 text-[var(--accent)] shrink-0" />
             <div>
               <div className="text-sm font-semibold text-[var(--ink)]">홈으로 이동</div>
-              <div className="text-xs text-[var(--sub)]">코스밋 메인 대시보드</div>
+              <div className="text-xs text-[var(--sub)]">코스라운지 메인 대시보드</div>
             </div>
           </Link>
 
