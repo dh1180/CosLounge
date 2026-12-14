@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { JsonLd } from "@/components/JsonLd";
 import { EXTENDED_OFFICIAL_EVENTS } from "@/lib/events-data";
-import { INITIAL_TEAM_POSTS } from "@/lib/mock-data";
 import { buildBreadcrumbJsonLd, buildTeamPostJsonLd } from "@/lib/seo";
+import { getPublicTeamPostForSeo } from "@/lib/supabase/server-queries";
 
 export async function generateMetadata({
   params,
@@ -10,7 +10,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const post = INITIAL_TEAM_POSTS.find((item) => item.id === id);
+  const post = await getPublicTeamPostForSeo(id);
 
   if (!post) {
     return {
@@ -100,7 +100,7 @@ export default async function TeamDetailLayout({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const post = INITIAL_TEAM_POSTS.find((item) => item.id === id);
+  const post = await getPublicTeamPostForSeo(id);
 
   if (!post || post.visibility !== "public") {
     return <>{children}</>;

@@ -26,6 +26,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const {
+    backendMode,
     isLoggedIn,
     currentUser,
     loginWithProvider,
@@ -226,18 +227,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <div className="col-span-3 space-y-2">
             <div className="font-semibold text-[13px] text-[var(--ink)]">
-              작업자 · 안내
+              작업자 · 정책
             </div>
             <ul className="space-y-1.5 text-[13px]">
               <li><Link href="/partner" className="hover:text-[var(--ink)]">작업자 프로필 등록</Link></li>
               <li><Link href="/chat" className="hover:text-[var(--ink)]">1:1 매칭 채팅</Link></li>
+              <li><Link href="/settings" className="hover:text-[var(--ink)]">계정 · 프라이버시 설정</Link></li>
+              <li><Link href="/guidelines" className="hover:text-[var(--ink)]">커뮤니티 안전 가이드라인</Link></li>
             </ul>
-            <p className="text-xs text-[var(--muted)] pt-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted)] pt-2">
+              <Link href="/terms" className="hover:text-[var(--ink)] underline">이용약관</Link>
+              <span>·</span>
+              <Link href="/privacy" className="hover:text-[var(--ink)] underline font-semibold">개인정보처리방침</Link>
+            </div>
+            <p className="text-xs text-[var(--muted)] pt-1">
               © 2026 CosMeet. All rights reserved.
             </p>
           </div>
         </div>
       </footer>
+
+      {/* Compact Mobile Legal Footer */}
+      <div className="lg:hidden border-t border-[var(--line)] bg-[var(--surface)] px-4 pt-4 pb-24 text-center text-xs text-[var(--muted)] space-y-2">
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <Link href="/terms" className="hover:text-[var(--ink)]">이용약관</Link>
+          <span>·</span>
+          <Link href="/privacy" className="hover:text-[var(--ink)] font-semibold">개인정보처리방침</Link>
+          <span>·</span>
+          <Link href="/guidelines" className="hover:text-[var(--ink)]">안전 가이드라인</Link>
+          <span>·</span>
+          <Link href="/settings" className="hover:text-[var(--ink)]">설정</Link>
+        </div>
+        <p>© 2026 CosMeet</p>
+      </div>
 
       {/* Mobile Bottom Navigation */}
       <nav className="lg:hidden fixed cm-bottom bottom-0 inset-x-0 z-40 bg-[var(--surface)]/95 backdrop-blur-md border-t border-[var(--line)] px-2 py-2">
@@ -271,17 +293,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="w-full max-w-md rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-7 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="text-xl font-bold text-[var(--ink)]">
-                코스밋 체험 로그인
+                {backendMode === "supabase" ? "코스밋 로그인" : "코스밋 체험 로그인"}
               </h3>
               <button
                 onClick={() => setLoginModalOpen(false)}
+                aria-label="닫기"
                 className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)]"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
             <p className="text-sm text-[var(--sub)] mt-2 leading-relaxed">
-              예시 계정으로 로그인합니다. 글과 대화는 이 탭에만 남고 보관함은 같은 브라우저에서 공유됩니다.
+              {backendMode === "supabase"
+                ? "소셜 계정으로 간편하게 시작하고 팀코 모집·작업자 예약·실시간 1:1 채팅을 이용해 보세요."
+                : "예시 계정으로 로그인합니다. 글과 대화는 이 탭에만 남고 보관함은 같은 브라우저에서 공유됩니다."}
             </p>
 
             <div className="mt-6 space-y-2.5">
@@ -305,6 +330,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span>Google 계정으로 계속하기</span>
               </button>
             </div>
+
+            <p className="mt-4 text-[11px] leading-relaxed text-[var(--muted)] text-center">
+              계속 진행하면{" "}
+              <Link
+                href="/terms"
+                onClick={() => setLoginModalOpen(false)}
+                className="underline hover:text-[var(--ink)]"
+              >
+                이용약관
+              </Link>{" "}
+              및{" "}
+              <Link
+                href="/privacy"
+                onClick={() => setLoginModalOpen(false)}
+                className="underline hover:text-[var(--ink)]"
+              >
+                개인정보처리방침
+              </Link>
+              에 동의하게 됩니다.
+            </p>
           </div>
         </div>
       )}
@@ -331,7 +376,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
 
-            <p className="mt-3 text-sm text-[var(--sub)]">체험용 채팅으로 현재 탭에만 저장돼요. 상대방에게 실제로 전송되지 않습니다.</p>
+            <p className="mt-3 text-sm text-[var(--sub)]">
+              {backendMode === "supabase"
+                ? "입력한 내용은 상대방과의 1:1 채팅방으로 즉시 전송됩니다."
+                : "체험용 채팅으로 현재 탭에만 저장돼요. 상대방에게 실제로 전송되지 않습니다."}
+            </p>
             <form onSubmit={handleApplicationSubmit} className="mt-5 space-y-4">
               <div>
                 <label htmlFor="option" className="block text-sm font-semibold text-[var(--ink)] mb-1.5">
@@ -381,7 +430,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <a
                     href={applicationTarget.openChatUrl}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] shrink-0"
                   >
                     열기 <ExternalLink className="w-3.5 h-3.5" />
@@ -402,7 +451,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-semibold"
                 >
                   <Send className="w-4 h-4" />
-                  채팅방에 추가
+                  {backendMode === "supabase" ? "문의 전송하기" : "채팅방에 추가"}
                 </button>
               </div>
             </form>

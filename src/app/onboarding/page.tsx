@@ -1,0 +1,417 @@
+"use client";
+
+import React, { Suspense, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { CheckCircle2, AlertCircle, ShieldCheck } from "lucide-react";
+import { useCosMeet } from "@/context/CosMeetContext";
+import { getBrowserSupabaseClient } from "@/lib/supabase/client";
+import { sanitizeRedirectPath, validateHandle } from "@/lib/security";
+import { ProCategory, ROLE_LABEL_MAP } from "@/lib/types";
+
+const REGIONS = [
+  "서울/수도권",
+  "부산/경남",
+  "대구/경북",
+  "대전/충청",
+  "광주/전라",
+  "강원/제주",
+];
+
+const ROLE_OPTIONS: ("cosplayer" | ProCategory)[] = [
+  "cosplayer",
+  "makeup",
+  "photo",
+  "wig",
+  "craft",
+];
+
+function OnboardingInner() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextPath = sanitizeRedirectPath(searchParams.get("next"));
+  const { currentUser, upsertPromoProfile, showToast } = useCosMeet();
+
+  const [handle, setHandle] = useState(currentUser?.handle ?? "");
+  const [handleStatus, setHandleStatus] = useState<{
+    checked: boolean;
+    available: boolean;
+    message?: string;
+  }>({ checked: false, available: false });
+  const [nickname, setNickname] = useState(currentUser?.nickname ?? "");
+  const [roles, setRoles] = useState<("cosplayer" | ProCategory)[]>(
+    currentUser?.roles ?? ["cosplayer"]
+  );
+  const [genresText, setGenresText] = useState(
+    currentUser?.mainGenres.join(", ") ?? "원신, 붕괴: 스타레일"
+  );
+  const [region, setRegion] = useState(currentUser?.region ?? "서울/수도권");
+  const [ageGroup, setAgeGroup] = useState<"adult" | "minor">(
+    currentUser?.ageGroup ?? "adult"
+  );
+  const [bio, setBio] = useState(currentUser?.bio ?? "");
+  const [agreeTerms, setAgreeTerms] = useState(false);
+  const [agreePrivacy, setAgreePrivacy] = useState(false);
+  const [agreeAge, setAgreeAge] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const checkHandleAvailability = async () => {
+    const local = validateHandle(handle);
+    if (!local.ok) {
+      setHandleStatus({
+        checked: true,
+        available: false,
+        message: local.reason,
+      });
+      return false;
+    }
+
+    try {
+      const res = await fetch(
+        `/api/auth/check-handle?handle=${encodeURIComponent(local.handle)}`
+      );
+      const data = await res.json();
+      setHandle(local.handle);
+      setHandleStatus({
+        checked: true,
+        available: Boolean(data.available),
+        message: data.available
+          ? `cosmeet.kr/@${local.handle} 주소를 사용할 수 있어요.`
+          : data.reason || "사용할 수 없는 아이디입니다.",
+      });
+      return Boolean(data.available);
+    } catch {
+      setHandleStatus({
+        checked: true,
+        available: false,
+        message: "중복 확인 중 오류가 발생했습니다.",
+      });
+      return false;
+    }
+  };
+
+  const toggleRole = (role: "cosplayer" | ProCategory) => {
+    setRoles((prev) =>
+      prev.includes(role)
+        ? prev.length > 1
+          ? prev.filter((r) => r !== role)
+          : prev
+        : [...prev, role]
+    );
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!agreeTerms || !agreePrivacy || !agreeAge) {
+      showToast("필수 약관 및 연령 확인에 모두 동의해 주세요.");
+      return;
+    }
+
+    const ok = handleStatus.checked && handleStatus.available
+      ? true
+      : await checkHandleAvailability();
+    if (!ok) return;
+
+    const cleanNickname = nickname.trim();
+    if (!cleanNickname) {
+      showToast("활동 닉네임을 입력해 주세요.");
+      return;
+    }
+
+    const mainGenres = genresText
+      .split(/[,#/]/)
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .slice(0, 8);
+
+    setSubmitting(true);
+    try {
+      const supabase = getBrowserSupabaseClient();
+      if (supabase) {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (user) {
+          const { error } = await supabase
+            .from("users")
+            .update({
+              handle: handle.trim(),
+              nickname: cleanNickname,
+              roles,
+              main_genres: mainGenres,
+              region,
+              age_group: ageGroup,
+              bio: bio.trim(),
+              onboarding_completed: true,
+              agreed_terms_at: new Date().toISOString(),
+            })
+            .eq("id", user.id);
+
+          if (error) {
+            showToast("프로필 저장에 실패했습니다. 아이디 중복 여부를 확인해 주세요.");
+            return;
+          }
+        }
+      }
+
+      upsertPromoProfile({
+        handle: handle.trim(),
+        nickname: cleanNickname,
+        xHandle: currentUser?.xHandle,
+        roles,
+        mainGenres: mainGenres.length > 0 ? mainGenres : ["자유 장르"],
+        region,
+        ageGroup,
+        playStyle: "즐코·퀄코 밸런스",
+        socialTags: ["행사 팀코 환영"],
+        headline: bio.trim() || `${region}에서 활동하는 ${cleanNickname}입니다.`,
+        bio: bio.trim() || `${region}에서 활동 중입니다.`,
+        visibility: "public",
+      });
+
+      showToast("코스밋 프로필 설정이 완료되었습니다!");
+      router.push(nextPath);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="max-w-xl mx-auto py-8">
+      <div className="cm-panel p-6 sm:p-8 space-y-6">
+        <div className="space-y-1.5 border-b border-[var(--line)] pb-5">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent)]">
+            <ShieldCheck className="w-4 h-4" />
+            시작하기
+          </span>
+          <h1 className="text-2xl font-bold text-[var(--ink)] tracking-tight">
+            나만의 코스밋 프로필 만들기
+          </h1>
+          <p className="text-sm text-[var(--sub)]">
+            고유 프로필 주소(<code className="text-xs">cosmeet.kr/@아이디</code>)와
+            활동 정보를 설정하면 팀코 지원과 작업자 문의를 바로 시작할 수 있어요.
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div>
+            <label className="block text-sm font-semibold text-[var(--ink)] mb-1.5">
+              고유 아이디 (@handle) *
+            </label>
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-[var(--muted)]">
+                  @
+                </span>
+                <input
+                  type="text"
+                  required
+                  value={handle}
+                  onChange={(e) => {
+                    setHandle(e.target.value);
+                    setHandleStatus({ checked: false, available: false });
+                  }}
+                  placeholder="yuna_cos"
+                  className="w-full pl-8 pr-3.5 py-2.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-sm"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={checkHandleAvailability}
+                className="px-4 py-2.5 rounded-xl border border-[var(--line-strong)] bg-[var(--quiet)] hover:border-[var(--ink)] text-sm font-semibold text-[var(--ink)] shrink-0"
+              >
+                중복 확인
+              </button>
+            </div>
+            {handleStatus.checked && handleStatus.message && (
+              <p
+                className={`mt-1.5 text-xs flex items-center gap-1 font-medium ${
+                  handleStatus.available ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--accent)]"
+                }`}
+              >
+                {handleStatus.available ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                )}
+                {handleStatus.message}
+              </p>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-semibold text-[var(--ink)] mb-1.5">
+                활동 닉네임 *
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={30}
+                value={nickname}
+                onChange={(e) => setNickname(e.target.value)}
+                placeholder="예: 유나"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-[var(--ink)] mb-1.5">
+                주 활동 지역 *
+              </label>
+              <select
+                value={region}
+                onChange={(e) => setRegion(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-sm"
+              >
+                {REGIONS.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-[var(--ink)] mb-1.5">
+              활동 역할 (복수 선택 가능)
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {ROLE_OPTIONS.map((role) => {
+                const active = roles.includes(role);
+                return (
+                  <button
+                    key={role}
+                    type="button"
+                    onClick={() => toggleRole(role)}
+                    className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold border transition-colors ${
+                      active
+                        ? "border-[var(--accent)] bg-[var(--wash)] text-[var(--accent)]"
+                        : "border-[var(--line)] bg-[var(--surface)] text-[var(--sub)]"
+                    }`}
+                  >
+                    {ROLE_LABEL_MAP[role]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-semibold text-[var(--ink)] mb-1.5">
+                주력 장르 (쉼표로 구분)
+              </label>
+              <input
+                type="text"
+                value={genresText}
+                onChange={(e) => setGenresText(e.target.value)}
+                placeholder="원신, 명조, 하이큐"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-[var(--ink)] mb-1.5">
+                연령대 표기 (안전 매칭용)
+              </label>
+              <select
+                value={ageGroup}
+                onChange={(e) => setAgeGroup(e.target.value as "adult" | "minor")}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-sm"
+              >
+                <option value="adult">성인</option>
+                <option value="minor">학생 (미성년자)</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-[var(--ink)] mb-1.5">
+              한 줄 소개
+            </label>
+            <textarea
+              rows={2}
+              maxLength={160}
+              value={bio}
+              onChange={(e) => setBio(e.target.value)}
+              placeholder="선호 장르, 촬영 스타일, 팀코 성향 등을 간단히 적어주세요."
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-sm"
+            />
+          </div>
+
+          <div className="rounded-xl bg-[var(--quiet)] border border-[var(--line)] p-4 space-y-2.5 text-sm">
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={agreeAge}
+                onChange={(e) => setAgreeAge(e.target.checked)}
+                className="mt-0.5 accent-[var(--accent)]"
+              />
+              <span className="text-[var(--ink)]">
+                <strong>[필수]</strong> 본인은 만 14세 이상입니다.
+              </span>
+            </label>
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={agreeTerms}
+                onChange={(e) => setAgreeTerms(e.target.checked)}
+                className="mt-0.5 accent-[var(--accent)]"
+              />
+              <span className="text-[var(--ink)]">
+                <strong>[필수]</strong>{" "}
+                <Link href="/terms" target="_blank" className="underline text-[var(--accent)]">
+                  서비스 이용약관
+                </Link>{" "}
+                및{" "}
+                <Link href="/guidelines" target="_blank" className="underline text-[var(--accent)]">
+                  안전 가이드라인
+                </Link>
+                에 동의합니다.
+              </span>
+            </label>
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={agreePrivacy}
+                onChange={(e) => setAgreePrivacy(e.target.checked)}
+                className="mt-0.5 accent-[var(--accent)]"
+              />
+              <span className="text-[var(--ink)]">
+                <strong>[필수]</strong>{" "}
+                <Link href="/privacy" target="_blank" className="underline text-[var(--accent)]">
+                  개인정보처리방침
+                </Link>
+                에 동의합니다.
+              </span>
+            </label>
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full py-3 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-60 text-white text-sm font-bold transition-colors"
+          >
+            {submitting ? "저장 중..." : "프로필 설정 완료하고 시작하기"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export default function OnboardingPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-10 text-center text-sm text-[var(--sub)]">
+          프로필 설정 화면을 불러오는 중...
+        </div>
+      }
+    >
+      <OnboardingInner />
+    </Suspense>
+  );
+}

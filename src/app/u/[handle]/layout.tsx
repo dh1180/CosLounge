@@ -1,16 +1,8 @@
 import type { Metadata } from "next";
 import { JsonLd } from "@/components/JsonLd";
-import { INITIAL_USERS } from "@/lib/mock-data";
 import { buildBreadcrumbJsonLd, buildProfileJsonLd } from "@/lib/seo";
+import { getPublicUserForSeo } from "@/lib/supabase/server-queries";
 import { ROLE_LABEL_MAP } from "@/lib/types";
-
-function findUser(rawHandle: string) {
-  const cleanHandle = decodeURIComponent(rawHandle).replace(/^@/, "");
-  const user = INITIAL_USERS.find(
-    (item) => item.handle.toLowerCase() === cleanHandle.toLowerCase()
-  );
-  return { cleanHandle, user };
-}
 
 export async function generateMetadata({
   params,
@@ -18,7 +10,8 @@ export async function generateMetadata({
   params: Promise<{ handle: string }>;
 }): Promise<Metadata> {
   const { handle } = await params;
-  const { cleanHandle, user } = findUser(handle);
+  const cleanHandle = decodeURIComponent(handle).replace(/^@/, "");
+  const user = await getPublicUserForSeo(cleanHandle);
 
   if (!user) {
     return {
@@ -103,7 +96,7 @@ export default async function UserProfileLayout({
   params: Promise<{ handle: string }>;
 }) {
   const { handle } = await params;
-  const { user } = findUser(handle);
+  const user = await getPublicUserForSeo(handle);
 
   if (!user || user.visibility !== "public") {
     return <>{children}</>;

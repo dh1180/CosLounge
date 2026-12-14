@@ -1,8 +1,8 @@
 import type { MetadataRoute } from "next";
-import { INITIAL_TEAM_POSTS, INITIAL_USERS } from "@/lib/mock-data";
 import { SITE_URL } from "@/lib/seo";
+import { listPublicSitemapEntries } from "@/lib/supabase/server-queries";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
   const staticRoutes: MetadataRoute.Sitemap = [
@@ -66,23 +66,37 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "weekly",
       priority: 0.75,
     },
+    {
+      url: `${SITE_URL}/guidelines`,
+      lastModified: now,
+      changeFrequency: "monthly",
+      priority: 0.4,
+    },
+    {
+      url: `${SITE_URL}/terms`,
+      lastModified: now,
+      changeFrequency: "monthly",
+      priority: 0.3,
+    },
+    {
+      url: `${SITE_URL}/privacy`,
+      lastModified: now,
+      changeFrequency: "monthly",
+      priority: 0.3,
+    },
   ];
 
-  // Exclude members_only posts from sitemap to protect privacy
-  const publicTeamRoutes: MetadataRoute.Sitemap = INITIAL_TEAM_POSTS.filter(
-    (post) => post.visibility === "public"
-  ).map((post) => ({
-    url: `${SITE_URL}/team/${post.id}`,
+  const { teamIds, handles } = await listPublicSitemapEntries();
+
+  const publicTeamRoutes: MetadataRoute.Sitemap = teamIds.map((id) => ({
+    url: `${SITE_URL}/team/${id}`,
     lastModified: now,
     changeFrequency: "daily",
     priority: 0.8,
   }));
 
-  // Use canonical /@handle URLs and exclude members_only profiles
-  const publicProfileRoutes: MetadataRoute.Sitemap = INITIAL_USERS.filter(
-    (user) => user.visibility === "public"
-  ).map((user) => ({
-    url: `${SITE_URL}/@${user.handle}`,
+  const publicProfileRoutes: MetadataRoute.Sitemap = handles.map((handle) => ({
+    url: `${SITE_URL}/@${handle}`,
     lastModified: now,
     changeFrequency: "weekly",
     priority: 0.75,

@@ -1,0 +1,221 @@
+export const HANDLE_REGEX = /^[a-zA-Z0-9_]{3,20}$/;
+
+export const RESERVED_HANDLES = new Set([
+  "admin",
+  "administrator",
+  "api",
+  "auth",
+  "callback",
+  "chat",
+  "community",
+  "cosmeet",
+  "events",
+  "guidelines",
+  "health",
+  "help",
+  "home",
+  "login",
+  "logout",
+  "me",
+  "onboarding",
+  "partner",
+  "privacy",
+  "pro",
+  "profile",
+  "promo",
+  "reports",
+  "root",
+  "saved",
+  "search",
+  "settings",
+  "signup",
+  "staff",
+  "support",
+  "system",
+  "team",
+  "terms",
+  "u",
+  "user",
+  "users",
+]);
+
+export function normalizeHandle(raw: string): string {
+  return raw.trim().replace(/^@+/, "");
+}
+
+export function validateHandle(raw: string): {
+  ok: boolean;
+  handle: string;
+  reason?: string;
+} {
+  const handle = normalizeHandle(raw);
+  if (!HANDLE_REGEX.test(handle)) {
+    return {
+      ok: false,
+      handle,
+      reason: "아이디는 영문, 숫자, 밑줄(_) 조합 3~20자로 입력해 주세요.",
+    };
+  }
+  if (RESERVED_HANDLES.has(handle.toLowerCase())) {
+    return {
+      ok: false,
+      handle,
+      reason: "시스템 예약어로 사용할 수 없는 아이디입니다.",
+    };
+  }
+  return { ok: true, handle };
+}
+
+/**
+ * Allows only safe http/https URLs; blocks javascript:, data:, vbscript:, etc.
+ */
+export function sanitizeExternalUrl(raw?: string | null): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return undefined;
+    }
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Ensures internal post-auth redirects cannot bounce to external origins.
+ */
+export function sanitizeRedirectPath(raw?: string | null): string {
+  if (!raw) return "/";
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) {
+    return "/";
+  }
+  if (/[\r\n\\]/.test(trimmed)) {
+    return "/";
+  }
+  return trimmed;
+}
+
+export type AllowedImageMime =
+  | "image/jpeg"
+  | "image/png"
+  | "image/webp"
+  | "image/gif";
+
+/**
+ * Verifies actual image file signature (magic bytes) rather than trusting client Content-Type.
+ */
+export function detectImageMime(bytes: Uint8Array): AllowedImageMime | null {
+  if (bytes.length < 12) return null;
+
+  // JPEG: FF D8 FF
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "image/jpeg";
+  }
+
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return "image/png";
+  }
+
+  // GIF: "GIF87a" or "GIF89a"
+  if (
+    bytes[0] === 0x47 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x38 &&
+    (bytes[4] === 0x37 || bytes[4] === 0x39) &&
+    bytes[5] === 0x61
+  ) {
+    return "image/gif";
+  }
+
+  // WebP: "RIFF" .... "WEBP"
+  if (
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return "image/webp";
+  }
+
+  return null;
+}
+
+export function mimeToExtension(mime: AllowedImageMime): string {
+  switch (mime) {
+    case "image/jpeg":
+      return "jpg";
+    case "image/png":
+      return "png";
+    case "image/webp":
+      return "webp";
+    case "image/gif":
+      return "gif";
+  }
+}
+
+interface RateBucket {
+  count: number;
+  resetAt: number;
+}
+
+const rateBuckets = new Map<string, RateBucket>();
+
+export function checkRateLimit(
+  key: string,
+  limit: number,
+  windowMs: number,
+  now = Date.now()
+): { allowed: boolean; remaining: number; resetAt: number } {
+  // Periodic pruning to avoid unbounded memory growth on long-running instances
+  if (rateBuckets.size > 2000) {
+    for (const [bucketKey, bucket] of rateBuckets.entries()) {
+      if (bucket.resetAt <= now) rateBuckets.delete(bucketKey);
+    }
+  }
+
+  const existing = rateBuckets.get(key);
+  if (!existing || existing.resetAt <= now) {
+    const resetAt = now + windowMs;
+    rateBuckets.set(key, { count: 1, resetAt });
+    return { allowed: true, remaining: Math.max(0, limit - 1), resetAt };
+  }
+
+  if (existing.count >= limit) {
+    return { allowed: false, remaining: 0, resetAt: existing.resetAt };
+  }
+
+  existing.count += 1;
+  return {
+    allowed: true,
+    remaining: Math.max(0, limit - existing.count),
+    resetAt: existing.resetAt,
+  };
+}
+
+export function getClientIp(headers: Headers): string {
+  const forwarded = headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return headers.get("x-real-ip")?.trim() || "unknown";
+}
