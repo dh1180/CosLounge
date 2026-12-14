@@ -21,14 +21,14 @@ export const metadata: Metadata = {
   openGraph: {
     title: "코스프레 커뮤니티 · 사진 갤러리 · 제작 팁 · 행사 후기",
     description:
-      "코스프레 사진 공유부터 가발·메이크업·소품 제작 팁, 행사 후기까지 실시간으로 소통하는 코스밋 커뮤니티.",
+      "코스프레 사진 공유부터 가발·메이크업·소품 제작 팁, 행사 후기까지 실시간으로 소통하는 코스라운지 커뮤니티.",
     url: "/community",
     images: [
       {
         url: "/images/gallery-opera.jpg",
         width: 1200,
         height: 630,
-        alt: "코스밋 코스프레 커뮤니티 갤러리",
+        alt: "코스라운지 코스프레 커뮤니티 갤러리",
       },
     ],
   },

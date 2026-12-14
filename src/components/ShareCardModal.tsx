@@ -23,11 +23,11 @@ export function ShareCardModal({
       .map((s) => s.characterName)
       .join(", ");
     const shareUrl = `${window.location.origin}/team/${post.id}`;
-    const text = `[코스밋 팀코 모집] ${post.genre} — ${post.title}\n일정: ${
+    const text = `[코스라운지 팀코 모집] ${post.genre} — ${post.title}\n일정: ${
       event ? event.shortName : post.targetDate
     } · ${post.region}\n남은 공석(${openCount}자리): ${
       openChars || "전원 모집 완료"
-    }\n지원 및 슬롯 현황 보기 👉 ${shareUrl}\n#코스프레_팀구 #팀코_구인 #코스밋`;
+    }\n지원 및 슬롯 현황 보기 👉 ${shareUrl}\n#코스프레_팀구 #팀코_구인 #코스라운지`;
     try {
       await navigator.clipboard.writeText(text);
       showToast("X(트위터) 공유용 모집 문구와 링크가 클립보드에 복사되었습니다.");
@@ -43,7 +43,7 @@ export function ShareCardModal({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    // Cohesive CosMeet Rose + Charcoal Brand Canvas
+    // Cohesive CosLounge Rose + Charcoal Brand Canvas
     const bgGrad = ctx.createLinearGradient(0, 0, 1200, 675);
     bgGrad.addColorStop(0, "#1c151c");
     bgGrad.addColorStop(0.6, "#2c1724");
@@ -63,7 +63,7 @@ export function ShareCardModal({
 
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 17px sans-serif";
-    ctx.fillText("CosMeet 팀코 모집표", 104, 107);
+    ctx.fillText("CosLounge 팀코 모집표", 104, 107);
 
     ctx.fillStyle = "#c81960";
     ctx.font = "bold 21px sans-serif";
@@ -137,7 +137,7 @@ export function ShareCardModal({
     ctx.fillStyle = "#868694";
     ctx.font = "17px sans-serif";
     ctx.fillText(
-      `실시간 슬롯 확인 및 1:1 지원  ·  cosmeet.kr/team/${post.id}`,
+      `실시간 슬롯 확인 및 1:1 지원  ·  coslounge.kr/team/${post.id}`,
       88,
       600
     );
@@ -145,7 +145,7 @@ export function ShareCardModal({
     const dataUrl = canvas.toDataURL("image/png");
     const a = document.createElement("a");
     a.href = dataUrl;
-    a.download = `cosmeet-team-${post.genre}.png`;
+    a.download = `coslounge-team-${post.genre}.png`;
     a.click();
     showToast("X(트위터) 업로드용 모집표 PNG 이미지가 저장되었습니다.");
   };
@@ -178,7 +178,7 @@ export function ShareCardModal({
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2">
                 <span className="px-2.5 py-0.5 rounded-md bg-[var(--accent)] text-white text-[11px] font-bold">
-                  CosMeet 모집표
+                  CosLounge 모집표
                 </span>
                 <span className="text-xs font-bold text-[var(--accent)]">
                   {post.genre}
@@ -230,7 +230,7 @@ export function ShareCardModal({
 
             <div className="mt-3.5 pt-2.5 border-t border-[var(--line)] flex items-center justify-between text-[11px] text-[var(--muted)]">
               <span>실시간 지원 및 슬롯 확인</span>
-              <span className="font-mono">cosmeet.kr/team/{post.id}</span>
+              <span className="font-mono">coslounge.kr/team/{post.id}</span>
             </div>
           </div>
         </div>

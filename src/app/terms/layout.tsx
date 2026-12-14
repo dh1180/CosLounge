@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "서비스 이용약관",
   description:
-    "코스밋(CosMeet) 서비스 이용 조건, 회원 의무, 당사자 간 직접 거래 원칙 및 콘텐츠 저작권 정책을 안내합니다.",
+    "코스라운지(CosLounge) 서비스 이용 조건, 회원 의무, 당사자 간 직접 거래 원칙 및 콘텐츠 저작권 정책을 안내합니다.",
   alternates: { canonical: "/terms" },
 };
 

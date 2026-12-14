@@ -727,7 +727,7 @@ export const INITIAL_COMMUNITY_POSTS: CommunityPost[] = [
     title: "[자유 수다] 드디어 팀코 슬롯이랑 메쿠·진사·가발·수주 한곳에 모인 사이트 생겼네요 🥹",
     content:
       "그동안 트위터에서 해시태그 서치하다 글 묻히고 카페 등업 기다리느라 너무 답답했는데, 행사 캘린더 누르면 바로 그날 팀코랑 예약 가능한 스태프 모아볼 수 있어서 너무 편해요!",
-    tags: ["코스밋", "일상수다"],
+    tags: ["코스라운지", "일상수다"],
     likeCount: 34,
     likedByMe: false,
     visibility: "public",

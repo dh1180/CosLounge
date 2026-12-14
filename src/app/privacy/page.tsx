@@ -11,7 +11,7 @@ export default function PrivacyPage() {
           PRIVACY POLICY
         </p>
         <h1 className="text-2xl sm:text-3xl font-bold text-[var(--ink)] tracking-tight">
-          코스밋(CosMeet) 개인정보처리방침
+          코스라운지(CosLounge) 개인정보처리방침
         </h1>
         <p className="text-sm text-[var(--sub)]">
           시행일자: 2026년 12월 14일 · 개인정보 보호 문의:{" "}
@@ -25,7 +25,7 @@ export default function PrivacyPage() {
         <section className="space-y-2">
           <h2 className="text-base font-bold">1. 수집하는 개인정보 항목 및 수집 방법</h2>
           <p className="text-[var(--sub)]">
-            코스밋은 개인정보보호법을 준수하며 서비스 제공에 필요한 최소한의 정보만 수집합니다.
+            코스라운지은 개인정보보호법을 준수하며 서비스 제공에 필요한 최소한의 정보만 수집합니다.
           </p>
           <ul className="list-disc pl-5 space-y-1 text-[var(--sub)]">
             <li>
@@ -121,13 +121,13 @@ export default function PrivacyPage() {
         <section className="space-y-2">
           <h2 className="text-base font-bold">6. 안전성 확보 조치 및 보호책임자</h2>
           <p className="text-[var(--sub)]">
-            코스밋은 전 구간 HTTPS/HSTS 암호화 통신, 데이터베이스 행 수준 보안(RLS)을 통한
+            코스라운지은 전 구간 HTTPS/HSTS 암호화 통신, 데이터베이스 행 수준 보안(RLS)을 통한
             비공개 채팅·회원 전용 콘텐츠 격리, 업로드 파일 시그니처 검증 및 API 요청 속도 제한을
             적용합니다. 개인정보 보호 관련 문의 및 침해 신고는{" "}
             <a href={`mailto:${contactEmail}`} className="underline">
               {contactEmail}
             </a>
-            (코스밋 개인정보보호 담당자)로 연락해 주세요.
+            (코스라운지 개인정보보호 담당자)로 연락해 주세요.
           </p>
         </section>
       </div>

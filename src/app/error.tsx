@@ -12,7 +12,7 @@ export default function RouteError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("[CosMeet RouteError]", error);
+    console.error("[CosLounge RouteError]", error);
   }, [error]);
 
   return (

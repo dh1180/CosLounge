@@ -8,6 +8,7 @@ export const RESERVED_HANDLES = new Set([
   "callback",
   "chat",
   "community",
+  "coslounge",
   "cosmeet",
   "events",
   "guidelines",

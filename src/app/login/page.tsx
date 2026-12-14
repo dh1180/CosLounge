@@ -60,7 +60,7 @@ function LoginInner() {
           );
           return;
         }
-        showToast("코스밋에 로그인했습니다.");
+        showToast("코스라운지에 로그인했습니다.");
         router.push(nextPath);
         router.refresh();
       } else {
@@ -105,10 +105,10 @@ function LoginInner() {
         <div className="space-y-1.5 text-center">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--wash)] text-[var(--accent)] text-xs font-bold">
             <Lock className="w-3.5 h-3.5" />
-            {backendMode === "supabase" ? "코스밋 회원 인증" : "로컬 프리뷰 모드"}
+            {backendMode === "supabase" ? "코스라운지 회원 인증" : "로컬 프리뷰 모드"}
           </div>
           <h1 className="text-2xl font-bold text-[var(--ink)] tracking-tight pt-1">
-            {mode === "signin" ? "코스밋 로그인" : "코스밋 회원가입"}
+            {mode === "signin" ? "코스라운지 로그인" : "코스라운지 회원가입"}
           </h1>
           <p className="text-xs sm:text-sm text-[var(--sub)]">
             {nextPath !== "/"

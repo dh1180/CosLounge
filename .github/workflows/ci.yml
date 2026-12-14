@@ -1,4 +1,4 @@
-name: CosMeet Production CI
+name: CosLounge Production CI
 
 on:
   push:
@@ -38,5 +38,5 @@ jobs:
 
       - name: Production build
         env:
-          NEXT_PUBLIC_SITE_URL: https://cosmeet.kr
+          NEXT_PUBLIC_SITE_URL: https://coslounge.kr
         run: npm run build

@@ -128,10 +128,10 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // 2. Fallback to Supabase Storage (cosmeet-media bucket)
+  // 2. Fallback to Supabase Storage (coslounge-media bucket)
   if (supabase) {
     const { error } = await supabase.storage
-      .from("cosmeet-media")
+      .from("coslounge-media")
       .upload(objectKey, buffer, {
         contentType: detectedMime,
         cacheControl: "31536000",
@@ -146,7 +146,7 @@ export async function POST(request: NextRequest) {
     }
 
     const { data: publicUrlData } = supabase.storage
-      .from("cosmeet-media")
+      .from("coslounge-media")
       .getPublicUrl(objectKey);
 
     return NextResponse.json({

@@ -25,14 +25,14 @@ export const metadata: Metadata = {
   openGraph: {
     title: "팀코 구인 · 코스프레 팀원 모집",
     description:
-      "작품·행사·캐릭터 공석 필터로 함께할 팀코원과 전담 사진사를 빠르게 찾는 코스밋 팀코 구인 보드.",
+      "작품·행사·캐릭터 공석 필터로 함께할 팀코원과 전담 사진사를 빠르게 찾는 코스라운지 팀코 구인 보드.",
     url: "/team",
     images: [
       {
         url: "/api/og?type=team",
         width: 1200,
         height: 630,
-        alt: "코스밋 팀코 구인 보드",
+        alt: "코스라운지 팀코 구인 보드",
       },
     ],
   },

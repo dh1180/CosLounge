@@ -45,7 +45,7 @@ export async function GET() {
     let rows: CosEvent[] = [];
     try {
       const res = await fetch(url, {
-        headers: { "User-Agent": "CosMeetEventSyncBot/2.0", Accept: "text/html" },
+        headers: { "User-Agent": "CosLoungeEventSyncBot/2.0", Accept: "text/html" },
         signal: AbortSignal.timeout(5000),
         next: { revalidate: 3600 },
       });

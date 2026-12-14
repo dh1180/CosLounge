@@ -15,7 +15,7 @@ export async function generateMetadata({
   if (!post) {
     return {
       title: "팀코 모집글",
-      description: "코스밋 코스프레 팀코 모집 상세 페이지입니다.",
+      description: "코스라운지 코스프레 팀코 모집 상세 페이지입니다.",
       robots: {
         index: false,
         follow: false,
@@ -27,7 +27,7 @@ export async function generateMetadata({
     return {
       title: "회원 전용 팀코 모집글",
       description:
-        "로그인한 코스밋 회원에게만 공개되는 비공개 팀코 모집글입니다.",
+        "로그인한 코스라운지 회원에게만 공개되는 비공개 팀코 모집글입니다.",
       alternates: {
         canonical: `/team/${post.id}`,
       },

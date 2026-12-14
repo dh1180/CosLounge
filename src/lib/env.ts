@@ -1,14 +1,14 @@
 export const APP_VERSION = "1.0.0";
 
 export function getSiteUrl(): string {
-  return (process.env.NEXT_PUBLIC_SITE_URL || "https://cosmeet.kr").replace(
+  return (process.env.NEXT_PUBLIC_SITE_URL || "https://coslounge.kr").replace(
     /\/+$/,
     ""
   );
 }
 
 export function getContactEmail(): string {
-  return process.env.NEXT_PUBLIC_CONTACT_EMAIL || "support@cosmeet.kr";
+  return process.env.NEXT_PUBLIC_CONTACT_EMAIL || "support@coslounge.kr";
 }
 
 export function getSupabaseUrl(): string | null {

@@ -1,19 +1,19 @@
 import { CosEvent, CosUser, PRO_CATEGORY_META, ProCategory, ROLE_LABEL_MAP, TeamPost } from "./types";
 
 export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || "https://cosmeet.kr"
+  process.env.NEXT_PUBLIC_SITE_URL || "https://coslounge.kr"
 ).replace(/\/+$/, "");
 
-export const SITE_NAME = "코스밋 (CosMeet)";
-export const SITE_SHORT_NAME = "코스밋";
+export const SITE_NAME = "코스라운지 (CosLounge)";
+export const SITE_SHORT_NAME = "코스라운지";
 export const DEFAULT_TITLE =
-  "코스밋 (CosMeet) — 팀코 구인 · 메쿠사 · 사진사 · 가발 · 수주 · 코스친소";
+  "코스라운지 (CosLounge) — 팀코 구인 · 메쿠사 · 사진사 · 가발 · 수주 · 코스친소";
 export const DEFAULT_DESCRIPTION =
   "서울코믹월드·일러스타 페스·부산코믹월드·AGF 공식 행사 일정부터 캐릭터별 팀코 구인, 메쿠사·사진사·가발 세팅·의상 소품 수주 예약, 코스친소와 커뮤니티까지 한곳에서 연결하는 국내 코스프레 플랫폼.";
 
 export const DEFAULT_KEYWORDS = [
-  "코스밋",
-  "CosMeet",
+  "코스라운지",
+  "CosLounge",
   "코스프레",
   "팀코 구인",
   "팀코스프레",
@@ -120,7 +120,7 @@ export function buildWebsiteJsonLd() {
         "@id": `${SITE_URL}/#website`,
         url: SITE_URL,
         name: SITE_NAME,
-        alternateName: ["CosMeet", "코스밋"],
+        alternateName: ["CosLounge", "코스라운지"],
         description: DEFAULT_DESCRIPTION,
         inLanguage: "ko-KR",
         potentialAction: {

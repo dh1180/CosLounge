@@ -46,9 +46,9 @@ async function buildCardContent(req: NextRequest): Promise<OgCardContent> {
           badge: "회원 전용 팀코",
           title: "회원 전용 팀코 모집글",
           subtitle:
-            "로그인한 코스밋 회원에게만 상세 내용과 캐릭터 모집표가 공개되는 비공개 팀코 모집글입니다.",
-          pills: ["회원 전용 보호", "팀코 구인", "코스밋"],
-          footerLeft: "코스밋에서 로그인 후 확인하세요",
+            "로그인한 코스라운지 회원에게만 상세 내용과 캐릭터 모집표가 공개되는 비공개 팀코 모집글입니다.",
+          pills: ["회원 전용 보호", "팀코 구인", "코스라운지"],
+          footerLeft: "코스라운지에서 로그인 후 확인하세요",
           isPrivate: true,
         };
       }
@@ -108,11 +108,11 @@ async function buildCardContent(req: NextRequest): Promise<OgCardContent> {
     if (user && user.visibility === "members_only") {
       return {
         badge: "회원 전용 프로필",
-        title: "회원 전용 코스밋 프로필",
+        title: "회원 전용 코스라운지 프로필",
         subtitle:
-          "로그인한 코스밋 회원에게만 공개되는 코스어·작업자 프로필입니다.",
+          "로그인한 코스라운지 회원에게만 공개되는 코스어·작업자 프로필입니다.",
         pills: ["회원 전용 보호", "프라이버시 설정"],
-        footerLeft: "코스밋에서 로그인 후 확인하세요",
+        footerLeft: "코스라운지에서 로그인 후 확인하세요",
         isPrivate: true,
       };
     }
@@ -178,7 +178,7 @@ export async function GET(req: NextRequest) {
   const card = await buildCardContent(req);
 
   const allText = [
-    "CosMeet코스밋cosmeet.krC·",
+    "CosLounge코스라운지coslounge.krC·",
     card.badge,
     card.title,
     card.subtitle,
@@ -237,7 +237,7 @@ export async function GET(req: NextRequest) {
             left: 0,
             right: 0,
             height: "10px",
-            backgroundColor: "#c81960",
+            backgroundColor: "#2356df",
             display: "flex",
           }}
         />
@@ -277,7 +277,7 @@ export async function GET(req: NextRequest) {
                   width: "52px",
                   height: "44px",
                   borderRadius: "12px",
-                  backgroundColor: "#c81960",
+                  backgroundColor: "#2356df",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -319,7 +319,7 @@ export async function GET(req: NextRequest) {
                     letterSpacing: "-0.02em",
                   }}
                 >
-                  CosMeet
+                  CosLounge
                 </span>
                 <span
                   style={{
@@ -328,7 +328,7 @@ export async function GET(req: NextRequest) {
                     color: "#71717a",
                   }}
                 >
-                  코스밋
+                  코스라운지
                 </span>
               </div>
             </div>
@@ -339,9 +339,9 @@ export async function GET(req: NextRequest) {
                 alignItems: "center",
                 padding: "10px 20px",
                 borderRadius: "9999px",
-                backgroundColor: "#fdf2f7",
-                border: "1px solid #f5bfd6",
-                color: "#c81960",
+                backgroundColor: "#edf3ff",
+                border: "1px solid #bfd5ff",
+                color: "#2356df",
                 fontSize: "20px",
                 fontWeight: 700,
               }}
@@ -437,11 +437,11 @@ export async function GET(req: NextRequest) {
               style={{
                 fontSize: "22px",
                 fontWeight: 700,
-                color: "#c81960",
+                color: "#2356df",
                 display: "flex",
               }}
             >
-              cosmeet.kr
+              coslounge.kr
             </div>
           </div>
         </div>

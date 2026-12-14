@@ -34,7 +34,7 @@ export const metadata: Metadata = {
         url: "/api/og?type=events",
         width: 1200,
         height: 630,
-        alt: "코스밋 국내 공식 코스프레 행사 일정",
+        alt: "코스라운지 국내 공식 코스프레 행사 일정",
       },
     ],
   },
