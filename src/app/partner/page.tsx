@@ -1,18 +1,19 @@
 "use client";
 
-import React, { useState } from "react";
-import Image from "next/image";
+import React, { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Check,
   CheckCircle2,
   Copy,
+  ImagePlus,
   Plus,
   RefreshCw,
   Trash2,
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { PRO_CATEGORY_META, ProCategory } from "@/lib/types";
+import { ImageCropperModal } from "@/components/ImageCropperModal";
 
 const GUARANTEES = [
   "수수료 없이 기존처럼 1:1 채팅이나 오픈채팅으로 직접 조율·정산해요.",
@@ -23,7 +24,9 @@ const GUARANTEES = [
 
 export default function PartnerOnboardingPage() {
   const router = useRouter();
+  const coverInputRef = useRef<HTMLInputElement | null>(null);
   const {
+    backendMode,
     events,
     isSyncingEvents,
     syncOfficialEvents,
@@ -34,10 +37,14 @@ export default function PartnerOnboardingPage() {
   } = useCosMeet();
 
   const [category, setCategory] = useState<ProCategory>("makeup");
-  const [nickname, setNickname] = useState("");
-  const [handle, setHandle] = useState("");
-  const [xHandle, setXHandle] = useState("");
-  const [openChatUrl, setOpenChatUrl] = useState("");
+  const [nickname, setNickname] = useState(currentUser?.nickname ?? "");
+  const [handle, setHandle] = useState(currentUser?.handle ?? "");
+  const [xHandle, setXHandle] = useState(currentUser?.xHandle ?? "");
+  const [openChatUrl, setOpenChatUrl] = useState(
+    currentUser?.openChatUrl ?? ""
+  );
+  const [coverImage, setCoverImage] = useState<string | undefined>(undefined);
+  const [cropSrc, setCropSrc] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
   const [region, setRegion] = useState("서울/수도권 · 일산 킨텍스");
@@ -80,10 +87,14 @@ export default function PartnerOnboardingPage() {
 
     const created = createProProfile({
       category,
-      nickname: nickname.trim(),
-      handle: handle.trim() || nickname.trim(),
+      nickname: nickname.trim() || currentUser.nickname,
+      handle:
+        backendMode === "supabase"
+          ? currentUser.handle
+          : handle.trim() || currentUser.handle,
       xHandle: xHandle.trim() || undefined,
       openChatUrl: openChatUrl.trim() || undefined,
+      coverImage,
       title: title.trim(),
       summary: summary.trim(),
       region: region.trim(),
@@ -152,13 +163,12 @@ export default function PartnerOnboardingPage() {
         {/* Realistic Listing Preview Card */}
         <div className="lg:col-span-5">
           <div className="cm-panel overflow-hidden shadow-sm">
-            <div className="relative aspect-[16/10] bg-[var(--quiet)]">
-              <Image
-                src={`/images/pro-${category}.jpg`}
+            <div className="relative aspect-[16/10] bg-[var(--quiet)] overflow-hidden">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={coverImage || `/images/pro-${category}.jpg`}
                 alt="입점 미리보기"
-                fill
-                sizes="(max-width: 1024px) 100vw, 460px"
-                className="object-cover"
+                className="w-full h-full object-cover"
               />
               <div className="absolute top-3 left-3 flex items-center gap-1.5">
                 <span className="px-2.5 py-1 rounded-md bg-[var(--surface)]/95 text-xs font-bold text-[var(--ink)]">
@@ -179,7 +189,10 @@ export default function PartnerOnboardingPage() {
                   {basePriceLabel || "45,000원~"}
                 </span>
                 <span className="text-xs font-semibold text-[var(--sub)]">
-                  @{handle.trim() || "my_studio"}
+                  @
+                  {backendMode === "supabase"
+                    ? currentUser?.handle || "my_studio"
+                    : handle.trim() || currentUser?.handle || "my_studio"}
                 </span>
               </div>
             </div>
@@ -239,15 +252,20 @@ export default function PartnerOnboardingPage() {
             </div>
             <div>
               <label className="block text-sm font-semibold mb-1.5">
-                고유 링크 아이디 (영문)
+                고유 링크 아이디 {backendMode === "supabase" && currentUser ? "(내 계정 자동 연동)" : "(영문)"}
               </label>
               <input
                 type="text"
                 required
-                value={handle}
+                disabled={backendMode === "supabase" && Boolean(currentUser)}
+                value={
+                  backendMode === "supabase" && currentUser
+                    ? currentUser.handle
+                    : handle
+                }
                 onChange={(e) => setHandle(e.target.value)}
                 placeholder="예: luna_makeup"
-                className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
+                className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm disabled:opacity-65"
               />
             </div>
             <div>
@@ -475,6 +493,55 @@ export default function PartnerOnboardingPage() {
             </div>
           </div>
 
+          {/* Custom Pro Cover Upload */}
+          <div className="rounded-xl bg-[var(--quiet)] border border-[var(--line)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="text-sm font-bold text-[var(--ink)]">
+                대표 작업물 커버 사진 (선택)
+              </div>
+              <p className="text-xs text-[var(--sub)] mt-0.5">
+                직접 올리면 직군 목록 카드의 대표 이미지로 표시됩니다. 미등록 시 직군 기본 이미지가 적용돼요.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <input
+                ref={coverInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const reader = new FileReader();
+                  reader.onload = () => {
+                    if (typeof reader.result === "string") {
+                      setCropSrc(reader.result);
+                    }
+                  };
+                  reader.readAsDataURL(file);
+                  e.target.value = "";
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => coverInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] hover:bg-[var(--quiet)] text-xs font-semibold text-[var(--ink)]"
+              >
+                <ImagePlus className="w-4 h-4 text-[var(--accent)]" />
+                {coverImage ? "커버 사진 변경" : "내 작업물 사진 선택"}
+              </button>
+              {coverImage && (
+                <button
+                  type="button"
+                  onClick={() => setCoverImage(undefined)}
+                  className="px-2.5 py-2 rounded-lg text-xs font-semibold text-[var(--sub)] hover:text-[var(--accent)]"
+                >
+                  제거
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="pt-2 flex justify-end">
             <button
               type="submit"
@@ -506,6 +573,19 @@ export default function PartnerOnboardingPage() {
           초대 문구 복사
         </button>
       </section>
+      {cropSrc && (
+        <ImageCropperModal
+          imageSrc={cropSrc}
+          shape="rect"
+          aspect={4 / 3}
+          title="작업자 대표 커버 영역 조정"
+          onCancel={() => setCropSrc(null)}
+          onConfirm={(croppedUrl) => {
+            setCoverImage(croppedUrl);
+            setCropSrc(null);
+          }}
+        />
+      )}
     </div>
   );
 }

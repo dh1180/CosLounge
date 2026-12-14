@@ -13,7 +13,14 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 export const runtime = "nodejs";
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5MB
-const ALLOWED_FOLDERS = new Set(["avatars", "portfolio", "team", "community"]);
+const ALLOWED_FOLDERS = new Set([
+  "avatars",
+  "covers",
+  "portfolio",
+  "team",
+  "community",
+  "chat",
+]);
 
 export async function POST(request: NextRequest) {
   const ip = getClientIp(request.headers);

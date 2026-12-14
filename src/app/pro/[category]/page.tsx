@@ -9,6 +9,7 @@ import { useSearchParams } from "next/navigation";
 import {
   Calendar,
   Camera,
+  CheckCircle2,
   Clock,
   Hammer,
   MapPin,
@@ -17,11 +18,17 @@ import {
   Scissors,
   Send,
   Sparkles,
+  Trash2,
   X,
 } from "lucide-react";
 import { useEventFields } from "@/context/useEventFields";
 import { useCosMeet } from "@/context/CosMeetContext";
-import { PRO_CATEGORY_META, ProCategory, ProProfile } from "@/lib/types";
+import {
+  ClientRequest,
+  PRO_CATEGORY_META,
+  ProCategory,
+  ProProfile,
+} from "@/lib/types";
 import {
   MembersOnlyLockCard,
   ReportButton,
@@ -49,6 +56,7 @@ function ProCategoryInner({ category }: { category: string }) {
 
   const {
     isLoggedIn,
+    isBlocked,
     currentUser,
     setLoginModalOpen,
     events,
@@ -57,11 +65,16 @@ function ProCategoryInner({ category }: { category: string }) {
     getUserByHandle,
     openApplicationModal,
     createClientRequest,
+    updateClientRequest,
+    deleteClientRequest,
   } = useCosMeet();
 
   const [subTab, setSubTab] = useState<"catalog" | "requests">("catalog");
   const [eventFilter, setEventFilter] = useState<string>(initialEvent);
   const [editingPro, setEditingPro] = useState<ProProfile | null>(null);
+  const [editingRequest, setEditingRequest] = useState<ClientRequest | null>(
+    null
+  );
 
   const [reqModalOpen, setReqModalOpen] = useState(false);
   const [reqTitle, setReqTitle] = useState("");
@@ -72,6 +85,7 @@ function ProCategoryInner({ category }: { category: string }) {
   const [reqDesc, setReqDesc] = useState("");
 
   const categoryPros = proProfiles.filter((p) => {
+    if (isBlocked(p.userHandle)) return false;
     if (p.category !== validCategory) return false;
     if (eventFilter !== "all" && !p.availableEventIds.includes(eventFilter)) {
       return false;
@@ -80,24 +94,50 @@ function ProCategoryInner({ category }: { category: string }) {
   });
 
   const categoryRequests = clientRequests.filter((r) => {
+    if (isBlocked(r.authorHandle)) return false;
     if (r.category !== validCategory) return false;
     if (eventFilter !== "all" && r.eventId !== eventFilter) return false;
     return true;
   });
 
+  const openEditRequestModal = (req: ClientRequest) => {
+    setEditingRequest(req);
+    setReqTitle(req.title);
+    setReqGenreChar(req.genreCharacter);
+    selectEvent(req.eventId ?? "none");
+    setReqDate(req.targetDate);
+    setReqRegion(req.region);
+    setReqBudget(req.budgetText);
+    setReqDesc(req.description);
+    setReqModalOpen(true);
+  };
+
   const handleCreateRequest = (e: React.FormEvent) => {
     e.preventDefault();
-    createClientRequest({
-      category: validCategory,
-      eventId: reqEventId === "none" ? undefined : reqEventId,
-      title: reqTitle,
-      genreCharacter: reqGenreChar,
-      targetDate: reqDate,
-      region: reqRegion,
-      budgetText: reqBudget,
-      description: reqDesc,
-    });
+    if (editingRequest) {
+      updateClientRequest(editingRequest.id, {
+        eventId: reqEventId === "none" ? undefined : reqEventId,
+        title: reqTitle.trim(),
+        genreCharacter: reqGenreChar.trim(),
+        targetDate: reqDate,
+        region: reqRegion.trim(),
+        budgetText: reqBudget.trim(),
+        description: reqDesc.trim(),
+      });
+    } else {
+      createClientRequest({
+        category: validCategory,
+        eventId: reqEventId === "none" ? undefined : reqEventId,
+        title: reqTitle.trim(),
+        genreCharacter: reqGenreChar.trim(),
+        targetDate: reqDate,
+        region: reqRegion.trim(),
+        budgetText: reqBudget.trim(),
+        description: reqDesc.trim(),
+      });
+    }
     setReqModalOpen(false);
+    setEditingRequest(null);
     selectEvent("none");
     setReqTitle("");
     setReqGenreChar("");
@@ -189,6 +229,7 @@ function ProCategoryInner({ category }: { category: string }) {
                 setLoginModalOpen(true);
                 return;
               }
+              setEditingRequest(null);
               if (!reqTitle && !reqDesc) selectEvent(eventFilter);
               setReqModalOpen(true);
             }}
@@ -236,6 +277,7 @@ function ProCategoryInner({ category }: { category: string }) {
                             src={pro.coverImage}
                             alt={pro.title}
                             fill
+                            unoptimized={pro.coverImage.startsWith("data:")}
                             sizes="(max-width: 1024px) 100vw, 480px"
                             className="object-cover"
                           />
@@ -363,7 +405,14 @@ function ProCategoryInner({ category }: { category: string }) {
                             일정 · 단가 수정
                           </button>
                           )}
-                          {!canEdit && <ReportButton targetLabel={pro.title} />}
+                          {!canEdit && (
+                            <ReportButton
+                              targetType="pro"
+                              targetId={pro.id}
+                              targetHandle={pro.userHandle}
+                              targetLabel={pro.title}
+                            />
+                          )}
                         </div>
                       </div>
                     </div>
@@ -386,16 +435,26 @@ function ProCategoryInner({ category }: { category: string }) {
             categoryRequests.map((req) => {
               const author = getUserByHandle(req.authorHandle);
               const linkedEv = events.find((e) => e.id === req.eventId);
+              const isMine = currentUser?.handle === req.authorHandle;
+              const isClosed = req.status === "closed";
               return (
                 <article
                   key={req.id}
-                  className="cm-panel p-5 sm:p-6 flex flex-col justify-between gap-4"
+                  className={`cm-panel p-5 sm:p-6 flex flex-col justify-between gap-4 ${
+                    isClosed ? "opacity-75" : ""
+                  }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 flex-wrap text-xs font-semibold">
                       <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-md bg-[var(--wash)] text-[var(--accent)]">
-                          구인중
+                        <span
+                          className={`px-2 py-0.5 rounded-md ${
+                            isClosed
+                              ? "bg-[var(--quiet)] text-[var(--muted)]"
+                              : "bg-[var(--wash)] text-[var(--accent)]"
+                          }`}
+                        >
+                          {isClosed ? "마감됨" : "구인중"}
                         </span>
                         <span className="text-[var(--accent)] font-bold">
                           {req.genreCharacter}
@@ -430,27 +489,76 @@ function ProCategoryInner({ category }: { category: string }) {
                     </div>
                   </div>
 
-                  <div className="pt-4 border-t border-[var(--line)] flex items-center justify-between gap-3">
+                  <div className="pt-4 border-t border-[var(--line)] flex items-center justify-between gap-3 flex-wrap">
                     {author && <UserInlineCard user={author} />}
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        openApplicationModal({
-                          contextType: "request",
-                          contextTitle: `[${meta.shortLabel} 구인 제안] ${req.title}`,
-                          contextLink: `/pro/${validCategory}`,
-                          partnerHandle: req.authorHandle,
-                          schedule: req.targetDate,
-                          presetRoleOrOption: `${meta.shortLabel} 포트폴리오 제안 (${req.budgetText})`,
-                          openChatUrl: author?.openChatUrl,
-                        })
-                      }
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-xs font-semibold shrink-0 transition-colors"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      제안하기
-                    </button>
+                    {isMine ? (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateClientRequest(req.id, {
+                              status: isClosed ? "open" : "closed",
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--line)] hover:bg-[var(--quiet)] text-xs font-semibold text-[var(--ink)]"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent)]" />
+                          {isClosed ? "재오픈" : "마감"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditRequestModal(req)}
+                          className="p-1.5 rounded-lg border border-[var(--line)] hover:bg-[var(--quiet)] text-[var(--sub)] hover:text-[var(--ink)]"
+                          title="구인글 수정"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (
+                              window.confirm("이 구인글을 삭제하시겠습니까?")
+                            ) {
+                              deleteClientRequest(req.id);
+                            }
+                          }}
+                          className="p-1.5 rounded-lg border border-[var(--line)] hover:border-[var(--accent)] text-[var(--sub)] hover:text-[var(--accent)]"
+                          title="구인글 삭제"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2 shrink-0">
+                        <ReportButton
+                          targetType="other"
+                          targetId={req.id}
+                          targetHandle={req.authorHandle}
+                          targetLabel={req.title}
+                        />
+                        {!isClosed && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openApplicationModal({
+                                contextType: "request",
+                                contextTitle: `[${meta.shortLabel} 구인 제안] ${req.title}`,
+                                contextLink: `/pro/${validCategory}`,
+                                partnerHandle: req.authorHandle,
+                                schedule: req.targetDate,
+                                presetRoleOrOption: `${meta.shortLabel} 포트폴리오 제안 (${req.budgetText})`,
+                                openChatUrl: author?.openChatUrl,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-xs font-semibold shrink-0 transition-colors"
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                            제안하기
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </article>
               );
@@ -465,10 +573,15 @@ function ProCategoryInner({ category }: { category: string }) {
           <div className="w-full max-w-lg rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-7 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="text-xl font-bold text-[var(--ink)]">
-                {meta.shortLabel} 구인글 등록
+                {editingRequest
+                  ? `${meta.shortLabel} 구인글 수정`
+                  : `${meta.shortLabel} 구인글 등록`}
               </h3>
               <button
-                onClick={() => setReqModalOpen(false)}
+                onClick={() => {
+                  setReqModalOpen(false);
+                  setEditingRequest(null);
+                }}
                 className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)]"
               >
                 <X className="w-5 h-5" />
@@ -588,7 +701,7 @@ function ProCategoryInner({ category }: { category: string }) {
                   type="submit"
                   className="px-5 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-semibold"
                 >
-                  등록하기
+                  {editingRequest ? "수정 저장" : "등록하기"}
                 </button>
               </div>
             </form>

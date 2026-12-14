@@ -27,6 +27,7 @@ export interface CosUser {
   handle: string;
   nickname: string;
   avatarUrl?: string;
+  coverUrl?: string;
   avatarGradient: string;
   avatarEmoji: string;
   bio: string;
@@ -176,6 +177,7 @@ export interface ChatMessage {
   id: string;
   senderHandle: string;
   body: string;
+  imageUrl?: string;
   isApplicationForm?: boolean;
   createdAt: string;
 }

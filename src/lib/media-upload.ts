@@ -1,6 +1,12 @@
 "use client";
 
-export type MediaFolder = "avatars" | "portfolio" | "team" | "community";
+export type MediaFolder =
+  | "avatars"
+  | "covers"
+  | "portfolio"
+  | "team"
+  | "community"
+  | "chat";
 
 async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
   const res = await fetch(dataUrl);

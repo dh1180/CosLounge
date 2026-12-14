@@ -15,7 +15,7 @@ import type {
   TeamSlot,
   VisibilityMode,
 } from "@/lib/types";
-import { sanitizeExternalUrl } from "@/lib/security";
+import { sanitizeExternalUrl, upgradeAvatarUrl } from "@/lib/security";
 
 export interface ProductionSnapshot {
   users: CosUser[];
@@ -25,6 +25,7 @@ export interface ProductionSnapshot {
   communityPosts: CommunityPost[];
   chatRooms: ChatRoom[];
   saved: string[];
+  blockedHandles: string[];
 }
 
 function formatShortTime(iso?: string | null): string {
@@ -56,6 +57,7 @@ interface DbUserRow {
   handle: string;
   nickname: string;
   avatar_url: string | null;
+  cover_url: string | null;
   avatar_gradient: string;
   avatar_emoji: string;
   bio: string;
@@ -92,6 +94,7 @@ interface DbUserRow {
         caption: string;
         image_url: string;
         gradient: string;
+        sort_order: number;
         created_at: string;
       }[]
     | null;
@@ -112,6 +115,7 @@ export async function fetchProductionSnapshot(
     repostsRes,
     savedRes,
     roomsRes,
+    blocksRes,
   ] = await Promise.all([
     supabase
       .from("users")
@@ -155,6 +159,12 @@ export async function fetchProductionSnapshot(
           .or(`participant_a.eq.${authUserId},participant_b.eq.${authUserId}`)
           .order("updated_at", { ascending: false })
       : Promise.resolve({ data: [], error: null }),
+    authUserId
+      ? supabase
+          .from("user_blocks")
+          .select("blocked_id")
+          .eq("blocker_id", authUserId)
+      : Promise.resolve({ data: [] as { blocked_id: string }[], error: null }),
   ]);
 
   if (usersRes.error || teamsRes.error) {
@@ -192,7 +202,8 @@ export async function fetchProductionSnapshot(
       id: row.id,
       handle: row.handle,
       nickname: row.nickname,
-      avatarUrl: row.avatar_url ?? undefined,
+      avatarUrl: upgradeAvatarUrl(row.avatar_url),
+      coverUrl: row.cover_url ?? undefined,
       avatarGradient: row.avatar_gradient || "from-rose-600 to-pink-500",
       avatarEmoji: row.avatar_emoji || "✨",
       bio: row.bio || "",
@@ -214,15 +225,21 @@ export async function fetchProductionSnapshot(
         avoidNotes: tendencyRaw?.avoid_notes || "",
         headline: tendencyRaw?.headline || row.bio || "",
       },
-      showcasePhotos: (row.user_portfolio_photos ?? []).map((p) => ({
-        id: p.id,
-        title: p.title,
-        genre: p.genre,
-        gradient: p.gradient || "from-zinc-800 to-zinc-900",
-        imageUrl: p.image_url,
-        caption: p.caption,
-        createdAt: formatShortTime(p.created_at),
-      })),
+      showcasePhotos: [...(row.user_portfolio_photos ?? [])]
+        .sort((a, b) => {
+          const orderDiff = (a.sort_order ?? 0) - (b.sort_order ?? 0);
+          if (orderDiff !== 0) return orderDiff;
+          return b.created_at.localeCompare(a.created_at);
+        })
+        .map((p) => ({
+          id: p.id,
+          title: p.title,
+          genre: p.genre,
+          gradient: p.gradient || "from-zinc-800 to-zinc-900",
+          imageUrl: p.image_url,
+          caption: p.caption,
+          createdAt: formatShortTime(p.created_at),
+        })),
     };
   });
 
@@ -354,6 +371,7 @@ export async function fetchProductionSnapshot(
       id: string;
       sender_id: string;
       body: string;
+      image_url: string | null;
       is_application_form: boolean;
       created_at: string;
     }[];
@@ -364,6 +382,7 @@ export async function fetchProductionSnapshot(
         id: m.id,
         senderHandle: userIdToHandle.get(m.sender_id) ?? "unknown",
         body: m.body,
+        imageUrl: m.image_url ?? undefined,
         isApplicationForm: Boolean(m.is_application_form),
         createdAt: formatClock(m.created_at),
       }));
@@ -382,6 +401,9 @@ export async function fetchProductionSnapshot(
   });
 
   const saved = (savedRes.data ?? []).map((s) => s.item_key);
+  const blockedHandles = (blocksRes.data ?? [])
+    .map((b) => userIdToHandle.get(b.blocked_id)?.toLowerCase())
+    .filter((h): h is string => Boolean(h));
 
   return {
     users,
@@ -391,5 +413,6 @@ export async function fetchProductionSnapshot(
     communityPosts,
     chatRooms,
     saved,
+    blockedHandles,
   };
 }

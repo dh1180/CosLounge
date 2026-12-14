@@ -291,3 +291,58 @@ export function getClientIp(headers: Headers): string {
   }
   return headers.get("x-real-ip")?.trim() || "unknown";
 }
+
+/**
+ * Normalizes a social handle or profile URL (X / Instagram) into `@username`.
+ */
+export function normalizeSocialHandle(
+  raw?: string | null,
+  platform: "x" | "instagram" = "x"
+): string | undefined {
+  if (!raw) return undefined;
+  let value = raw.trim();
+  if (!value) return undefined;
+
+  if (/^https?:\/\//i.test(value)) {
+    try {
+      const parsed = new URL(value);
+      const seg = parsed.pathname.split("/").filter(Boolean)[0] ?? "";
+      value = seg;
+    } catch {
+      return undefined;
+    }
+  }
+
+  value = value.replace(/^@+/, "").trim();
+  if (!value) return undefined;
+
+  const pattern =
+    platform === "x" ? /^[a-zA-Z0-9_]{1,15}$/ : /^[a-zA-Z0-9_.]{1,30}$/;
+  if (!pattern.test(value)) return undefined;
+  return `@${value}`;
+}
+
+export function buildXProfileUrl(raw?: string | null): string | null {
+  const normalized = normalizeSocialHandle(raw, "x");
+  if (!normalized) return null;
+  return `https://x.com/${normalized.slice(1)}`;
+}
+
+export function buildInstagramProfileUrl(raw?: string | null): string | null {
+  const normalized = normalizeSocialHandle(raw, "instagram");
+  if (!normalized) return null;
+  return `https://instagram.com/${normalized.slice(1)}`;
+}
+
+/**
+ * Upgrades Twitter/X low-res `_normal` avatars (48x48) to crisp `_400x400`.
+ */
+export function upgradeAvatarUrl(url?: string | null): string | undefined {
+  if (!url) return undefined;
+  const trimmed = url.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.includes("pbs.twimg.com")) {
+    return trimmed.replace(/_normal(\.[a-zA-Z0-9]+)$/, "_400x400$1");
+  }
+  return trimmed;
+}

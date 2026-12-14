@@ -6,12 +6,14 @@ import {
   ArrowUpCircle,
   ClipboardPaste,
   Copy,
+  ExternalLink,
   Lock,
   MapPin,
   MessageCircle,
   Search,
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
+import { buildXProfileUrl } from "@/lib/security";
 import { ProCategory, ROLE_LABEL_MAP } from "@/lib/types";
 import {
   MannerTempPill,
@@ -26,6 +28,7 @@ export default function AccountPromoPage() {
   const {
     users,
     isLoggedIn,
+    isBlocked,
     setLoginModalOpen,
     currentUser,
     bumpUserPromo,
@@ -41,6 +44,7 @@ export default function AccountPromoPage() {
   const [genreQuery, setGenreQuery] = useState<string>("");
 
   const filteredUsers = users.filter((u) => {
+    if (isBlocked(u.handle)) return false;
     if (
       roleFilter !== "all" &&
       !u.roles.includes(roleFilter as "cosplayer" | ProCategory)
@@ -64,7 +68,11 @@ export default function AccountPromoPage() {
   });
 
   const handleCopyMyUrl = async () => {
-    const handle = currentUser?.handle || "yuna_cos";
+    if (!currentUser) {
+      setLoginModalOpen(true);
+      return;
+    }
+    const handle = currentUser.handle;
     const url = `${window.location.origin}/@${handle}`;
     try {
       await navigator.clipboard.writeText(url);
@@ -101,22 +109,26 @@ export default function AccountPromoPage() {
             <ClipboardPaste className="w-4 h-4 text-[var(--accent)]" />
             X 트친소 불러오기
           </button>
-          <button
-            type="button"
-            onClick={handleCopyMyUrl}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--quiet)] text-[13.5px] font-semibold text-[var(--sub)] hover:text-[var(--ink)] transition-colors"
-          >
-            <Copy className="w-3.5 h-3.5" />
-            /@{currentUser?.handle || "yuna_cos"}
-          </button>
-          <button
-            type="button"
-            onClick={() => bumpUserPromo(currentUser?.handle || "yuna_cos")}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-[13.5px] font-semibold transition-colors"
-          >
-            <ArrowUpCircle className="w-4 h-4" />
-            상단 끌올
-          </button>
+          {currentUser && (
+            <>
+              <button
+                type="button"
+                onClick={handleCopyMyUrl}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--quiet)] text-[13.5px] font-semibold text-[var(--sub)] hover:text-[var(--ink)] transition-colors"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                /@{currentUser.handle}
+              </button>
+              <button
+                type="button"
+                onClick={() => bumpUserPromo(currentUser.handle)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-[13.5px] font-semibold transition-colors"
+              >
+                <ArrowUpCircle className="w-4 h-4" />
+                상단 끌올
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -206,13 +218,13 @@ export default function AccountPromoPage() {
                         caption: featuredPhoto.caption,
                       })
                     }
-                    className="relative aspect-[4/3] w-full bg-[var(--quiet)] overflow-hidden group block text-left"
+                    className="relative aspect-[4/4] w-full bg-[var(--quiet)] overflow-hidden group block text-left"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={featuredPhoto.imageUrl}
                       alt={`${user.nickname} 대표 코스프레 사진`}
-                      className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                      className="w-full h-full object-cover object-[50%_20%] group-hover:scale-[1.03] transition-transform duration-300"
                     />
                     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 via-black/20 to-transparent px-4 py-3 flex items-end justify-between gap-2">
                       <div className="min-w-0">
@@ -247,7 +259,7 @@ export default function AccountPromoPage() {
                             @{user.handle}
                           </span>
                           {user.xVerified && (
-                            <XVerifiedBadge handle={user.xHandle} />
+                            <XVerifiedBadge handle={user.xHandle} nestedInLink />
                           )}
                         </div>
                         <div className="flex items-center gap-1.5 mt-0.5 flex-wrap text-xs text-[var(--sub)]">
@@ -305,9 +317,21 @@ export default function AccountPromoPage() {
               </div>
 
               <div className="px-5 sm:px-6 py-3.5 border-t border-[var(--line)] flex items-center justify-between gap-2">
-                <span className="text-xs text-[var(--muted)] truncate">
-                  {user.xHandle ? `X ${user.xHandle}` : ""}
-                </span>
+                {user.xHandle && buildXProfileUrl(user.xHandle) ? (
+                  <a
+                    href={buildXProfileUrl(user.xHandle)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs text-[var(--muted)] hover:text-[var(--accent)] truncate transition-colors"
+                  >
+                    <span>𝕏 {user.xHandle}</span>
+                    <ExternalLink className="w-3 h-3 shrink-0" />
+                  </a>
+                ) : (
+                  <span className="text-xs text-[var(--muted)] truncate">
+                    {user.xHandle ? `𝕏 ${user.xHandle}` : ""}
+                  </span>
+                )}
 
                 <div className="flex items-center gap-2 shrink-0">
                   <Link

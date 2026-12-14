@@ -1,12 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildInstagramProfileUrl,
+  buildXProfileUrl,
   checkRateLimit,
   detectImageMime,
   mimeToExtension,
+  normalizeSocialHandle,
   resolvePublicOrigin,
   sanitizeExternalUrl,
   sanitizeRedirectPath,
+  upgradeAvatarUrl,
   validateHandle,
 } from "../src/lib/security.ts";
 
@@ -108,5 +112,25 @@ test("리버스 프록시 환경에서 공개 Origin을 해석해 localhost:8080
       siteUrl: "https://coslounge.com",
     }),
     "https://coslounge.com"
+  );
+});
+
+test("SNS 핸들 정규화, 외부 프로필 URL 생성 및 X 고화질 아바타 변환이 안전하게 동작한다", () => {
+  assert.equal(normalizeSocialHandle("goyangsilib", "x"), "@goyangsilib");
+  assert.equal(normalizeSocialHandle("https://x.com/cos_user_1", "x"), "@cos_user_1");
+  assert.equal(normalizeSocialHandle("javascript:alert(1)", "x"), undefined);
+  assert.equal(buildXProfileUrl("@goyangsilib"), "https://x.com/goyangsilib");
+  assert.equal(buildXProfileUrl("../evil"), null);
+  assert.equal(
+    buildInstagramProfileUrl("https://instagram.com/cos.lounge_kr"),
+    "https://instagram.com/cos.lounge_kr"
+  );
+  assert.equal(
+    upgradeAvatarUrl("https://pbs.twimg.com/profile_images/12345/abc_normal.jpg"),
+    "https://pbs.twimg.com/profile_images/12345/abc_400x400.jpg"
+  );
+  assert.equal(
+    upgradeAvatarUrl("https://example.com/photo_normal.jpg"),
+    "https://example.com/photo_normal.jpg"
   );
 });

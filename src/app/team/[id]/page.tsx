@@ -5,14 +5,19 @@ import { SaveButton } from "@/components/SaveButton";
 import React, { use, useState } from "react";
 import { TeamCover } from "@/components/TeamCard";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Calendar,
+  Check,
   ExternalLink,
   MapPin,
+  Pencil,
   RefreshCw,
   Send,
   Share2,
+  Trash2,
+  UserPlus,
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
 import {
@@ -21,6 +26,8 @@ import {
   UserInlineCard,
 } from "@/components/UserBadges";
 import { ShareCardModal } from "@/components/ShareCardModal";
+import { EditTeamPostModal } from "@/components/EditTeamPostModal";
+import { MentionText } from "@/components/MentionText";
 
 export default function TeamDetailPage({
   params,
@@ -28,19 +35,35 @@ export default function TeamDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const router = useRouter();
   const {
+    isHydrating,
     isLoggedIn,
     currentUser,
     teamPosts,
     events,
     getUserByHandle,
     cycleSlotStatus,
+    updateTeamSlot,
+    deleteTeamPost,
     openApplicationModal,
   } = useCosMeet();
 
   const [shareOpen, setShareOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [assigningSlotId, setAssigningSlotId] = useState<string | null>(null);
+  const [assignHandleInput, setAssignHandleInput] = useState("");
 
   const post = teamPosts.find((p) => p.id === id);
+
+  if (!post && isHydrating) {
+    return (
+      <div className="cm-panel p-12 text-center text-sm text-[var(--sub)]">
+        팀코 모집글을 불러오는 중입니다...
+      </div>
+    );
+  }
 
   if (!post) {
     return (
@@ -75,7 +98,42 @@ export default function TeamDetailPage({
         {!isLocked && (
           <div className="flex items-center gap-2">
             <SaveButton item={"team:" + post.id} title={post.title} />
-            {!canManage && <ReportButton targetLabel={post.title} />}
+            {canManage ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setEditOpen(true)}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--line-strong)] hover:bg-[var(--quiet)] text-xs font-semibold text-[var(--ink)]"
+                >
+                  <Pencil className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  수정
+                </button>
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={async () => {
+                    if (!window.confirm("이 팀코 모집글을 삭제하시겠습니까?")) {
+                      return;
+                    }
+                    setDeleting(true);
+                    const ok = await deleteTeamPost(post.id);
+                    setDeleting(false);
+                    if (ok) router.push("/team");
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--line)] hover:border-[var(--accent)] hover:text-[var(--accent)] text-xs font-semibold text-[var(--sub)] disabled:opacity-50"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  삭제
+                </button>
+              </>
+            ) : (
+              <ReportButton
+                targetType="team"
+                targetId={post.id}
+                targetHandle={post.authorHandle}
+                targetLabel={post.title}
+              />
+            )}
           </div>
         )}
       </div>
@@ -108,7 +166,7 @@ export default function TeamDetailPage({
               </h1>
 
               <p className="mt-5 text-[15px] text-[var(--ink)] leading-relaxed whitespace-pre-line">
-                {post.description}
+                <MentionText text={post.description} />
               </p>
             </div>
 
@@ -172,17 +230,69 @@ export default function TeamDetailPage({
                         )}
                       </div>
 
-                      <div className="flex items-center gap-3 shrink-0 pl-4 sm:pl-0">
+                      <div className="flex items-center gap-2.5 flex-wrap shrink-0 pl-4 sm:pl-0">
                         {canManage && (
-                        <button
-                          type="button"
-                          onClick={() => cycleSlotStatus(post.id, slot.id)}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)]"
-                          title="모집장 권한으로 공석/조율중/확정 상태를 변경합니다"
-                        >
-                          <RefreshCw className="w-3.5 h-3.5" />
-                          상태 변경
-                        </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => cycleSlotStatus(post.id, slot.id)}
+                              className="inline-flex items-center gap-1 text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)]"
+                              title="모집장 권한으로 공석/조율중/확정 상태를 변경합니다"
+                            >
+                              <RefreshCw className="w-3.5 h-3.5" />
+                              상태 변경
+                            </button>
+                            {assigningSlotId === slot.id ? (
+                              <form
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  updateTeamSlot(post.id, slot.id, {
+                                    status: "filled",
+                                    matchedHandle:
+                                      assignHandleInput.trim() || null,
+                                  });
+                                  setAssigningSlotId(null);
+                                  setAssignHandleInput("");
+                                }}
+                                className="inline-flex items-center gap-1"
+                              >
+                                <input
+                                  type="text"
+                                  value={assignHandleInput}
+                                  onChange={(e) =>
+                                    setAssignHandleInput(e.target.value)
+                                  }
+                                  placeholder="@아이디"
+                                  className="w-28 rounded-md border border-[var(--line-strong)] bg-[var(--surface)] px-2 py-1 text-xs"
+                                  autoFocus
+                                />
+                                <button
+                                  type="submit"
+                                  aria-label="확정자 저장"
+                                  className="p-1 rounded-md bg-[var(--accent)] text-white"
+                                >
+                                  <Check className="w-3 h-3" />
+                                </button>
+                              </form>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAssigningSlotId(slot.id);
+                                  setAssignHandleInput(
+                                    slot.matchedHandle
+                                      ? `@${slot.matchedHandle}`
+                                      : ""
+                                  );
+                                }}
+                                className="inline-flex items-center gap-1 text-xs font-medium text-[var(--muted)] hover:text-[var(--accent)]"
+                                title="확정된 팀원의 @아이디를 연결합니다"
+                              >
+                                <UserPlus className="w-3.5 h-3.5" />
+                                @지정
+                              </button>
+                            )}
+                          </>
                         )}
 
                         {slot.status === "filled" ? (
@@ -300,6 +410,10 @@ export default function TeamDetailPage({
           event={linkedEvent}
           onClose={() => setShareOpen(false)}
         />
+      )}
+
+      {editOpen && (
+        <EditTeamPostModal post={post} onClose={() => setEditOpen(false)} />
       )}
     </div>
   );

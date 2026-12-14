@@ -32,13 +32,30 @@ function OnboardingInner() {
   const nextPath = sanitizeRedirectPath(searchParams.get("next"));
   const { currentUser, upsertPromoProfile, showToast } = useCosMeet();
 
-  const [handle, setHandle] = useState(currentUser?.handle ?? "");
+  const suggestedHandle = (() => {
+    const rawHandle = currentUser?.handle ?? "";
+    const isTemp = /^cos_[a-f0-9]{8,}$/i.test(rawHandle);
+    if (isTemp && currentUser?.xHandle) {
+      const fromX = currentUser.xHandle
+        .replace(/^@+/, "")
+        .replace(/[^a-zA-Z0-9_]/g, "")
+        .slice(0, 20);
+      if (fromX.length >= 3) return fromX;
+    }
+    return isTemp ? "" : rawHandle;
+  })();
+
+  const [handleDraft, setHandleDraft] = useState<string | null>(null);
+  const handle = handleDraft ?? suggestedHandle;
+  const setHandle = (next: string) => setHandleDraft(next);
   const [handleStatus, setHandleStatus] = useState<{
     checked: boolean;
     available: boolean;
     message?: string;
   }>({ checked: false, available: false });
-  const [nickname, setNickname] = useState(currentUser?.nickname ?? "");
+  const [nicknameDraft, setNicknameDraft] = useState<string | null>(null);
+  const nickname = nicknameDraft ?? (currentUser?.nickname ?? "");
+  const setNickname = (next: string) => setNicknameDraft(next);
   const [roles, setRoles] = useState<("cosplayer" | ProCategory)[]>(
     currentUser?.roles ?? ["cosplayer"]
   );

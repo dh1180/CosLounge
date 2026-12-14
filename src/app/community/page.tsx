@@ -4,15 +4,18 @@ import React, { useRef, useState } from "react";
 import Link from "next/link";
 import {
   Bookmark,
+  Check,
   Globe,
   Hash,
   Heart,
   ImagePlus,
   Lock,
   MessageCircle,
+  Pencil,
   Repeat2,
   Send,
   Share2,
+  Trash2,
   X,
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
@@ -24,6 +27,7 @@ import {
   XVerifiedBadge,
 } from "@/components/UserBadges";
 import { ImageLightbox, LightboxItem } from "@/components/ImageLightbox";
+import { MentionText } from "@/components/MentionText";
 
 const FEED_TABS: { key: "all" | CommunityBoardType; label: string }[] = [
   { key: "all", label: "추천" },
@@ -38,17 +42,21 @@ export default function CommunityPage() {
 
   const {
     isLoggedIn,
+    isBlocked,
     currentUser,
     setLoginModalOpen,
     users,
     communityPosts,
     getUserByHandle,
     createCommunityPost,
+    updateCommunityPost,
+    deleteCommunityPost,
     toggleCommunityLike,
     toggleCommunityRepost,
     saved,
     toggleSaved,
     addCommunityComment,
+    deleteCommunityComment,
     showToast,
   } = useCosMeet();
 
@@ -56,8 +64,12 @@ export default function CommunityPage() {
     "all"
   );
   const [activeTag, setActiveTag] = useState<string | null>(null);
-  const [openThreadId, setOpenThreadId] = useState<string | null>("cm-1");
+  const [openThreadId, setOpenThreadId] = useState<string | null>(null);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [editingPostId, setEditingPostId] = useState<string | null>(null);
+  const [editContent, setEditContent] = useState("");
+  const [editBoard, setEditBoard] = useState<CommunityBoardType>("free");
+  const [editVisibility, setEditVisibility] = useState<VisibilityMode>("public");
 
   // Inline X-style Composer state
   const [composerText, setComposerText] = useState("");
@@ -74,6 +86,7 @@ export default function CommunityPage() {
   // Compute trending hashtags from posts
   const tagCounts = new Map<string, number>();
   communityPosts.forEach((p) => {
+    if (isBlocked(p.authorHandle)) return;
     if (!isLoggedIn && p.visibility === "members_only") return;
     p.tags.forEach((t) => {
       tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
@@ -84,6 +97,7 @@ export default function CommunityPage() {
     .slice(0, 6);
 
   const filteredPosts = communityPosts.filter((p) => {
+    if (isBlocked(p.authorHandle)) return false;
     if (!isLoggedIn && p.visibility === "members_only" && activeTag) return false;
     if (boardFilter !== "all" && p.board !== boardFilter) return false;
     if (activeTag && !p.tags.includes(activeTag)) return false;
@@ -196,7 +210,7 @@ export default function CommunityPage() {
           className="p-4 sm:p-5 border-b border-[var(--line)] flex items-start gap-3"
         >
           <UserAvatar
-            nickname={currentUser?.nickname || "유나"}
+            nickname={currentUser?.nickname || "게스트"}
             avatarUrl={currentUser?.avatarUrl}
             size="md"
           />
@@ -378,20 +392,140 @@ export default function CommunityPage() {
                             · {post.createdAt}
                           </span>
                         </div>
-                        <ReportButton targetLabel={post.title} />
+                        <div className="flex items-center gap-2 shrink-0">
+                          {currentUser?.handle === post.authorHandle ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingPostId(post.id);
+                                  setEditContent(post.content);
+                                  setEditBoard(post.board);
+                                  setEditVisibility(post.visibility);
+                                }}
+                                title="게시글 수정"
+                                className="p-1 rounded-md text-[var(--muted)] hover:text-[var(--ink)]"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (
+                                    window.confirm("이 게시글을 삭제하시겠습니까?")
+                                  ) {
+                                    deleteCommunityPost(post.id);
+                                  }
+                                }}
+                                title="게시글 삭제"
+                                className="p-1 rounded-md text-[var(--muted)] hover:text-[var(--accent)]"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          ) : (
+                            <ReportButton
+                              targetType="community"
+                              targetId={post.id}
+                              targetHandle={post.authorHandle}
+                              targetLabel={post.title}
+                            />
+                          )}
+                        </div>
                       </div>
 
-                      {/* Post Body */}
-                      <div className="mt-1.5 space-y-1">
-                        {post.title && !post.content.startsWith(post.title) && (
-                          <p className="font-bold text-[18px] text-[var(--ink)] leading-snug">
-                            {post.title}
+                      {/* Post Body or Inline Edit Form */}
+                      {editingPostId === post.id ? (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const trimmed = editContent.trim();
+                            if (!trimmed) return;
+                            const extractedTags = Array.from(
+                              trimmed.matchAll(/#([가-힣A-Za-z0-9_]{1,18})/g)
+                            ).map((m) => m[1]);
+                            const firstLine =
+                              trimmed.split(/\r?\n/).filter(Boolean)[0]?.slice(0, 60) ||
+                              post.title;
+                            updateCommunityPost(post.id, {
+                              board: editBoard,
+                              title: firstLine,
+                              content: trimmed,
+                              tags:
+                                extractedTags.length > 0
+                                  ? extractedTags
+                                  : post.tags,
+                              visibility: editVisibility,
+                            });
+                            setEditingPostId(null);
+                          }}
+                          className="mt-2 space-y-2.5 rounded-xl bg-[var(--quiet)] p-3 border border-[var(--line)]"
+                        >
+                          <textarea
+                            rows={3}
+                            value={editContent}
+                            onChange={(e) => setEditContent(e.target.value)}
+                            className="w-full rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-sm"
+                          />
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <div className="flex items-center gap-1.5">
+                              <select
+                                value={editBoard}
+                                onChange={(e) =>
+                                  setEditBoard(
+                                    e.target.value as CommunityBoardType
+                                  )
+                                }
+                                className="px-2 py-1 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-semibold"
+                              >
+                                <option value="gallery">코스 사진</option>
+                                <option value="tips">질문 · 팁</option>
+                                <option value="review">행사 후기</option>
+                                <option value="free">자유</option>
+                              </select>
+                              <select
+                                value={editVisibility}
+                                onChange={(e) =>
+                                  setEditVisibility(
+                                    e.target.value as VisibilityMode
+                                  )
+                                }
+                                className="px-2 py-1 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-semibold"
+                              >
+                                <option value="public">전체 공개</option>
+                                <option value="members_only">회원만</option>
+                              </select>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setEditingPostId(null)}
+                                className="px-3 py-1 rounded-lg border border-[var(--line-strong)] text-xs font-semibold"
+                              >
+                                취소
+                              </button>
+                              <button
+                                type="submit"
+                                className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[var(--accent)] text-white text-xs font-semibold"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                                저장
+                              </button>
+                            </div>
+                          </div>
+                        </form>
+                      ) : (
+                        <div className="mt-1.5 space-y-1">
+                          {post.title && !post.content.startsWith(post.title) && (
+                            <p className="font-bold text-[18px] text-[var(--ink)] leading-snug">
+                              {post.title}
+                            </p>
+                          )}
+                          <p className="text-base text-[var(--ink)] leading-7 whitespace-pre-line">
+                            <MentionText text={post.content} />
                           </p>
-                        )}
-                        <p className="text-base text-[var(--ink)] leading-7 whitespace-pre-line">
-                          {post.content}
-                        </p>
-                      </div>
+                        </div>
+                      )}
 
                       {/* Clickable Hashtags */}
                       {post.tags.length > 0 && (
@@ -411,7 +545,7 @@ export default function CommunityPage() {
                         </div>
                       )}
 
-                      {/* X-Style Multi-Photo Media Grid */}
+                      {/* Portrait-Friendly Multi-Photo Media Grid */}
                       {mediaList.length > 0 && (
                         <div
                           className={`mt-3 grid gap-1.5 rounded-2xl overflow-hidden border border-[var(--line)] ${
@@ -433,15 +567,19 @@ export default function CommunityPage() {
                               }
                               className={`relative bg-[var(--quiet)] overflow-hidden block w-full ${
                                 mediaList.length === 1
-                                  ? "aspect-[16/10]"
-                                  : "aspect-[4/3]"
+                                  ? "max-h-[540px]"
+                                  : "aspect-[4/4]"
                               }`}
                             >
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
                                 src={imgUrl}
                                 alt={`${post.title} 사진 ${idx + 1}`}
-                                className="w-full h-full object-cover hover:scale-[1.02] transition-transform duration-200"
+                                className={
+                                  mediaList.length === 1
+                                    ? "w-full max-h-[540px] object-contain mx-auto hover:scale-[1.01] transition-transform duration-200"
+                                    : "w-full h-full object-cover object-[50%_20%] hover:scale-[1.02] transition-transform duration-200"
+                                }
                               />
                             </button>
                           ))}
@@ -507,9 +645,15 @@ export default function CommunityPage() {
 
                         <button
                           type="button"
-                          onClick={() =>
-                            showToast("포스트 링크가 클립보드에 복사되었습니다.")
-                          }
+                          onClick={async () => {
+                            const url = `${window.location.origin}/community#${post.id}`;
+                            try {
+                              await navigator.clipboard.writeText(url);
+                              showToast("포스트 링크가 클립보드에 복사되었습니다.");
+                            } catch {
+                              showToast(url);
+                            }
+                          }}
                           aria-label="공유"
                           className="inline-flex items-center hover:text-[var(--ink)] transition-colors"
                         >
@@ -520,37 +664,55 @@ export default function CommunityPage() {
                       {/* Inline Threaded Replies */}
                       {isThreadOpen && (
                         <div className="mt-3.5 pt-3 border-t border-[var(--line)] space-y-3">
-                          {post.comments.map((c) => {
-                            const cUser = getUserByHandle(c.authorHandle);
-                            return (
-                              <div
-                                key={c.id}
-                                className="flex items-start gap-2.5 text-[13.5px]"
-                              >
-                                <UserAvatar
-                                  nickname={cUser?.nickname || c.authorHandle}
-                                  avatarUrl={cUser?.avatarUrl}
-                                  size="sm"
-                                />
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex items-center gap-1.5">
-                                    <Link
-                                      href={`/@${c.authorHandle}`}
-                                      className="font-bold text-[var(--ink)] hover:underline"
-                                    >
-                                      {cUser ? cUser.nickname : c.authorHandle}
-                                    </Link>
-                                    <span className="text-xs text-[var(--muted)]">
-                                      @{c.authorHandle} · {c.createdAt}
-                                    </span>
+                          {post.comments
+                            .filter((c) => !isBlocked(c.authorHandle))
+                            .map((c) => {
+                              const cUser = getUserByHandle(c.authorHandle);
+                              const isMyComment =
+                                currentUser?.handle === c.authorHandle;
+                              return (
+                                <div
+                                  key={c.id}
+                                  className="flex items-start gap-2.5 text-[13.5px]"
+                                >
+                                  <UserAvatar
+                                    nickname={cUser?.nickname || c.authorHandle}
+                                    avatarUrl={cUser?.avatarUrl}
+                                    size="sm"
+                                  />
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <div className="flex items-center gap-1.5 min-w-0">
+                                        <Link
+                                          href={`/@${c.authorHandle}`}
+                                          className="font-bold text-[var(--ink)] hover:underline truncate"
+                                        >
+                                          {cUser ? cUser.nickname : c.authorHandle}
+                                        </Link>
+                                        <span className="text-xs text-[var(--muted)] shrink-0">
+                                          @{c.authorHandle} · {c.createdAt}
+                                        </span>
+                                      </div>
+                                      {isMyComment && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            deleteCommunityComment(post.id, c.id)
+                                          }
+                                          title="댓글 삭제"
+                                          className="p-1 text-[var(--muted)] hover:text-[var(--accent)] shrink-0"
+                                        >
+                                          <Trash2 className="w-3 h-3" />
+                                        </button>
+                                      )}
+                                    </div>
+                                    <p className="text-[var(--ink)] mt-0.5 leading-relaxed">
+                                      <MentionText text={c.body} />
+                                    </p>
                                   </div>
-                                  <p className="text-[var(--ink)] mt-0.5 leading-relaxed">
-                                    {c.body}
-                                  </p>
                                 </div>
-                              </div>
-                            );
-                          })}
+                              );
+                            })}
 
                           <form
                             onSubmit={(e) => {
@@ -650,7 +812,14 @@ export default function CommunityPage() {
             </Link>
           </div>
           <div className="space-y-3">
-            {users.slice(0, 4).map((u) => (
+            {users
+              .filter(
+                (u) =>
+                  !isBlocked(u.handle) &&
+                  (isLoggedIn || u.visibility !== "members_only")
+              )
+              .slice(0, 4)
+              .map((u) => (
               <div
                 key={u.id}
                 className="flex items-center justify-between gap-2.5"

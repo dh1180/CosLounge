@@ -7,7 +7,9 @@ import {
   CheckCircle2,
   ExternalLink,
   Flame,
+  ImagePlus,
   Send,
+  ShieldCheck,
   X,
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
@@ -19,33 +21,60 @@ import {
   UserAvatar,
   XVerifiedBadge,
 } from "@/components/UserBadges";
+import { ImageLightbox, LightboxItem } from "@/components/ImageLightbox";
 
 function ChatRoomInner() {
   const searchParams = useSearchParams();
   const initialRoomParam = searchParams.get("room");
 
   const {
+    backendMode,
     isLoggedIn,
+    isBlocked,
     currentUser,
     chatRooms,
     getUserByHandle,
     sendChatMessage,
     confirmChatMatch,
     submitMannerReview,
+    showToast,
   } = useCosMeet();
 
+  const visibleRooms = chatRooms.filter((r) => !isBlocked(r.partnerHandle));
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [pendingImage, setPendingImage] = useState<string | null>(null);
+  const [lightboxItem, setLightboxItem] = useState<LightboxItem | null>(null);
   const [reviewRoom, setReviewRoom] = useState<string | null>(null);
   const messageList = useRef<HTMLDivElement>(null);
-  const activeRoom = chatRooms.find(r => r.id === initialRoomParam) ?? chatRooms[0];
+  const chatImageRef = useRef<HTMLInputElement>(null);
+  const activeRoom =
+    visibleRooms.find((r) => r.id === initialRoomParam) ?? visibleRooms[0];
   const messageInput = drafts[activeRoom?.id] ?? "";
   function setMessageInput(value: string) {
-    setDrafts(prev => ({ ...prev, [activeRoom.id]: value }));
+    if (!activeRoom) return;
+    setDrafts((prev) => ({ ...prev, [activeRoom.id]: value }));
   }
   useEffect(() => {
     const list = messageList.current;
     if (list) list.scrollTop = list.scrollHeight;
   }, [activeRoom?.id, activeRoom?.messages.length, isLoggedIn]);
+
+  const handleAttachChatImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      showToast("채팅 이미지는 5MB 이하만 첨부할 수 있습니다.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setPendingImage(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   const [selectedKeywords, setSelectedKeywords] = useState<string[]>([
     MANNER_KEYWORD_OPTIONS[0],
@@ -85,12 +114,12 @@ function ChatRoomInner() {
             1:1 채팅
           </h1>
           <span className="tnum text-xs font-bold px-2 py-0.5 rounded-md bg-[var(--quiet)] text-[var(--sub)]">
-            {chatRooms.length}
+            {visibleRooms.length}
           </span>
         </div>
 
         <div className="divide-y divide-[var(--line)] flex-1 overflow-y-auto">
-          {chatRooms.map((room) => {
+          {visibleRooms.map((room) => {
             const p = getUserByHandle(room.partnerHandle);
             const isActive = activeRoom?.id === room.id;
             const lastMsg = room.messages[room.messages.length - 1];
@@ -125,7 +154,7 @@ function ChatRoomInner() {
                   </p>
                   {lastMsg && (
                     <p className="text-xs text-[var(--sub)] truncate mt-1">
-                      {lastMsg.body}
+                      {lastMsg.body || (lastMsg.imageUrl ? "📷 사진" : "")}
                     </p>
                   )}
                 </div>
@@ -162,7 +191,9 @@ function ChatRoomInner() {
                         {partner.nickname}
                       </Link>
                     )}
-                    {partner?.xVerified && <XVerifiedBadge />}
+                    {partner?.xVerified && (
+                      <XVerifiedBadge handle={partner.xHandle} />
+                    )}
                     {partner && <MannerTempPill temp={partner.mannerTemp} />}
                   </div>
                   <Link
@@ -210,13 +241,27 @@ function ChatRoomInner() {
                   </button>
                 )}
 
-                <ReportButton targetLabel={`@${activeRoom.partnerHandle} 채팅`} />
+                <ReportButton
+                  targetType="chat"
+                  targetId={activeRoom.id}
+                  targetHandle={activeRoom.partnerHandle}
+                  targetLabel={`@${activeRoom.partnerHandle} 채팅`}
+                />
               </div>
             </div>
 
-            <div className="px-5 py-2.5 bg-[var(--quiet)]/70 border-b border-[var(--line)] text-xs text-[var(--sub)]">
-              체험용 채팅입니다. 메시지는 현재 탭에만 저장되며 상대방에게 전송되지 않습니다.
-            </div>
+            {backendMode === "demo" ? (
+              <div className="px-5 py-2.5 bg-[var(--quiet)]/70 border-b border-[var(--line)] text-xs text-[var(--sub)]">
+                체험용 채팅입니다. 메시지는 현재 탭에만 저장되며 상대방에게 전송되지 않습니다.
+              </div>
+            ) : (
+              <div className="px-5 py-2 bg-[var(--quiet)]/50 border-b border-[var(--line)] text-xs text-[var(--sub)] flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+                <span>
+                  실시간 1:1 채팅입니다. 안전한 매칭을 위해 일정·장소·비용 조건을 대화로 명확히 확인해 주세요.
+                </span>
+              </div>
+            )}
 
             <div ref={messageList} role="log" aria-label="대화 내용" className="flex-1 p-5 space-y-3.5 overflow-y-auto max-h-[460px]">
               {activeRoom.messages.map((msg) => {
@@ -229,7 +274,7 @@ function ChatRoomInner() {
                     }`}
                   >
                     <div
-                      className={`max-w-full sm:max-w-md break-words rounded-2xl px-4 py-3 text-sm whitespace-pre-line leading-relaxed ${
+                      className={`max-w-full sm:max-w-md break-words rounded-2xl px-4 py-3 text-sm whitespace-pre-line leading-relaxed space-y-2 ${
                         msg.isApplicationForm
                           ? "bg-[var(--wash)] border border-[var(--accent)]/25 text-[var(--ink)]"
                           : isMe
@@ -237,7 +282,26 @@ function ChatRoomInner() {
                           : "bg-[var(--quiet)] text-[var(--ink)]"
                       }`}
                     >
-                      {msg.body}
+                      {msg.imageUrl && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setLightboxItem({
+                              imageUrl: msg.imageUrl!,
+                              title: msg.body || "채팅 첨부 사진",
+                            })
+                          }
+                          className="block rounded-xl overflow-hidden bg-black/10"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={msg.imageUrl}
+                            alt="채팅 첨부 사진"
+                            className="max-h-64 max-w-full object-contain rounded-xl"
+                          />
+                        </button>
+                      )}
+                      {msg.body && <div>{msg.body}</div>}
                     </div>
                     <span className="tnum text-[11px] text-[var(--muted)] mt-1 px-1">
                       {msg.createdAt}
@@ -247,15 +311,60 @@ function ChatRoomInner() {
               })}
             </div>
 
+            {pendingImage && (
+              <div className="px-4 pt-3 border-t border-[var(--line)] flex items-center gap-3">
+                <div className="relative">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={pendingImage}
+                    alt="전송할 사진 미리보기"
+                    className="h-16 w-16 rounded-lg object-cover border border-[var(--line)]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setPendingImage(null)}
+                    aria-label="첨부 취소"
+                    className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-black/80 text-white flex items-center justify-center"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+                <span className="text-xs text-[var(--sub)]">
+                  참고 이미지가 첨부되었습니다. 전송 버튼을 누르면 바로 전달돼요.
+                </span>
+              </div>
+            )}
+
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (!messageInput.trim()) return;
-                sendChatMessage(activeRoom.id, messageInput);
+                if (!messageInput.trim() && !pendingImage) return;
+                sendChatMessage(
+                  activeRoom.id,
+                  messageInput,
+                  pendingImage ?? undefined
+                );
                 setMessageInput("");
+                setPendingImage(null);
               }}
               className="p-4 border-t border-[var(--line)] flex items-center gap-2"
             >
+              <input
+                ref={chatImageRef}
+                type="file"
+                accept="image/*"
+                onChange={handleAttachChatImage}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => chatImageRef.current?.click()}
+                aria-label="사진 첨부"
+                title="참고 이미지 첨부 (최대 5MB)"
+                className="p-2.5 rounded-xl border border-[var(--line-strong)] hover:bg-[var(--quiet)] text-[var(--sub)] hover:text-[var(--accent)] transition-colors shrink-0"
+              >
+                <ImagePlus className="w-4 h-4" />
+              </button>
               <input
                 type="text"
                 value={messageInput}
@@ -265,7 +374,8 @@ function ChatRoomInner() {
               />
               <button
                 type="submit"
-                className="px-4 py-2.5 rounded-xl bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-sm font-semibold inline-flex items-center gap-1.5 transition-colors"
+                disabled={!messageInput.trim() && !pendingImage}
+                className="px-4 py-2.5 rounded-xl bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white disabled:opacity-40 text-sm font-semibold inline-flex items-center gap-1.5 transition-colors"
               >
                 <Send className="w-4 h-4" />
                 전송
@@ -334,6 +444,14 @@ function ChatRoomInner() {
             </form>
           </div>
         </div>
+      )}
+      {lightboxItem && (
+        <ImageLightbox
+          items={[lightboxItem]}
+          index={0}
+          onChangeIndex={() => {}}
+          onClose={() => setLightboxItem(null)}
+        />
       )}
     </div>
   );
