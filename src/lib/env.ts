@@ -11,17 +11,37 @@ export function getContactEmail(): string {
   return process.env.NEXT_PUBLIC_CONTACT_EMAIL || "support@cosmeet.kr";
 }
 
-export function isSupabaseConfigured(): boolean {
+export function getSupabaseUrl(): string | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
-  return Boolean(url && anonKey && /^https?:\/\//.test(url));
+  return url && /^https?:\/\//.test(url) ? url : null;
+}
+
+/**
+ * Supports Supabase's modern publishable key (sb_publishable_...) with legacy anon key fallback.
+ */
+export function getSupabasePublishableKey(): string | null {
+  const key =
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
+  return key || null;
+}
+
+/**
+ * Server-only privileged key (modern sb_secret_... or legacy service_role key).
+ */
+export function getSupabaseSecretKey(): string | null {
+  const key =
+    process.env.SUPABASE_SECRET_KEY?.trim() ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  return key || null;
+}
+
+export function isSupabaseConfigured(): boolean {
+  return Boolean(getSupabaseUrl() && getSupabasePublishableKey());
 }
 
 export function isSupabaseAdminConfigured(): boolean {
-  return (
-    isSupabaseConfigured() &&
-    Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim())
-  );
+  return isSupabaseConfigured() && Boolean(getSupabaseSecretKey());
 }
 
 export function isR2Configured(): boolean {

@@ -1,15 +1,17 @@
 -- ============================================================================
 -- 코스밋 (CosMeet) 프로덕션 Supabase PostgreSQL 스키마 · RLS · 트리거 · 스토리지
--- 실행 방법: Supabase Dashboard > SQL Editor 에서 전체 스크립트를 한 번에 실행합니다.
--- 재실행 안전(Idempotent)하게 작성되어 있습니다.
+-- Supabase Security & Performance Advisor 준수 (private 스키마 트리거 + (select auth.uid()))
 -- ============================================================================
 
 create extension if not exists "pgcrypto";
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
 
--- 공통 updated_at 자동 갱신 트리거 함수
-create or replace function public.set_updated_at()
+-- 공통 updated_at 자동 갱신 트리거 함수 (private 스키마 격리 + search_path 고정)
+create or replace function private.set_updated_at()
 returns trigger
 language plpgsql
+set search_path = ''
 as $$
 begin
   new.updated_at = now();
@@ -275,7 +277,7 @@ create table if not exists public.user_blocks (
 );
 
 -- ============================================================================
--- 8. 인덱스 (검색·필터·채팅 성능 최적화)
+-- 8. 인덱스 (검색·필터·FK 조인·채팅 성능 최적화)
 -- ============================================================================
 create index if not exists idx_users_visibility_bumped on public.users (visibility, bumped_at desc);
 create index if not exists idx_users_main_genres on public.users using gin (main_genres);
@@ -284,64 +286,80 @@ create index if not exists idx_portfolio_user_sort on public.user_portfolio_phot
 create index if not exists idx_events_start_date on public.events (start_date asc);
 
 create index if not exists idx_team_posts_visibility_created on public.team_posts (visibility, created_at desc);
+create index if not exists idx_team_posts_event_id on public.team_posts (event_id);
 create index if not exists idx_team_posts_event_slug on public.team_posts (event_slug);
 create index if not exists idx_team_posts_author on public.team_posts (author_id);
 create index if not exists idx_team_slots_post_order on public.team_slots (team_post_id, sort_order);
+create index if not exists idx_team_slots_matched_user on public.team_slots (matched_user_id);
 
+create index if not exists idx_pro_profiles_user on public.pro_profiles (user_id);
 create index if not exists idx_pro_profiles_cat_vis on public.pro_profiles (category, visibility, boosted_until desc nulls last, created_at desc);
 create index if not exists idx_pro_profiles_events on public.pro_profiles using gin (available_event_slugs);
+
+create index if not exists idx_client_requests_author on public.client_requests (author_id);
+create index if not exists idx_client_requests_event on public.client_requests (event_id);
 create index if not exists idx_client_requests_cat_status on public.client_requests (category, status, created_at desc);
 
+create index if not exists idx_community_posts_author on public.community_posts (author_id);
 create index if not exists idx_community_posts_board_vis on public.community_posts (board, visibility, created_at desc);
 create index if not exists idx_community_posts_tags on public.community_posts using gin (tags);
 create index if not exists idx_community_comments_post on public.community_comments (post_id, created_at asc);
+create index if not exists idx_community_comments_author on public.community_comments (author_id);
+create index if not exists idx_community_likes_user on public.community_likes (user_id);
+create index if not exists idx_community_reposts_user on public.community_reposts (user_id);
 
-create index if not exists idx_chat_rooms_participants on public.chat_rooms (participant_a, participant_b, updated_at desc);
+create index if not exists idx_chat_rooms_participant_a on public.chat_rooms (participant_a, updated_at desc);
+create index if not exists idx_chat_rooms_participant_b on public.chat_rooms (participant_b, updated_at desc);
 create index if not exists idx_chat_messages_room_created on public.chat_messages (room_id, created_at asc);
+create index if not exists idx_chat_messages_sender on public.chat_messages (sender_id);
 
+create index if not exists idx_manner_reviews_reviewee on public.manner_reviews (reviewee_id);
+create index if not exists idx_manner_reviews_reviewer on public.manner_reviews (reviewer_id);
+create index if not exists idx_reports_reporter on public.reports (reporter_id);
 create index if not exists idx_reports_status_created on public.reports (status, created_at desc);
+create index if not exists idx_user_blocks_blocked on public.user_blocks (blocked_id);
 
 -- ============================================================================
--- 9. 자동 트리거 (회원가입 자동 프로필 · 매너온도 · 카운터 · updated_at)
+-- 9. 자동 트리거 (private 스키마 격리 — PostgREST RPC 노출 차단)
 -- ============================================================================
 drop trigger if exists trg_users_updated_at on public.users;
 create trigger trg_users_updated_at before update on public.users
-  for each row execute function public.set_updated_at();
+  for each row execute function private.set_updated_at();
 
 drop trigger if exists trg_tendencies_updated_at on public.user_tendencies;
 create trigger trg_tendencies_updated_at before update on public.user_tendencies
-  for each row execute function public.set_updated_at();
+  for each row execute function private.set_updated_at();
 
 drop trigger if exists trg_events_updated_at on public.events;
 create trigger trg_events_updated_at before update on public.events
-  for each row execute function public.set_updated_at();
+  for each row execute function private.set_updated_at();
 
 drop trigger if exists trg_team_posts_updated_at on public.team_posts;
 create trigger trg_team_posts_updated_at before update on public.team_posts
-  for each row execute function public.set_updated_at();
+  for each row execute function private.set_updated_at();
 
 drop trigger if exists trg_pro_profiles_updated_at on public.pro_profiles;
 create trigger trg_pro_profiles_updated_at before update on public.pro_profiles
-  for each row execute function public.set_updated_at();
+  for each row execute function private.set_updated_at();
 
 drop trigger if exists trg_client_requests_updated_at on public.client_requests;
 create trigger trg_client_requests_updated_at before update on public.client_requests
-  for each row execute function public.set_updated_at();
+  for each row execute function private.set_updated_at();
 
 drop trigger if exists trg_community_posts_updated_at on public.community_posts;
 create trigger trg_community_posts_updated_at before update on public.community_posts
-  for each row execute function public.set_updated_at();
+  for each row execute function private.set_updated_at();
 
 drop trigger if exists trg_chat_rooms_updated_at on public.chat_rooms;
 create trigger trg_chat_rooms_updated_at before update on public.chat_rooms
-  for each row execute function public.set_updated_at();
+  for each row execute function private.set_updated_at();
 
--- 소셜 로그인(OAuth) 최초 가입 시 public.users 및 user_tendencies 자동 생성
-create or replace function public.handle_new_auth_user()
+-- 소셜/이메일 회원가입 시 public.users 및 user_tendencies 자동 생성
+create or replace function private.handle_new_auth_user()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_provider text;
@@ -356,6 +374,7 @@ begin
     nullif(trim(new.raw_user_meta_data->>'full_name'), ''),
     nullif(trim(new.raw_user_meta_data->>'preferred_username'), ''),
     nullif(trim(new.raw_user_meta_data->>'user_name'), ''),
+    nullif(split_part(coalesce(new.email, ''), '@', 1), ''),
     '코스어'
   );
   v_avatar := coalesce(
@@ -400,14 +419,14 @@ $$;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
-  for each row execute function public.handle_new_auth_user();
+  for each row execute function private.handle_new_auth_user();
 
 -- 매너 후기 등록 시 대상자 매너온도 자동 재계산
-create or replace function public.recalculate_user_manner_temp()
+create or replace function private.recalculate_user_manner_temp()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_keyword_total int;
@@ -428,14 +447,14 @@ $$;
 drop trigger if exists trg_manner_review_recalc on public.manner_reviews;
 create trigger trg_manner_review_recalc
   after insert on public.manner_reviews
-  for each row execute function public.recalculate_user_manner_temp();
+  for each row execute function private.recalculate_user_manner_temp();
 
 -- 커뮤니티 좋아요/리포스트/댓글 카운트 자동 동기화
-create or replace function public.sync_community_counts()
+create or replace function private.sync_community_counts()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 begin
   if tg_table_name = 'community_likes' then
@@ -463,18 +482,18 @@ $$;
 
 drop trigger if exists trg_sync_likes on public.community_likes;
 create trigger trg_sync_likes after insert or delete on public.community_likes
-  for each row execute function public.sync_community_counts();
+  for each row execute function private.sync_community_counts();
 
 drop trigger if exists trg_sync_reposts on public.community_reposts;
 create trigger trg_sync_reposts after insert or delete on public.community_reposts
-  for each row execute function public.sync_community_counts();
+  for each row execute function private.sync_community_counts();
 
 drop trigger if exists trg_sync_comments on public.community_comments;
 create trigger trg_sync_comments after insert or delete on public.community_comments
-  for each row execute function public.sync_community_counts();
+  for each row execute function private.sync_community_counts();
 
 -- ============================================================================
--- 10. Row Level Security (RLS) — 전 테이블 최소 권한 원칙 적용
+-- 10. Row Level Security (RLS) — 전 테이블 최소 권한 + (select auth.uid()) 최적화
 -- ============================================================================
 alter table public.users enable row level security;
 alter table public.user_tendencies enable row level security;
@@ -498,225 +517,387 @@ alter table public.user_blocks enable row level security;
 -- users
 drop policy if exists "Public or authenticated read users" on public.users;
 create policy "Public or authenticated read users" on public.users
-  for select using (visibility = 'public' or auth.uid() is not null);
+  for select to anon, authenticated
+  using (visibility = 'public' or (select auth.uid()) is not null);
 
 drop policy if exists "Users insert own profile" on public.users;
 create policy "Users insert own profile" on public.users
-  for insert with check (auth.uid() = id);
+  for insert to authenticated
+  with check ((select auth.uid()) = id);
 
 drop policy if exists "Users update own profile" on public.users;
 create policy "Users update own profile" on public.users
-  for update using (auth.uid() = id) with check (auth.uid() = id);
+  for update to authenticated
+  using ((select auth.uid()) = id)
+  with check ((select auth.uid()) = id);
 
 -- user_tendencies
 drop policy if exists "Read tendencies matching user visibility" on public.user_tendencies;
 create policy "Read tendencies matching user visibility" on public.user_tendencies
-  for select using (
+  for select to anon, authenticated
+  using (
     exists (
       select 1 from public.users u
       where u.id = user_tendencies.user_id
-        and (u.visibility = 'public' or auth.uid() is not null)
+        and (u.visibility = 'public' or (select auth.uid()) is not null)
     )
   );
 
-drop policy if exists "Users manage own tendencies" on public.user_tendencies;
-create policy "Users manage own tendencies" on public.user_tendencies
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "Users insert own tendencies" on public.user_tendencies;
+create policy "Users insert own tendencies" on public.user_tendencies
+  for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users update own tendencies" on public.user_tendencies;
+create policy "Users update own tendencies" on public.user_tendencies
+  for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users delete own tendencies" on public.user_tendencies;
+create policy "Users delete own tendencies" on public.user_tendencies
+  for delete to authenticated
+  using ((select auth.uid()) = user_id);
 
 -- user_portfolio_photos
 drop policy if exists "Read portfolio matching user visibility" on public.user_portfolio_photos;
 create policy "Read portfolio matching user visibility" on public.user_portfolio_photos
-  for select using (
+  for select to anon, authenticated
+  using (
     exists (
       select 1 from public.users u
       where u.id = user_portfolio_photos.user_id
-        and (u.visibility = 'public' or auth.uid() is not null)
+        and (u.visibility = 'public' or (select auth.uid()) is not null)
     )
   );
 
-drop policy if exists "Users manage own portfolio" on public.user_portfolio_photos;
-create policy "Users manage own portfolio" on public.user_portfolio_photos
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "Users insert own portfolio" on public.user_portfolio_photos;
+create policy "Users insert own portfolio" on public.user_portfolio_photos
+  for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users update own portfolio" on public.user_portfolio_photos;
+create policy "Users update own portfolio" on public.user_portfolio_photos
+  for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users delete own portfolio" on public.user_portfolio_photos;
+create policy "Users delete own portfolio" on public.user_portfolio_photos
+  for delete to authenticated
+  using ((select auth.uid()) = user_id);
 
 -- events (공식 행사: 전체 공개 읽기, 쓰기는 service_role 전용)
 drop policy if exists "Public read events" on public.events;
 create policy "Public read events" on public.events
-  for select using (true);
+  for select to anon, authenticated
+  using (true);
 
 -- team_posts
 drop policy if exists "Public or authenticated read team_posts" on public.team_posts;
 create policy "Public or authenticated read team_posts" on public.team_posts
-  for select using (visibility = 'public' or auth.uid() is not null);
+  for select to anon, authenticated
+  using (visibility = 'public' or (select auth.uid()) is not null);
 
 drop policy if exists "Authenticated insert team_posts" on public.team_posts;
 create policy "Authenticated insert team_posts" on public.team_posts
-  for insert with check (auth.uid() = author_id);
+  for insert to authenticated
+  with check ((select auth.uid()) = author_id);
 
-drop policy if exists "Author update delete team_posts" on public.team_posts;
-create policy "Author update delete team_posts" on public.team_posts
-  for update using (auth.uid() = author_id) with check (auth.uid() = author_id);
+drop policy if exists "Author update team_posts" on public.team_posts;
+create policy "Author update team_posts" on public.team_posts
+  for update to authenticated
+  using ((select auth.uid()) = author_id)
+  with check ((select auth.uid()) = author_id);
 
 drop policy if exists "Author delete team_posts" on public.team_posts;
 create policy "Author delete team_posts" on public.team_posts
-  for delete using (auth.uid() = author_id);
+  for delete to authenticated
+  using ((select auth.uid()) = author_id);
 
 -- team_slots
 drop policy if exists "Read team_slots matching post visibility" on public.team_slots;
 create policy "Read team_slots matching post visibility" on public.team_slots
-  for select using (
+  for select to anon, authenticated
+  using (
     exists (
       select 1 from public.team_posts tp
       where tp.id = team_slots.team_post_id
-        and (tp.visibility = 'public' or auth.uid() is not null)
+        and (tp.visibility = 'public' or (select auth.uid()) is not null)
     )
   );
 
-drop policy if exists "Post author manages team_slots" on public.team_slots;
-create policy "Post author manages team_slots" on public.team_slots
-  for all using (
+drop policy if exists "Post author insert team_slots" on public.team_slots;
+create policy "Post author insert team_slots" on public.team_slots
+  for insert to authenticated
+  with check (
     exists (
       select 1 from public.team_posts tp
-      where tp.id = team_slots.team_post_id and tp.author_id = auth.uid()
+      where tp.id = team_slots.team_post_id and tp.author_id = (select auth.uid())
     )
-  ) with check (
+  );
+
+drop policy if exists "Post author update team_slots" on public.team_slots;
+create policy "Post author update team_slots" on public.team_slots
+  for update to authenticated
+  using (
     exists (
       select 1 from public.team_posts tp
-      where tp.id = team_slots.team_post_id and tp.author_id = auth.uid()
+      where tp.id = team_slots.team_post_id and tp.author_id = (select auth.uid())
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.team_posts tp
+      where tp.id = team_slots.team_post_id and tp.author_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "Post author delete team_slots" on public.team_slots;
+create policy "Post author delete team_slots" on public.team_slots
+  for delete to authenticated
+  using (
+    exists (
+      select 1 from public.team_posts tp
+      where tp.id = team_slots.team_post_id and tp.author_id = (select auth.uid())
     )
   );
 
 -- pro_profiles
 drop policy if exists "Public or authenticated read pro_profiles" on public.pro_profiles;
 create policy "Public or authenticated read pro_profiles" on public.pro_profiles
-  for select using (visibility = 'public' or auth.uid() is not null);
+  for select to anon, authenticated
+  using (visibility = 'public' or (select auth.uid()) is not null);
 
-drop policy if exists "Users manage own pro_profiles" on public.pro_profiles;
-create policy "Users manage own pro_profiles" on public.pro_profiles
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "Users insert own pro_profiles" on public.pro_profiles;
+create policy "Users insert own pro_profiles" on public.pro_profiles
+  for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users update own pro_profiles" on public.pro_profiles;
+create policy "Users update own pro_profiles" on public.pro_profiles
+  for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users delete own pro_profiles" on public.pro_profiles;
+create policy "Users delete own pro_profiles" on public.pro_profiles
+  for delete to authenticated
+  using ((select auth.uid()) = user_id);
 
 -- client_requests
 drop policy if exists "Public read client_requests" on public.client_requests;
 create policy "Public read client_requests" on public.client_requests
-  for select using (true);
+  for select to anon, authenticated
+  using (true);
 
-drop policy if exists "Users manage own client_requests" on public.client_requests;
-create policy "Users manage own client_requests" on public.client_requests
-  for all using (auth.uid() = author_id) with check (auth.uid() = author_id);
+drop policy if exists "Users insert own client_requests" on public.client_requests;
+create policy "Users insert own client_requests" on public.client_requests
+  for insert to authenticated
+  with check ((select auth.uid()) = author_id);
+
+drop policy if exists "Users update own client_requests" on public.client_requests;
+create policy "Users update own client_requests" on public.client_requests
+  for update to authenticated
+  using ((select auth.uid()) = author_id)
+  with check ((select auth.uid()) = author_id);
+
+drop policy if exists "Users delete own client_requests" on public.client_requests;
+create policy "Users delete own client_requests" on public.client_requests
+  for delete to authenticated
+  using ((select auth.uid()) = author_id);
 
 -- community_posts
 drop policy if exists "Public or authenticated read community_posts" on public.community_posts;
 create policy "Public or authenticated read community_posts" on public.community_posts
-  for select using (visibility = 'public' or auth.uid() is not null);
+  for select to anon, authenticated
+  using (visibility = 'public' or (select auth.uid()) is not null);
 
-drop policy if exists "Users manage own community_posts" on public.community_posts;
-create policy "Users manage own community_posts" on public.community_posts
-  for all using (auth.uid() = author_id) with check (auth.uid() = author_id);
+drop policy if exists "Users insert own community_posts" on public.community_posts;
+create policy "Users insert own community_posts" on public.community_posts
+  for insert to authenticated
+  with check ((select auth.uid()) = author_id);
+
+drop policy if exists "Users update own community_posts" on public.community_posts;
+create policy "Users update own community_posts" on public.community_posts
+  for update to authenticated
+  using ((select auth.uid()) = author_id)
+  with check ((select auth.uid()) = author_id);
+
+drop policy if exists "Users delete own community_posts" on public.community_posts;
+create policy "Users delete own community_posts" on public.community_posts
+  for delete to authenticated
+  using ((select auth.uid()) = author_id);
 
 -- community_comments
 drop policy if exists "Read comments matching post visibility" on public.community_comments;
 create policy "Read comments matching post visibility" on public.community_comments
-  for select using (
+  for select to anon, authenticated
+  using (
     exists (
       select 1 from public.community_posts cp
       where cp.id = community_comments.post_id
-        and (cp.visibility = 'public' or auth.uid() is not null)
+        and (cp.visibility = 'public' or (select auth.uid()) is not null)
     )
   );
 
-drop policy if exists "Users manage own comments" on public.community_comments;
-create policy "Users manage own comments" on public.community_comments
-  for all using (auth.uid() = author_id) with check (auth.uid() = author_id);
+drop policy if exists "Users insert own comments" on public.community_comments;
+create policy "Users insert own comments" on public.community_comments
+  for insert to authenticated
+  with check ((select auth.uid()) = author_id);
+
+drop policy if exists "Users update own comments" on public.community_comments;
+create policy "Users update own comments" on public.community_comments
+  for update to authenticated
+  using ((select auth.uid()) = author_id)
+  with check ((select auth.uid()) = author_id);
+
+drop policy if exists "Users delete own comments" on public.community_comments;
+create policy "Users delete own comments" on public.community_comments
+  for delete to authenticated
+  using ((select auth.uid()) = author_id);
 
 -- community_likes & reposts
 drop policy if exists "Read community likes" on public.community_likes;
 create policy "Read community likes" on public.community_likes
-  for select using (true);
+  for select to anon, authenticated
+  using (true);
 
-drop policy if exists "Users toggle own likes" on public.community_likes;
-create policy "Users toggle own likes" on public.community_likes
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "Users insert own likes" on public.community_likes;
+create policy "Users insert own likes" on public.community_likes
+  for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users delete own likes" on public.community_likes;
+create policy "Users delete own likes" on public.community_likes
+  for delete to authenticated
+  using ((select auth.uid()) = user_id);
 
 drop policy if exists "Read community reposts" on public.community_reposts;
 create policy "Read community reposts" on public.community_reposts
-  for select using (true);
+  for select to anon, authenticated
+  using (true);
 
-drop policy if exists "Users toggle own reposts" on public.community_reposts;
-create policy "Users toggle own reposts" on public.community_reposts
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "Users insert own reposts" on public.community_reposts;
+create policy "Users insert own reposts" on public.community_reposts
+  for insert to authenticated
+  with check ((select auth.uid()) = user_id);
 
--- chat_rooms (당사자만 열람/수정 가능)
+drop policy if exists "Users delete own reposts" on public.community_reposts;
+create policy "Users delete own reposts" on public.community_reposts
+  for delete to authenticated
+  using ((select auth.uid()) = user_id);
+
+-- chat_rooms (당사자만 열람/수정 가능, participant 변경 금지)
 drop policy if exists "Participants access own chat_rooms" on public.chat_rooms;
 create policy "Participants access own chat_rooms" on public.chat_rooms
-  for select using (auth.uid() = participant_a or auth.uid() = participant_b);
+  for select to authenticated
+  using ((select auth.uid()) = participant_a or (select auth.uid()) = participant_b);
 
 drop policy if exists "Participants create chat_rooms" on public.chat_rooms;
 create policy "Participants create chat_rooms" on public.chat_rooms
-  for insert with check (auth.uid() = participant_a or auth.uid() = participant_b);
+  for insert to authenticated
+  with check ((select auth.uid()) = participant_a or (select auth.uid()) = participant_b);
 
 drop policy if exists "Participants update chat_rooms" on public.chat_rooms;
 create policy "Participants update chat_rooms" on public.chat_rooms
-  for update using (auth.uid() = participant_a or auth.uid() = participant_b);
+  for update to authenticated
+  using ((select auth.uid()) = participant_a or (select auth.uid()) = participant_b)
+  with check ((select auth.uid()) = participant_a or (select auth.uid()) = participant_b);
 
 -- chat_messages (채팅방 참여자만 열람/발송 가능)
 drop policy if exists "Participants read chat_messages" on public.chat_messages;
 create policy "Participants read chat_messages" on public.chat_messages
-  for select using (
+  for select to authenticated
+  using (
     exists (
       select 1 from public.chat_rooms r
       where r.id = chat_messages.room_id
-        and (r.participant_a = auth.uid() or r.participant_b = auth.uid())
+        and (r.participant_a = (select auth.uid()) or r.participant_b = (select auth.uid()))
     )
   );
 
 drop policy if exists "Participants insert chat_messages" on public.chat_messages;
 create policy "Participants insert chat_messages" on public.chat_messages
-  for insert with check (
-    auth.uid() = sender_id
+  for insert to authenticated
+  with check (
+    (select auth.uid()) = sender_id
     and exists (
       select 1 from public.chat_rooms r
       where r.id = chat_messages.room_id
-        and (r.participant_a = auth.uid() or r.participant_b = auth.uid())
+        and (r.participant_a = (select auth.uid()) or r.participant_b = (select auth.uid()))
     )
   );
 
 -- manner_reviews (매칭 확정된 채팅방 당사자만 작성, 공개 프로필 배지 집계용 읽기 허용)
 drop policy if exists "Read manner_reviews" on public.manner_reviews;
 create policy "Read manner_reviews" on public.manner_reviews
-  for select using (true);
+  for select to anon, authenticated
+  using (true);
 
 drop policy if exists "Confirmed participants insert manner_reviews" on public.manner_reviews;
 create policy "Confirmed participants insert manner_reviews" on public.manner_reviews
-  for insert with check (
-    auth.uid() = reviewer_id
+  for insert to authenticated
+  with check (
+    (select auth.uid()) = reviewer_id
     and exists (
       select 1 from public.chat_rooms r
       where r.id = manner_reviews.room_id
         and r.match_confirmed = true
         and (
-          (r.participant_a = auth.uid() and r.participant_b = reviewee_id)
-          or (r.participant_b = auth.uid() and r.participant_a = reviewee_id)
+          (r.participant_a = (select auth.uid()) and r.participant_b = reviewee_id)
+          or (r.participant_b = (select auth.uid()) and r.participant_a = reviewee_id)
         )
     )
   );
 
 -- saved_items (본인만 접근)
-drop policy if exists "Users manage own saved_items" on public.saved_items;
-create policy "Users manage own saved_items" on public.saved_items
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "Users select own saved_items" on public.saved_items;
+create policy "Users select own saved_items" on public.saved_items
+  for select to authenticated
+  using ((select auth.uid()) = user_id);
 
--- reports (본인 신고 내역만 조회, 누구나 신고 생성 가능, 검토는 service_role)
+drop policy if exists "Users insert own saved_items" on public.saved_items;
+create policy "Users insert own saved_items" on public.saved_items
+  for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users delete own saved_items" on public.saved_items;
+create policy "Users delete own saved_items" on public.saved_items
+  for delete to authenticated
+  using ((select auth.uid()) = user_id);
+
+-- reports (본인 신고 내역만 조회, 누구나 신고 접수 가능, 검토는 service_role)
 drop policy if exists "Users read own reports" on public.reports;
 create policy "Users read own reports" on public.reports
-  for select using (auth.uid() = reporter_id);
+  for select to authenticated
+  using ((select auth.uid()) = reporter_id);
 
-drop policy if exists "Users submit reports" on public.reports;
-create policy "Users submit reports" on public.reports
-  for insert with check (reporter_id is null or auth.uid() = reporter_id);
+drop policy if exists "Authenticated submit reports" on public.reports;
+create policy "Authenticated submit reports" on public.reports
+  for insert to authenticated
+  with check (reporter_id is null or (select auth.uid()) = reporter_id);
+
+drop policy if exists "Anonymous submit reports" on public.reports;
+create policy "Anonymous submit reports" on public.reports
+  for insert to anon
+  with check (reporter_id is null);
 
 -- user_blocks (본인 차단 목록만 접근)
-drop policy if exists "Users manage own blocks" on public.user_blocks;
-create policy "Users manage own blocks" on public.user_blocks
-  for all using (auth.uid() = blocker_id) with check (auth.uid() = blocker_id);
+drop policy if exists "Users select own blocks" on public.user_blocks;
+create policy "Users select own blocks" on public.user_blocks
+  for select to authenticated
+  using ((select auth.uid()) = blocker_id);
+
+drop policy if exists "Users insert own blocks" on public.user_blocks;
+create policy "Users insert own blocks" on public.user_blocks
+  for insert to authenticated
+  with check ((select auth.uid()) = blocker_id);
+
+drop policy if exists "Users delete own blocks" on public.user_blocks;
+create policy "Users delete own blocks" on public.user_blocks
+  for delete to authenticated
+  using ((select auth.uid()) = blocker_id);
 
 -- ============================================================================
 -- 11. Supabase Realtime (실시간 1:1 채팅 · 팀코 슬롯 반영)
@@ -739,7 +920,7 @@ begin
 end $$;
 
 -- ============================================================================
--- 12. Supabase Storage 버킷 & 보안 정책 (Cloudflare R2 미연동 시 기본 이미지 스토리지)
+-- 12. Supabase Storage 버킷 & 보안 정책 (SELECT + INSERT + UPDATE + DELETE)
 -- ============================================================================
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
@@ -757,7 +938,8 @@ set
 
 drop policy if exists "Public read cosmeet media" on storage.objects;
 create policy "Public read cosmeet media" on storage.objects
-  for select using (bucket_id = 'cosmeet-media');
+  for select to anon, authenticated
+  using (bucket_id = 'cosmeet-media');
 
 drop policy if exists "Authenticated upload own folder" on storage.objects;
 create policy "Authenticated upload own folder" on storage.objects
@@ -765,7 +947,21 @@ create policy "Authenticated upload own folder" on storage.objects
   with check (
     bucket_id = 'cosmeet-media'
     and (storage.foldername(name))[1] = 'uploads'
-    and (storage.foldername(name))[2] = auth.uid()::text
+    and (storage.foldername(name))[2] = (select auth.uid())::text
+  );
+
+drop policy if exists "Authenticated update own media" on storage.objects;
+create policy "Authenticated update own media" on storage.objects
+  for update to authenticated
+  using (
+    bucket_id = 'cosmeet-media'
+    and (storage.foldername(name))[1] = 'uploads'
+    and (storage.foldername(name))[2] = (select auth.uid())::text
+  )
+  with check (
+    bucket_id = 'cosmeet-media'
+    and (storage.foldername(name))[1] = 'uploads'
+    and (storage.foldername(name))[2] = (select auth.uid())::text
   );
 
 drop policy if exists "Authenticated delete own media" on storage.objects;
@@ -774,5 +970,5 @@ create policy "Authenticated delete own media" on storage.objects
   using (
     bucket_id = 'cosmeet-media'
     and (storage.foldername(name))[1] = 'uploads'
-    and (storage.foldername(name))[2] = auth.uid()::text
+    and (storage.foldername(name))[2] = (select auth.uid())::text
   );

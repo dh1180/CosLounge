@@ -5,6 +5,7 @@ const DISALLOWED_PATHS = [
   "/api/",
   "/auth/",
   "/chat",
+  "/login",
   "/onboarding",
   "/saved",
   "/settings",

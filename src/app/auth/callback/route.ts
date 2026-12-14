@@ -8,7 +8,7 @@ export async function GET(request: NextRequest) {
   const nextPath = sanitizeRedirectPath(searchParams.get("next"));
 
   if (!code) {
-    return NextResponse.redirect(`${origin}/?auth_error=missing_code`);
+    return NextResponse.redirect(`${origin}/login?auth_error=missing_code`);
   }
 
   const supabase = await createServerSupabaseClient();
@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
 
   const { error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) {
-    return NextResponse.redirect(`${origin}/?auth_error=exchange_failed`);
+    return NextResponse.redirect(`${origin}/login?auth_error=exchange_failed`);
   }
 
   const {

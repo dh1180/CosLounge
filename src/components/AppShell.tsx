@@ -329,6 +329,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 <span>Google 계정으로 계속하기</span>
               </button>
+              <Link
+                href="/login"
+                onClick={() => setLoginModalOpen(false)}
+                className="w-full py-2.5 px-4 rounded-xl bg-[var(--quiet)] hover:bg-[var(--line)] text-[var(--ink)] font-semibold text-sm flex items-center justify-center transition-colors"
+              >
+                이메일로 로그인 · 회원가입
+              </Link>
             </div>
 
             <p className="mt-4 text-[11px] leading-relaxed text-[var(--muted)] text-center">
