@@ -24,7 +24,7 @@ const services = [
 const scenes = ["ilsan", "suwon", "illustar", "busan", "spring"] as const;
 type Scene = typeof scenes[number];
 const posters: Record<Scene, Illustration> = {
-  ilsan: "atrium", suwon: "winter", illustar: "guide", busan: "busan", spring: "field",
+  ilsan: "cafe", suwon: "winter", illustar: "guide", busan: "busan", spring: "field",
 };
 const sceneByEvent: Partial<Record<string, Scene>> = {
   "ev-cw-341": "ilsan", "ev-cw-342": "suwon", "ev-illustar-15": "illustar",
