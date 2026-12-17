@@ -1,7 +1,9 @@
 "use client";
 
+import { mascotImage } from "@/lib/mascots";
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, CheckCircle2, Lock, Mail } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
@@ -117,8 +119,9 @@ function LoginInner() {
   };
 
   return (
-    <div className="max-w-md mx-auto py-10">
-      <div className="cm-panel p-6 sm:p-8 space-y-6">
+    <div className="max-w-md mx-auto sm:py-6">
+      <div className="cm-panel p-5 sm:p-8 space-y-5">
+        <Image className="login-art" src={mascotImage("together")} width={1216} height={832} alt="" />
         <div className="space-y-1.5 text-center">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--wash)] text-[var(--accent)] text-xs font-bold">
             <Lock className="w-3.5 h-3.5" />

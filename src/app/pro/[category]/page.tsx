@@ -1,5 +1,7 @@
 "use client";
 
+import { proCover } from "@/lib/mascots";
+import { BoardHeading } from "@/components/BoardHeading";
 import { SaveButton } from "@/components/SaveButton";
 
 import React, { Suspense, use, useState } from "react";
@@ -158,13 +160,13 @@ function ProCategoryInner({ category }: { category: string }) {
 
       {/* Header & Sub-tab Switcher */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
-        <div>
+        <BoardHeading art={validCategory}>
           <Link className="pro-signup" href="/partner">작업자 등록</Link>
           <h1 className="page-heading">
             {meta.label}
           </h1>
           <p className="text-sm text-[var(--sub)] mt-1">{meta.description}</p>
-        </div>
+        </BoardHeading>
 
         <div className="inline-flex rounded-xl bg-[var(--quiet)] p-1 self-start md:self-auto shrink-0">
           <button
@@ -273,16 +275,13 @@ function ProCategoryInner({ category }: { category: string }) {
                     {/* Left Visual Cover + Schedule Info */}
                     <div className="pro-visual lg:col-span-5 border-b lg:border-b-0 lg:border-r border-[var(--line)] flex flex-col">
                       <div className="relative aspect-[4/3] bg-[var(--quiet)] overflow-hidden">
-                        {pro.coverImage && (
-                          <Image
-                            src={pro.coverImage}
-                            alt={pro.title}
-                            fill
-                            unoptimized={pro.coverImage.startsWith("data:")}
-                            sizes="(max-width: 1024px) 100vw, 480px"
-                            className="object-cover"
-                          />
-                        )}
+                        <Image
+                          src={proCover(pro.category, pro.coverImage)}
+                          alt={pro.title}
+                          fill
+                          sizes="(max-width: 1024px) 100vw, 480px"
+                          className="object-cover"
+                        />
                         <SaveButton item={"pro:" + pro.id} title={pro.title} compact />
                         <div className="absolute top-3.5 left-3.5 flex items-center gap-1.5">
                           <span className="px-2.5 py-1 rounded-md bg-[var(--surface)]/95 backdrop-blur-xs text-xs font-bold text-[var(--ink)] shadow-xs">

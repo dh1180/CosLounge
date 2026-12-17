@@ -1,5 +1,6 @@
 "use client";
 
+import { BoardHeading } from "@/components/BoardHeading";
 import React, { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ClipboardPaste, Plus, Search, Trash2, X } from "lucide-react";
@@ -160,14 +161,14 @@ function TeamBoardInner() {
   return (
     <div className="team-board space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
-        <div>
+        <BoardHeading art="team">
           <h1 className="text-2xl font-bold text-[var(--ink)] tracking-tight">
             팀코 모집
           </h1>
           <p className="text-sm text-[var(--sub)] mt-1">
             함께할 팀을 찾고 빈자리에 지원해 보세요.
           </p>
-        </div>
+        </BoardHeading>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button

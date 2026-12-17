@@ -1,5 +1,6 @@
 "use client";
 
+import { BoardHeading } from "@/components/BoardHeading";
 import React, { useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -172,7 +173,7 @@ export default function CommunityPage() {
   return (
     <div className="community-layout grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       <div className="feed-head lg:col-span-12">
-        <h1 className="page-heading">커뮤니티</h1>
+        <BoardHeading art="cafe"><h1 className="page-heading">커뮤니티</h1></BoardHeading>
         <button type="button" aria-controls="feed-composer" aria-expanded={writing}
           onClick={() => {
             if (!isLoggedIn) return setLoginModalOpen(true);

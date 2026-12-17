@@ -1,5 +1,6 @@
 "use client";
 
+import { mascotImage } from "@/lib/mascots";
 import { upcoming, koreaDate } from "@/lib/events-data";
 import { useBrowserState } from "./useBrowserState";
 import { persistBlock, persistSavedItem } from "@/lib/supabase/preferences";
@@ -1248,7 +1249,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
         ? crypto.randomUUID()
         : `pro-${Date.now()}`;
 
-    const coverPreview = input.coverImage || `/images/pro-${input.category}.jpg`;
+    const coverPreview = input.coverImage || mascotImage(input.category);
 
     const newProfile: ProProfile = {
       id: newProId,
@@ -1289,7 +1290,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
         void (async () => {
           const uploadedCover = input.coverImage
             ? await uploadMediaImage(input.coverImage, "portfolio")
-            : `/images/pro-${input.category}.jpg`;
+            : mascotImage(input.category);
 
           const mergedRoles = currentUser.roles.includes(input.category)
             ? currentUser.roles

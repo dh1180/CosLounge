@@ -1,5 +1,6 @@
 "use client";
 
+import { proCover } from "@/lib/mascots";
 import React, { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -167,7 +168,7 @@ export default function PartnerOnboardingPage() {
             <div className="relative aspect-[16/10] bg-[var(--quiet)] overflow-hidden">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={coverImage || `/images/pro-${category}.jpg`}
+                src={proCover(category, coverImage)}
                 alt="입점 미리보기"
                 className="w-full h-full object-cover"
               />
