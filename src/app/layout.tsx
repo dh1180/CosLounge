@@ -7,6 +7,7 @@ import {
   buildWebsiteJsonLd,
   DEFAULT_DESCRIPTION,
   DEFAULT_KEYWORDS,
+  DEFAULT_SHARE_IMAGE,
   DEFAULT_TITLE,
   SITE_NAME,
   SITE_URL,
@@ -28,6 +29,14 @@ export const viewport: Viewport = {
     { media: "(prefers-color-scheme: light)", color: "#fafafa" },
     { media: "(prefers-color-scheme: dark)", color: "#0d0f14" },
   ],
+};
+
+const shareTitle = "코스라운지 | 코스프레 커뮤니티";
+const shareImage = {
+  url: DEFAULT_SHARE_IMAGE,
+  width: 1200,
+  height: 600,
+  alt: "코스프레, 같이 할래? 코아와 라온이 소개하는 코스라운지의 팀코 모집, 작업자 찾기, 행사 일정",
 };
 
 export const metadata: Metadata = {
@@ -59,22 +68,15 @@ export const metadata: Metadata = {
     locale: "ko_KR",
     url: SITE_URL,
     siteName: SITE_NAME,
-    title: DEFAULT_TITLE,
+    title: shareTitle,
     description: DEFAULT_DESCRIPTION,
-    images: [
-      {
-        url: "/api/og",
-        width: 1200,
-        height: 630,
-        alt: "코스라운지 (CosLounge) — 국내 코스프레 팀코·작업자·행사 통합 플랫폼",
-      },
-    ],
+    images: [shareImage],
   },
   twitter: {
     card: "summary_large_image",
-    title: DEFAULT_TITLE,
+    title: shareTitle,
     description: DEFAULT_DESCRIPTION,
-    images: ["/api/og"],
+    images: [shareImage],
   },
   robots: {
     index: true,
