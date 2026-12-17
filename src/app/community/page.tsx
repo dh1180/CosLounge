@@ -173,7 +173,7 @@ export default function CommunityPage() {
   return (
     <div className="community-layout grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       <div className="feed-head lg:col-span-12">
-        <BoardHeading art="cafe"><h1 className="page-heading">커뮤니티</h1></BoardHeading>
+        <BoardHeading art="atrium"><h1 className="page-heading">커뮤니티</h1></BoardHeading>
         <button type="button" aria-controls="feed-composer" aria-expanded={writing}
           onClick={() => {
             if (!isLoggedIn) return setLoginModalOpen(true);
