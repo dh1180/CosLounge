@@ -1,7 +1,7 @@
 "use client";
 
 import { BoardHeading } from "@/components/BoardHeading";
-import React, { useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Bookmark,
@@ -29,6 +29,12 @@ import {
 } from "@/components/UserBadges";
 import { ImageLightbox, LightboxItem } from "@/components/ImageLightbox";
 import { MentionText } from "@/components/MentionText";
+import {
+  communityDisplay,
+  communityDraft,
+  tagKey,
+  trendingCommunityTags,
+} from "@/lib/community-tags";
 
 const FEED_TABS: { key: "all" | CommunityBoardType; label: string }[] = [
   { key: "all", label: "추천" },
@@ -86,24 +92,21 @@ export default function CommunityPage() {
   const [lightboxItems, setLightboxItems] = useState<LightboxItem[]>([]);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
 
-  // Compute trending hashtags from posts
-  const tagCounts = new Map<string, number>();
-  communityPosts.forEach((p) => {
-    if (isBlocked(p.authorHandle)) return;
-    if (!isLoggedIn && p.visibility === "members_only") return;
-    p.tags.forEach((t) => {
-      tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
-    });
-  });
-  const trendingTags = Array.from(tagCounts.entries())
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 6);
+  const posts = useMemo(
+    () => communityPosts.map((post) => ({ ...post, ...communityDisplay(post) })),
+    [communityPosts]
+  );
+  const visiblePosts = posts.filter((post) => !isBlocked(post.authorHandle));
+  const trendingTags = trendingCommunityTags(
+    visiblePosts.filter((post) => isLoggedIn || post.visibility !== "members_only")
+  );
+  const isActiveTag = (tag: string) => activeTag !== null && tagKey(activeTag) === tagKey(tag);
+  const toggleTag = (tag: string) => setActiveTag(isActiveTag(tag) ? null : tag);
 
-  const filteredPosts = communityPosts.filter((p) => {
-    if (isBlocked(p.authorHandle)) return false;
+  const filteredPosts = visiblePosts.filter((p) => {
     if (!isLoggedIn && p.visibility === "members_only" && activeTag) return false;
     if (boardFilter !== "all" && p.board !== boardFilter) return false;
-    if (activeTag && !p.tags.includes(activeTag)) return false;
+    if (activeTag && !p.tags.some(isActiveTag)) return false;
     return true;
   });
 
@@ -132,21 +135,12 @@ export default function CommunityPage() {
       setLoginModalOpen(true);
       return;
     }
-    const trimmed = composerText.trim();
-    if (!trimmed && attachedImages.length === 0) return;
-
-    const extractedTags = Array.from(
-      trimmed.matchAll(/#([가-힣A-Za-z0-9_]{1,18})/g)
-    ).map((m) => m[1]);
-
-    const lines = trimmed.split(/\r?\n/).filter(Boolean);
-    const title = lines[0]?.slice(0, 60) || "새 코스프레 포스트";
+    const draft = communityDraft(composerText);
+    if (!draft.content && attachedImages.length === 0) return;
 
     createCommunityPost({
       board: attachedImages.length > 0 ? "gallery" : composerBoard,
-      title,
-      content: trimmed,
-      tags: extractedTags.length > 0 ? extractedTags : ["코스라운지"],
+      ...draft,
       imageUrls: attachedImages,
       visibility: composerVisibility,
     });
@@ -214,7 +208,7 @@ export default function CommunityPage() {
               onClick={() => setActiveTag(null)}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--wash)] text-[var(--accent)] text-xs font-bold shrink-0"
             >
-              #{activeTag}
+              <span className="max-w-40 truncate">#{activeTag}</span>
               <X className="w-3 h-3" />
             </button>
           )}
@@ -416,7 +410,7 @@ export default function CommunityPage() {
                                 type="button"
                                 onClick={() => {
                                   setEditingPostId(post.id);
-                                  setEditContent(post.content);
+                                  setEditContent(post.editText);
                                   setEditBoard(post.board);
                                   setEditVisibility(post.visibility);
                                 }}
@@ -456,22 +450,11 @@ export default function CommunityPage() {
                         <form
                           onSubmit={(e) => {
                             e.preventDefault();
-                            const trimmed = editContent.trim();
-                            if (!trimmed) return;
-                            const extractedTags = Array.from(
-                              trimmed.matchAll(/#([가-힣A-Za-z0-9_]{1,18})/g)
-                            ).map((m) => m[1]);
-                            const firstLine =
-                              trimmed.split(/\r?\n/).filter(Boolean)[0]?.slice(0, 60) ||
-                              post.title;
+                            const draft = communityDraft(editContent);
+                            if (!draft.content && !mediaList.length) return;
                             updateCommunityPost(post.id, {
                               board: editBoard,
-                              title: firstLine,
-                              content: trimmed,
-                              tags:
-                                extractedTags.length > 0
-                                  ? extractedTags
-                                  : post.tags,
+                              ...draft,
                               visibility: editVisibility,
                             });
                             setEditingPostId(null);
@@ -532,29 +515,29 @@ export default function CommunityPage() {
                           </div>
                         </form>
                       ) : (
-                        <div className="mt-1.5 space-y-1">
-                          {post.title && !post.content.startsWith(post.title) && (
+                        <div className="mt-1.5 space-y-1 empty:hidden">
+                          {post.heading && (
                             <p className="font-bold text-[18px] text-[var(--ink)] leading-snug">
-                              {post.title}
+                              {post.heading}
                             </p>
                           )}
-                          <p className="text-base text-[var(--ink)] leading-7 whitespace-pre-line">
-                            <MentionText text={post.content} />
-                          </p>
+                          {post.body && (
+                            <p className="text-base text-[var(--ink)] leading-7 whitespace-pre-line">
+                              <MentionText text={post.body} />
+                            </p>
+                          )}
                         </div>
                       )}
 
                       {/* Clickable Hashtags */}
-                      {post.tags.length > 0 && (
+                      {editingPostId !== post.id && post.tags.length > 0 && (
                         <div className="mt-2 flex flex-wrap gap-1.5">
                           {post.tags.map((tag) => (
                             <button
                               key={tag}
                               type="button"
-                              onClick={() =>
-                                setActiveTag(activeTag === tag ? null : tag)
-                              }
-                              className="text-[13px] font-medium text-[var(--accent)] hover:underline"
+                              onClick={() => toggleTag(tag)}
+                              className="max-w-full break-all text-left text-[13px] font-medium text-[var(--accent)] hover:underline"
                             >
                               #{tag}
                             </button>
@@ -798,20 +781,20 @@ export default function CommunityPage() {
             )}
           </div>
           <div className="space-y-1">
-            {trendingTags.map(([tag, cnt]) => (
+            {trendingTags.map(({ tag, count }) => (
               <button
                 key={tag}
                 type="button"
-                onClick={() => setActiveTag(activeTag === tag ? null : tag)}
+                onClick={() => toggleTag(tag)}
                 className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-left transition-colors ${
-                  activeTag === tag
+                  isActiveTag(tag)
                     ? "bg-[var(--wash)] text-[var(--accent)]"
                     : "hover:bg-[var(--quiet)] text-[var(--ink)]"
                 }`}
               >
-                <span className="font-semibold text-sm">#{tag}</span>
-                <span className="tnum text-xs text-[var(--muted)]">
-                  포스트 {cnt}
+                <span className="break-all font-semibold text-sm">#{tag}</span>
+                <span className="tnum shrink-0 text-xs text-[var(--muted)]">
+                  포스트 {count}
                 </span>
               </button>
             ))}
