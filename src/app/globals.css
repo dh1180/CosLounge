@@ -976,6 +976,27 @@ body:has(.account-sheet[open], .cm-app .fixed.inset-0.z-50) { overflow: hidden; 
 }
 
 .feed-head { display: flex; align-items: center; justify-content: space-between; }
+.community-layout .post-field {
+  display: block;
+  field-sizing: content;
+  width: 100%;
+  min-height: calc(6lh + 26px);
+  max-height: min(46dvh, 480px);
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.625;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+  resize: none;
+}
+.community-layout .post-field:focus {
+  border-color: var(--accent);
+  outline: 3px solid var(--wash);
+}
 .event-buttons > .save-button.compact { position: static; }
 @media (max-width: 1023px) {
   .event-footer { flex-direction: column; align-items: stretch; }
@@ -1027,7 +1048,6 @@ body:has(.account-sheet[open], .cm-app .fixed.inset-0.z-50) { overflow: hidden; 
   .feed-tabs > div button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
   #feed-composer[data-writing=false] { display: none; }
   #feed-composer > :first-child { display: none; }
-  #feed-composer textarea { min-height: 100px; }
   .feed-tools { display: grid; grid-template-columns: 1fr; }
   .feed-tools > div { display: flex; justify-content: space-between; }
   .feed-tools > div > :is(button,select) { justify-content: center; min-height: 42px; padding-inline: 8px; }
