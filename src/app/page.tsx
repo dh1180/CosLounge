@@ -33,6 +33,8 @@ const sceneByEvent: Partial<Record<string, Scene>> = {
 
 function Spotlight({ events, onPick }: { events: CosEvent[]; onPick: (id: string, teams: boolean) => void }) {
   const swipe = useRef<{ x: number; y: number } | null>(null);
+  const requested = useRef(0);
+  const ready = useRef(new Set<Scene>());
   const [position, setPosition] = useState(0);
   const { teamPosts, proProfiles, isBlocked, isLoggedIn } = useCosMeet();
   if (!events.length) return null;
@@ -41,10 +43,26 @@ function Spotlight({ events, onPick }: { events: CosEvent[]; onPick: (id: string
   const edition = event.title.match(/^제\d+회/)?.[0];
   const theme = edition && event.title.match(/\(([^()]+)\)$/)?.[1];
   const name = edition ? event.title.slice(edition.length).split(" (")[0].trim() : event.title;
-  const scene = sceneByEvent[event.id] ?? scenes[index % scenes.length];
+  const lineup = events.map((item, i) => sceneByEvent[item.id] ?? scenes[i % scenes.length]);
+  const scene = lineup[index];
   const { teamCount, proCount } = eventListings(event.id, teamPosts, proProfiles, isLoggedIn, isBlocked);
   const hasTeams = teamCount > 0;
   const hasPros = proCount > 0;
+
+  // Count rapid taps from the requested slide, but keep the current artwork and
+  // details together until the destination is decoded.
+  function move(step: number) {
+    const next = (requested.current + step + events.length) % events.length;
+    requested.current = next;
+    if (ready.current.has(lineup[next])) setPosition(next);
+  }
+
+  function posterSettled(art: Scene) {
+    // A failed image must not make the event details unreachable.
+    ready.current.add(art);
+    const next = requested.current % events.length;
+    if (lineup[next] === art) setPosition(next);
+  }
 
   return (
     <section className="spotlight" data-art={scene} aria-label="주요 행사"
@@ -60,13 +78,18 @@ function Spotlight({ events, onPick }: { events: CosEvent[]; onPick: (id: string
         const dx = e.changedTouches[0].clientX - start.x;
         const dy = e.changedTouches[0].clientY - start.y;
         if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-          setPosition((index + events.length + (dx < 0 ? 1 : -1)) % events.length);
+          move(dx < 0 ? 1 : -1);
         }
       }}>
       <span aria-hidden="true" className="issue-number">{edition?.slice(1, -1) ?? event.startDate.slice(5, 7)}</span>
       <div className="poster" aria-hidden="true">
-        <Image src={mascotImage(posters[scene])} alt="" fill sizes="(max-width: 760px) 100vw, 640px"
-          loading="eager" fetchPriority="high" />
+        {Array.from(new Set(lineup)).map(art => (
+          <Image key={art} src={mascotImage(posters[art])} alt="" fill
+            sizes="(max-width: 760px) 100vw, 640px" loading="eager"
+            fetchPriority={art === scene ? "high" : art === lineup[1] ? "auto" : "low"}
+            style={{ opacity: art === scene ? 1 : 0 }}
+            onLoad={() => posterSettled(art)} onError={() => posterSettled(art)} />
+        ))}
       </div>
       <div className="feature-copy" aria-live="polite">
         <div className="feature-tag">행사 캘린더{edition && <span>{edition}{theme && " · " + theme}</span>}</div>
@@ -87,11 +110,11 @@ function Spotlight({ events, onPick }: { events: CosEvent[]; onPick: (id: string
       </div>
       {events.length > 1 && (
         <div className="slide-controls">
-          <button aria-label="이전 행사" onClick={() => setPosition((index + events.length - 1) % events.length)}>
+          <button aria-label="이전 행사" onClick={() => move(-1)}>
             <ChevronLeft size={19} />
           </button>
           <span><b>{index + 1}</b> / {events.length}</span>
-          <button aria-label="다음 행사" onClick={() => setPosition((index + 1) % events.length)}>
+          <button aria-label="다음 행사" onClick={() => move(1)}>
             <ChevronRight size={19} />
           </button>
         </div>
