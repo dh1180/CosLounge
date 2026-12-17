@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, CheckCircle2, Lock, Mail } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
+import { emailSignupResult } from "@/lib/email-signup";
 import { sanitizeRedirectPath } from "@/lib/security";
 
 function LoginInner() {
@@ -87,30 +88,33 @@ function LoginInner() {
           setErrorMsg("비밀번호는 8자 이상으로 입력해 주세요.");
           return;
         }
-        const { data, error } = await supabase.auth.signUp({
+        const response = await supabase.auth.signUp({
           email: email.trim(),
           password,
           options: {
             emailRedirectTo: `${window.location.origin}/auth/callback?next=/onboarding`,
           },
         });
-        if (error) {
-          setErrorMsg(
-            error.message.includes("already registered")
-              ? "이미 가입된 이메일입니다. 로그인 탭에서 진행해 주세요."
-              : error.message
-          );
-          return;
-        }
-
-        if (data.session) {
-          showToast("회원가입이 완료되었습니다! 프로필을 설정해 주세요.");
-          router.push("/onboarding");
-          router.refresh();
-        } else {
-          setNoticeMsg(
-            `${email.trim()} 주소로 인증 메일을 보냈습니다. 메일함의 링크를 클릭하면 자동으로 프로필 설정으로 이동합니다.`
-          );
+        switch (emailSignupResult(response)) {
+          case "duplicate":
+            setMode("signin");
+            setPassword("");
+            setErrorMsg("이미 가입된 이메일입니다. 기존 가입 방식으로 로그인해 주세요.");
+            return;
+          case "signed-in":
+            showToast("회원가입이 완료되었습니다! 프로필을 설정해 주세요.");
+            router.push("/onboarding");
+            router.refresh();
+            return;
+          case "confirmation-sent":
+            setNoticeMsg(
+              `${email.trim()} 주소로 인증 메일을 보냈습니다. 메일함의 링크를 클릭하면 자동으로 프로필 설정으로 이동합니다.`
+            );
+            return;
+          case "error":
+          case "unconfirmed":
+            setErrorMsg(response.error?.message || "가입 요청을 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.");
+            return;
         }
       }
     } finally {
@@ -211,8 +215,13 @@ function LoginInner() {
                 type="email"
                 autoComplete="email"
                 required
+                readOnly={submitting}
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setErrorMsg(null);
+                  setNoticeMsg(null);
+                }}
                 placeholder="you@example.com"
                 className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-sm"
               />
