@@ -1,7 +1,7 @@
 "use client";
 
 import { BoardHeading } from "@/components/BoardHeading";
-import React, { useMemo, useRef, useState } from "react";
+import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Bookmark,
@@ -44,9 +44,36 @@ const FEED_TABS: { key: "all" | CommunityBoardType; label: string }[] = [
   { key: "free", label: "자유" },
 ];
 
+// Older browsers need a measured height when text wraps or a collapsed
+// editor becomes visible. Native field sizing handles this on newer ones.
+function usePostField(value: string, postId?: string | null) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const field = ref.current;
+    if (!field || CSS.supports("field-sizing", "content")) return;
+
+    let width = 0;
+    function fit(el: HTMLTextAreaElement) {
+      width = el.clientWidth;
+      if (!width) return;
+      const border = el.offsetHeight - el.clientHeight;
+      const top = el.scrollTop;
+      el.style.height = "auto";
+      el.style.height = `${el.scrollHeight + border}px`;
+      el.scrollTop = top;
+    }
+    fit(field);
+    const observer = new ResizeObserver(() => {
+      if (field.clientWidth !== width) fit(field);
+    });
+    observer.observe(field);
+    return () => observer.disconnect();
+  }, [value, postId]);
+  return ref;
+}
+
 export default function CommunityPage() {
   const [writing, setWriting] = useState(false);
-  const composer = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const {
@@ -82,6 +109,8 @@ export default function CommunityPage() {
 
   // Inline X-style Composer state
   const [composerText, setComposerText] = useState("");
+  const composer = usePostField(composerText);
+  const editor = usePostField(editContent, editingPostId);
   const [composerBoard, setComposerBoard] =
     useState<CommunityBoardType>("gallery");
   const [composerVisibility, setComposerVisibility] =
@@ -227,28 +256,28 @@ export default function CommunityPage() {
           />
 
           <div className="flex-1 min-w-0">
-            <textarea ref={composer} aria-label="새 게시글"
-              rows={2}
+            <textarea
+              ref={composer}
+              aria-label="새 게시글"
+              rows={6}
               value={composerText}
               onChange={(e) => setComposerText(e.target.value)}
               onFocus={() => {
                 if (!isLoggedIn) setLoginModalOpen(true);
               }}
-              placeholder="코스 사진, 행사 근황, 메이크업·가발 꿀팁을 남겨보세요 (#태그 자동 인식)"
-              className="w-full resize-none bg-transparent text-[15px] text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none leading-relaxed"
+              placeholder="코스 사진이나 행사 이야기를 나눠보세요. #태그도 쓸 수 있어요."
+              className="post-field"
             />
 
             {/* Attached Multi-Photo Preview Grid */}
             {attachedImages.length > 0 && (
               <div
-                className={`mt-2.5 grid gap-2 ${
-                  attachedImages.length === 1 ? "grid-cols-1" : "grid-cols-2"
-                }`}
+                className="mt-3 flex items-start gap-2"
               >
                 {attachedImages.map((src, idx) => (
                   <div
                     key={idx}
-                    className="relative aspect-[16/10] rounded-xl overflow-hidden border border-[var(--line)] bg-[var(--quiet)]"
+                    className="relative aspect-square w-24 min-w-0 rounded-xl overflow-hidden border border-[var(--line)] bg-[var(--quiet)]"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -264,7 +293,7 @@ export default function CommunityPage() {
                         )
                       }
                       aria-label="이미지 제거"
-                      className="absolute top-2 right-2 p-1 rounded-full bg-black/70 text-white hover:bg-black"
+                      className="absolute top-1 right-1 p-1.5 rounded-full bg-black/70 text-white hover:bg-black"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -274,7 +303,7 @@ export default function CommunityPage() {
             )}
 
             {/* Composer Toolbar */}
-            <div className="feed-tools mt-3 pt-3 border-t border-[var(--line)] flex items-center justify-between gap-2 flex-wrap">
+            <div className="feed-tools mt-3 flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <input
                   ref={fileInputRef}
@@ -462,10 +491,12 @@ export default function CommunityPage() {
                           className="mt-2 space-y-2.5 rounded-xl bg-[var(--quiet)] p-3 border border-[var(--line)]"
                         >
                           <textarea
-                            rows={3}
+                            ref={editor}
+                            aria-label="게시글 내용 수정"
+                            rows={6}
                             value={editContent}
                             onChange={(e) => setEditContent(e.target.value)}
-                            className="w-full rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-sm"
+                            className="post-field"
                           />
                           <div className="flex items-center justify-between gap-2 flex-wrap">
                             <div className="flex items-center gap-1.5">
