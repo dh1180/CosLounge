@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { NextRequest } from "next/server";
 import { upcoming } from "@/lib/events-data";
@@ -5,7 +7,7 @@ import {
   getPublicTeamPostForSeo,
   getPublicUserForSeo,
 } from "@/lib/supabase/server-queries";
-import { PRO_SEO_META } from "@/lib/seo";
+import { DEFAULT_SHARE_IMAGE, PRO_SEO_META } from "@/lib/seo";
 import { PRO_CATEGORY_META, ProCategory, ROLE_LABEL_MAP } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -19,7 +21,7 @@ interface OgCardContent {
   isPrivate?: boolean;
 }
 
-async function buildCardContent(req: NextRequest): Promise<OgCardContent> {
+async function buildCardContent(req: NextRequest): Promise<OgCardContent | null> {
   const { searchParams } = req.nextUrl;
   const type = searchParams.get("type") || "default";
 
@@ -158,14 +160,7 @@ async function buildCardContent(req: NextRequest): Promise<OgCardContent> {
     }
   }
 
-  return {
-    badge: "국내 코스프레 통합 플랫폼",
-    title: "팀코 구인부터 메쿠사·사진사·행사까지 한곳에서",
-    subtitle:
-      "서코·일페·부코 공식 일정, 캐릭터 공석별 팀코 모집, 작업자 포트폴리오·단가표 비교와 코스친소를 연결합니다.",
-    pills: ["팀코 구인", "메쿠사 · 사진사 · 가발 · 수주", "공식 행사 일정", "코스친소 · 커뮤니티"],
-    footerLeft: "국내 코스어와 작업자를 위한 올인원 코스프레 허브",
-  };
+  return null;
 }
 
 async function loadKoreanFont(
@@ -205,6 +200,16 @@ async function loadKoreanFont(
 
 export async function GET(req: NextRequest) {
   const card = await buildCardContent(req);
+  if (!card) {
+    // Keep the original shared image URL working for previously cached metadata.
+    const image = await readFile(join(process.cwd(), "public", DEFAULT_SHARE_IMAGE));
+    return new Response(new Uint8Array(image), {
+      headers: {
+        "Content-Type": "image/jpeg",
+        "Cache-Control": "public, max-age=3600, s-maxage=86400",
+      },
+    });
+  }
 
   const allText = [
     "CosLounge코스라운지coslounge.comC·",

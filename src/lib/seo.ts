@@ -8,6 +8,7 @@ export const SITE_URL = (
 
 export const SITE_NAME = "코스라운지 (CosLounge)";
 export const SITE_SHORT_NAME = "코스라운지";
+export const DEFAULT_SHARE_IMAGE = "/brand/coslounge-duo.jpg";
 export const DEFAULT_TITLE =
   "코스라운지 (CosLounge) — 팀코 구인 · 메쿠사 · 사진사 · 가발 · 수주 · 코스친소";
 export const DEFAULT_DESCRIPTION =
