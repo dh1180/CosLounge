@@ -1,5 +1,6 @@
 "use client";
 
+import { BoardHeading } from "@/components/BoardHeading";
 import { SaveButton } from "@/components/SaveButton";
 
 import React, { useState } from "react";
@@ -74,14 +75,14 @@ export default function EventsHubPage() {
   return (
     <div className="event-board space-y-6">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
-        <div>
+        <BoardHeading art="hall">
           <h1 className="text-2xl font-bold text-[var(--ink)] tracking-tight">
             공식 행사 일정
           </h1>
           <p className="text-sm text-[var(--sub)] mt-1">
             행사별 일정과 모집 중인 팀을 확인하세요.
           </p>
-        </div>
+        </BoardHeading>
 
         <div className="flex items-center gap-2 flex-wrap shrink-0">
           <button

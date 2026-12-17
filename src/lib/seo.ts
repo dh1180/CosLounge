@@ -1,3 +1,4 @@
+import { mascotImage } from "./mascots";
 import { upgradeAvatarUrl } from "./security";
 import { CosEvent, CosUser, PRO_CATEGORY_META, ProCategory, ROLE_LABEL_MAP, TeamPost } from "./types";
 
@@ -61,7 +62,7 @@ export const PRO_SEO_META: Record<
       "남캐 메이크업",
       "메쿠사 구인",
     ],
-    ogImage: "/images/pro-makeup.jpg",
+    ogImage: mascotImage("makeup"),
   },
   photo: {
     title: "코스프레 사진사 (진사) 예약 · 촬영 구인",
@@ -76,7 +77,7 @@ export const PRO_SEO_META: Record<
       "일페 사진사",
       "팀코 사진사",
     ],
-    ogImage: "/images/pro-photo.jpg",
+    ogImage: mascotImage("photo"),
   },
   wig: {
     title: "코스프레 가발 세팅 · 커팅 · 조형 의뢰",
@@ -89,7 +90,7 @@ export const PRO_SEO_META: Record<
       "조형 가발 수주",
       "가발 세팅사 구인",
     ],
-    ogImage: "/images/pro-wig.jpg",
+    ogImage: mascotImage("wig"),
   },
   craft: {
     title: "코스프레 의상 · 소품 · 무기 수주 제작",
@@ -103,7 +104,7 @@ export const PRO_SEO_META: Record<
       "EVA 갑주 제작",
       "3D 프린팅 소품",
     ],
-    ogImage: "/images/pro-craft.jpg",
+    ogImage: mascotImage("craft"),
   },
 };
 

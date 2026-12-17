@@ -1,5 +1,6 @@
 "use client";
 
+import { mascotImage, proCover, type Illustration } from "@/lib/mascots";
 import { SaveButton } from "@/components/SaveButton";
 
 import { useRef, useState } from "react";
@@ -20,8 +21,12 @@ const services = [
   ["makeup", Sparkles], ["photo", Camera], ["wig", Scissors], ["craft", Hammer],
 ] as const;
 
-const scenes = ["ilsan", "suwon", "illustar", "busan", "spring"];
-const sceneByEvent: Record<string, string> = {
+const scenes = ["ilsan", "suwon", "illustar", "busan", "spring"] as const;
+type Scene = typeof scenes[number];
+const posters: Record<Scene, Illustration> = {
+  ilsan: "atrium", suwon: "winter", illustar: "guide", busan: "busan", spring: "field",
+};
+const sceneByEvent: Partial<Record<string, Scene>> = {
   "ev-cw-341": "ilsan", "ev-cw-342": "suwon", "ev-illustar-15": "illustar",
   "ev-cw-343": "busan", "ev-cw-344": "spring",
 };
@@ -60,10 +65,8 @@ function Spotlight({ events, onPick }: { events: CosEvent[]; onPick: (id: string
       }}>
       <span aria-hidden="true" className="issue-number">{edition?.slice(1, -1) ?? event.startDate.slice(5, 7)}</span>
       <div className="poster" aria-hidden="true">
-        {scene === "ilsan" ? (
-          <Image src="/images/winter-spotlight.jpg" alt="" fill sizes="(max-width: 760px) 100vw, 640px"
-            loading="eager" fetchPriority="high" />
-        ) : <div className="scene-window" />}
+        <Image src={mascotImage(posters[scene])} alt="" fill sizes="(max-width: 760px) 100vw, 640px"
+          loading="eager" fetchPriority="high" />
       </div>
       <div className="feature-copy" aria-live="polite">
         <div className="feature-tag">행사 캘린더{edition && <span>{edition}{theme && " · " + theme}</span>}</div>
@@ -231,15 +234,12 @@ export default function HomePage() {
                   <SaveButton item={"pro:" + pro.id} title={pro.title} compact />
                   <Link href={`/pro/${pro.category}${activeEvent ? "?event=" + encodeURIComponent(activeEvent.id) : ""}#${pro.id}`} className="casting-link">
                     <div className="casting-art">
-                      {pro.coverImage && (
-                        <Image
-                          src={pro.coverImage}
-                          alt=""
-                          fill
-                          unoptimized={pro.coverImage.startsWith("data:")}
-                          sizes="(max-width: 640px) 100vw, 400px"
-                        />
-                      )}
+                      <Image
+                        src={proCover(pro.category, pro.coverImage)}
+                        alt=""
+                        fill
+                        sizes="(max-width: 640px) 100vw, 400px"
+                      />
                       <span className="casting-count">{meta.shortLabel}{pro.isBoosted && " · 추천"}</span>
                     </div>
                     <div className="casting-meta">{pro.basePriceLabel}</div>
@@ -279,7 +279,7 @@ export default function HomePage() {
         <div className="service-row">
           {services.map(([key, Icon]) => (
             <Link key={key} href={`/pro/${key}`}>
-              <Image src={`/images/pro-${key}.jpg`} alt="" fill sizes="(max-width: 760px) 50vw, 320px" />
+              <Image src={mascotImage(key)} alt="" fill sizes="(max-width: 760px) 50vw, 320px" />
               <span><Icon size={20} />{PRO_CATEGORY_META[key].shortLabel}</span>
             </Link>
           ))}

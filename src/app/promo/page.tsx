@@ -1,5 +1,6 @@
 "use client";
 
+import { BoardHeading } from "@/components/BoardHeading";
 import React, { useState } from "react";
 import Link from "next/link";
 import {
@@ -85,14 +86,14 @@ export default function AccountPromoPage() {
   return (
     <div className="promo-board space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
-        <div>
+        <BoardHeading art="coa">
           <h1 className="text-2xl font-bold text-[var(--ink)] tracking-tight">
             코스친소
           </h1>
           <p className="text-sm text-[var(--sub)] mt-1">
             같은 작품을 좋아하는 코스어와 작업자를 만나보세요.
           </p>
-        </div>
+        </BoardHeading>
 
         <div className="flex flex-wrap items-center gap-2">
           <button

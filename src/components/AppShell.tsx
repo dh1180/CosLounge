@@ -1,5 +1,6 @@
 "use client";
 
+import { mascotImage } from "@/lib/mascots";
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -290,6 +291,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <li><Link href="/partner" className="hover:text-[var(--ink)]">작업자 프로필 등록</Link></li>
               <li><Link href="/chat" className="hover:text-[var(--ink)]">1:1 매칭 채팅</Link></li>
               <li><Link href="/settings" className="hover:text-[var(--ink)]">계정 · 프라이버시 설정</Link></li>
+              <li><Link href="/mascots" className="hover:text-[var(--ink)]">코아와 라온</Link></li>
               <li><Link href="/guidelines" className="hover:text-[var(--ink)]">커뮤니티 안전 가이드라인</Link></li>
             </ul>
             <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted)] pt-2">
@@ -315,7 +317,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <span>·</span>
           <Link href="/settings" className="hover:text-[var(--ink)]">설정</Link>
         </div>
-        <p>© 2026 CosLounge</p>
+        <p><Link href="/mascots" className="font-semibold text-[var(--sub)]">코아와 라온</Link>　© 2026 CosLounge</p>
       </div>
 
       {/* Mobile Bottom Navigation */}
@@ -355,8 +357,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             aria-modal="true"
             aria-labelledby="login-modal-title"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-7 shadow-2xl"
+            className="login-panel w-full max-w-md rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-7 shadow-2xl"
           >
+            <Image className="login-art" src={mascotImage("together")} width={1216} height={832} alt="" />
             <div className="flex items-center justify-between">
               <h3 id="login-modal-title" className="text-xl font-bold text-[var(--ink)]">
                 {backendMode === "supabase" ? "코스라운지 로그인" : "코스라운지 체험 로그인"}

@@ -1,5 +1,6 @@
 "use client";
 
+import { BoardHeading } from "@/components/BoardHeading";
 import { useState } from "react";
 import Link from "next/link";
 import { Bookmark, CalendarPlus, ChevronRight } from "lucide-react";
@@ -25,7 +26,7 @@ export default function SavedPage() {
   if (account && (isHydrating || !isLoggedIn)) {
     return (
       <section className="shelf">
-        <h1 className="page-heading">보관함</h1>
+        <BoardHeading art="portrait"><h1 className="page-heading">보관함</h1></BoardHeading>
         {isHydrating ? <p role="status">보관함을 불러오고 있어요.</p> : (
           <div className="empty-results">
             <p>로그인하면 저장한 항목을 다른 기기에서도 볼 수 있어요.</p>
@@ -83,7 +84,7 @@ export default function SavedPage() {
   const items = visible.filter(key => tab === "all" || key.startsWith(tab + ":"));
   return (
     <section className="shelf">
-      <h1 className="page-heading">보관함</h1>
+      <BoardHeading art="portrait"><h1 className="page-heading">보관함</h1></BoardHeading>
       <p>{account ? "내 계정" : "이 브라우저"}에 저장한 항목을 최근 저장한 순서로 보여드려요.</p>
       <div className="shelf-tabs" aria-label="보관함 분류">
         {(Object.keys(tabs) as Kind[]).map(key => (
