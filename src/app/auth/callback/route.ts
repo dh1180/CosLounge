@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
 
     if (!profile || profile.onboarding_completed === false) {
       const target =
-        nextPath !== "/" ? `?next=${encodeURIComponent(nextPath)}` : "";
+        nextPath !== "/" && nextPath !== "/onboarding" ? `?next=${encodeURIComponent(nextPath)}` : "";
       return NextResponse.redirect(`${origin}/onboarding${target}`);
     }
   }

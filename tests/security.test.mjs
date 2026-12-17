@@ -7,6 +7,7 @@ import {
   detectImageMime,
   mimeToExtension,
   normalizeSocialHandle,
+  onboardingDestination,
   resolvePublicOrigin,
   sanitizeExternalUrl,
   sanitizeRedirectPath,
@@ -133,4 +134,11 @@ test("SNS 핸들 정규화, 외부 프로필 URL 생성 및 X 고화질 아바�
     upgradeAvatarUrl("https://example.com/photo_normal.jpg"),
     "https://example.com/photo_normal.jpg"
   );
+});
+
+test("프로필 설정 완료 시 내 프로필로 이동하고 정상적인 복귀 주소는 유지한다", () => {
+  for (const target of [null, "/", "/login", "/onboarding", "/onboarding/?next=/onboarding", "/auth/callback", "//example.com", "https://example.com"]) {
+    assert.equal(onboardingDestination(target, "@cos_lover"), "/@cos_lover");
+  }
+  assert.equal(onboardingDestination("/community?tag=test", "cos_lover"), "/community?tag=test");
 });

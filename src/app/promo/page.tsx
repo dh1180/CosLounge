@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { buildXProfileUrl } from "@/lib/security";
-import { ProCategory, ROLE_LABEL_MAP } from "@/lib/types";
+import { ActivityRole, ROLE_LABEL_MAP, ROLE_OPTIONS } from "@/lib/types";
 import {
   MannerTempPill,
   MembersOnlyLockCard,
@@ -48,12 +48,12 @@ export default function AccountPromoPage() {
     if (isBlocked(u.handle)) return false;
     if (
       roleFilter !== "all" &&
-      !u.roles.includes(roleFilter as "cosplayer" | ProCategory)
+      !u.roles.includes(roleFilter as ActivityRole)
     ) {
       return false;
     }
     if (ageFilter !== "all" && u.ageGroup !== ageFilter) return false;
-    if (styleFilter !== "all" && u.tendency.playStyle !== styleFilter) {
+    if (styleFilter !== "all" && (u.roles.includes("spectator") || u.tendency.playStyle !== styleFilter)) {
       return false;
     }
     if (genreQuery.trim()) {
@@ -153,11 +153,9 @@ export default function AccountPromoPage() {
             className="px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-sm font-medium text-[var(--ink)]"
           >
             <option value="all">역할 전체</option>
-            <option value="cosplayer">코스어</option>
-            <option value="makeup">메쿠사</option>
-            <option value="photo">사진사</option>
-            <option value="wig">가발 세팅</option>
-            <option value="craft">의상·소품</option>
+            {ROLE_OPTIONS.map((role) => (
+              <option key={role} value={role}>{ROLE_LABEL_MAP[role]}</option>
+            ))}
           </select>
 
           <div className="grid grid-cols-2 gap-2">
@@ -293,7 +291,7 @@ export default function AccountPromoPage() {
                     <div className="flex items-center justify-between gap-2">
                       <dt className="text-[var(--muted)]">활동 성향</dt>
                       <dd className="font-semibold text-[var(--ink)]">
-                        {user.tendency.playStyle}
+                        {user.roles.includes("spectator") ? "관람 위주" : user.tendency.playStyle}
                       </dd>
                     </div>
                     <div className="flex items-center justify-between gap-2">

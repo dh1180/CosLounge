@@ -721,7 +721,7 @@ export default function UserHandleProfilePage({
               <div className="flex items-center justify-between">
                 <dt className="text-[var(--muted)]">추구 스타일</dt>
                 <dd className="font-semibold text-[var(--ink)]">
-                  {profileUser.tendency.playStyle}
+                  {profileUser.roles.includes("spectator") ? "관람 위주" : profileUser.tendency.playStyle}
                 </dd>
               </div>
               <div>

@@ -14,6 +14,7 @@ import {
   INITIAL_USERS,
 } from "@/lib/mock-data";
 import {
+  ActivityRole,
   ChatRoom,
   ClientRequest,
   CommunityBoardType,
@@ -167,7 +168,7 @@ interface CosMeetContextValue {
     handle: string;
     nickname: string;
     xHandle?: string;
-    roles: ("cosplayer" | ProCategory)[];
+    roles: ActivityRole[];
     mainGenres: string[];
     region: string;
     ageGroup: "adult" | "minor";
@@ -183,7 +184,7 @@ interface CosMeetContextValue {
     nickname: string;
     bio: string;
     region: string;
-    roles: ("cosplayer" | ProCategory)[];
+    roles: ActivityRole[];
     mainGenres: string[];
     ageGroup: "adult" | "minor";
     xHandle?: string;
@@ -1202,7 +1203,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       if (exists) {
         const mergedRoles = exists.roles.includes(input.category)
           ? exists.roles
-          : [...exists.roles, input.category];
+          : [...exists.roles.filter((r) => r !== "spectator"), input.category];
         return prev.map((u) =>
           u.handle === normalizedHandle
             ? {
@@ -1294,7 +1295,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
 
           const mergedRoles = currentUser.roles.includes(input.category)
             ? currentUser.roles
-            : [...currentUser.roles, input.category];
+            : [...currentUser.roles.filter((r) => r !== "spectator"), input.category];
 
           await supabase
             .from("users")
@@ -1607,8 +1608,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       : normalizeSocialHandle(input.xHandle, "x");
     const normalizedInsta = normalizeSocialHandle(input.instaHandle, "instagram");
     const safeOpenChat = sanitizeExternalUrl(input.openChatUrl);
-    const nextRoles =
-      input.roles.length > 0 ? input.roles : (["cosplayer"] as ("cosplayer" | ProCategory)[]);
+    const nextRoles: ActivityRole[] = input.roles.length > 0 ? input.roles : ["cosplayer"];
 
     if (isLiveBackend && authUserId) {
       const supabase = getBrowserSupabaseClient();
