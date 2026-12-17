@@ -1,5 +1,7 @@
 export type ProCategory = "makeup" | "photo" | "wig" | "craft";
 
+export type ActivityRole = "cosplayer" | ProCategory | "spectator";
+
 export type VisibilityMode = "public" | "members_only";
 
 export type AgeGroup = "adult" | "minor";
@@ -31,7 +33,7 @@ export interface CosUser {
   avatarGradient: string;
   avatarEmoji: string;
   bio: string;
-  roles: ("cosplayer" | ProCategory)[];
+  roles: ActivityRole[];
   mainGenres: string[];
   region: string;
   ageGroup: AgeGroup;
@@ -244,13 +246,23 @@ export const PRO_CATEGORY_META: Record<
   },
 };
 
-export const ROLE_LABEL_MAP: Record<"cosplayer" | ProCategory, string> = {
+export const ROLE_LABEL_MAP: Record<ActivityRole, string> = {
   cosplayer: "코스어",
+  spectator: "구경러",
   makeup: "메쿠사",
   photo: "사진사",
   wig: "가발 세팅사",
   craft: "의상·소품 수주사",
 };
+
+export const ROLE_OPTIONS = Object.keys(ROLE_LABEL_MAP) as ActivityRole[];
+
+export function toggleActivityRole(current: ActivityRole[], role: ActivityRole): ActivityRole[] {
+  if (role === "spectator") return ["spectator"];
+  const active = current.filter((item) => item !== "spectator");
+  if (!active.includes(role)) return [...active, role];
+  return active.length > 1 ? active.filter((item) => item !== role) : active;
+}
 
 export const MANNER_KEYWORD_OPTIONS = [
   "시간 약속을 칼같이 지켜요",

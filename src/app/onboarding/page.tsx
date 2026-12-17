@@ -6,8 +6,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, AlertCircle, ShieldCheck } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
-import { sanitizeRedirectPath, validateHandle } from "@/lib/security";
-import { ProCategory, ROLE_LABEL_MAP } from "@/lib/types";
+import { onboardingDestination, validateHandle } from "@/lib/security";
+import { ActivityRole, ROLE_OPTIONS, toggleActivityRole, ROLE_LABEL_MAP } from "@/lib/types";
 
 const REGIONS = [
   "서울/수도권",
@@ -18,18 +18,9 @@ const REGIONS = [
   "강원/제주",
 ];
 
-const ROLE_OPTIONS: ("cosplayer" | ProCategory)[] = [
-  "cosplayer",
-  "makeup",
-  "photo",
-  "wig",
-  "craft",
-];
-
 function OnboardingInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextPath = sanitizeRedirectPath(searchParams.get("next"));
   const { currentUser, upsertPromoProfile, showToast } = useCosMeet();
 
   const suggestedHandle = (() => {
@@ -56,9 +47,8 @@ function OnboardingInner() {
   const [nicknameDraft, setNicknameDraft] = useState<string | null>(null);
   const nickname = nicknameDraft ?? (currentUser?.nickname ?? "");
   const setNickname = (next: string) => setNicknameDraft(next);
-  const [roles, setRoles] = useState<("cosplayer" | ProCategory)[]>(
-    currentUser?.roles ?? ["cosplayer"]
-  );
+  const [roleDraft, setRoleDraft] = useState<ActivityRole[] | null>(null);
+  const roles: ActivityRole[] = roleDraft ?? (currentUser?.roles.length ? currentUser.roles : ["cosplayer"]);
   const [genresText, setGenresText] = useState(
     currentUser?.mainGenres.join(", ") ?? "원신, 붕괴: 스타레일"
   );
@@ -107,16 +97,6 @@ function OnboardingInner() {
     }
   };
 
-  const toggleRole = (role: "cosplayer" | ProCategory) => {
-    setRoles((prev) =>
-      prev.includes(role)
-        ? prev.length > 1
-          ? prev.filter((r) => r !== role)
-          : prev
-        : [...prev, role]
-    );
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!agreeTerms || !agreePrivacy || !agreeAge) {
@@ -129,6 +109,7 @@ function OnboardingInner() {
       : await checkHandleAvailability();
     if (!ok) return;
 
+    const cleanHandle = validateHandle(handle).handle;
     const cleanNickname = nickname.trim();
     if (!cleanNickname) {
       showToast("활동 닉네임을 입력해 주세요.");
@@ -148,31 +129,35 @@ function OnboardingInner() {
         const {
           data: { user },
         } = await supabase.auth.getUser();
-        if (user) {
-          const { error } = await supabase
-            .from("users")
-            .update({
-              handle: handle.trim(),
-              nickname: cleanNickname,
-              roles,
-              main_genres: mainGenres,
-              region,
-              age_group: ageGroup,
-              bio: bio.trim(),
-              onboarding_completed: true,
-              agreed_terms_at: new Date().toISOString(),
-            })
-            .eq("id", user.id);
+        if (!user) {
+          showToast("로그인이 만료되었습니다. 다시 로그인해 주세요.");
+          return;
+        }
+        const { error } = await supabase
+          .from("users")
+          .update({
+            handle: cleanHandle,
+            nickname: cleanNickname,
+            roles,
+            main_genres: mainGenres,
+            region,
+            age_group: ageGroup,
+            bio: bio.trim(),
+            onboarding_completed: true,
+            agreed_terms_at: new Date().toISOString(),
+          })
+          .eq("id", user.id)
+          .select("id")
+          .single();
 
-          if (error) {
-            showToast("프로필 저장에 실패했습니다. 아이디 중복 여부를 확인해 주세요.");
-            return;
-          }
+        if (error) {
+          showToast("프로필 저장에 실패했습니다. 아이디 중복 여부를 확인해 주세요.");
+          return;
         }
       }
 
       upsertPromoProfile({
-        handle: handle.trim(),
+        handle: cleanHandle,
         nickname: cleanNickname,
         xHandle: currentUser?.xHandle,
         roles,
@@ -180,14 +165,14 @@ function OnboardingInner() {
         region,
         ageGroup,
         playStyle: "즐코·퀄코 밸런스",
-        socialTags: ["행사 팀코 환영"],
+        socialTags: roles.includes("spectator") ? [] : ["행사 팀코 환영"],
         headline: bio.trim() || `${region}에서 활동하는 ${cleanNickname}입니다.`,
         bio: bio.trim() || `${region}에서 활동 중입니다.`,
         visibility: "public",
       });
 
       showToast("코스라운지 프로필 설정이 완료되었습니다!");
-      router.push(nextPath);
+      router.replace(onboardingDestination(searchParams.get("next"), cleanHandle));
     } finally {
       setSubmitting(false);
     }
@@ -301,7 +286,8 @@ function OnboardingInner() {
                   <button
                     key={role}
                     type="button"
-                    onClick={() => toggleRole(role)}
+                    aria-pressed={active}
+                    onClick={() => setRoleDraft(toggleActivityRole(roles, role))}
                     className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold border transition-colors ${
                       active
                         ? "border-[var(--accent)] bg-[var(--wash)] text-[var(--accent)]"
@@ -313,6 +299,7 @@ function OnboardingInner() {
                 );
               })}
             </div>
+            <p className="mt-1.5 text-xs text-[var(--muted)]">구경만 한다면 구경러 하나만 선택하면 돼요.</p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -100,6 +100,15 @@ export function sanitizeRedirectPath(raw?: string | null): string {
   return trimmed;
 }
 
+export function onboardingDestination(raw: string | null, handle: string): string {
+  const next = sanitizeRedirectPath(raw);
+  const path = new URL(next, "https://coslounge.com").pathname;
+  if (next === "/" || /^\/(?:onboarding|login|auth)(?:\/|$)/i.test(path)) {
+    return `/@${encodeURIComponent(normalizeHandle(handle))}`;
+  }
+  return next;
+}
+
 const SAFE_HOST_REGEX = /^[a-z0-9.-]+(?::\d{1,5})?$/i;
 
 function isLoopbackHost(host: string): boolean {

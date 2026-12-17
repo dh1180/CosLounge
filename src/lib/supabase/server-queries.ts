@@ -1,7 +1,7 @@
 import { INITIAL_TEAM_POSTS, INITIAL_USERS } from "@/lib/mock-data";
 import { upgradeAvatarUrl } from "@/lib/security";
 import { createPublicSupabaseClient } from "@/lib/supabase/server";
-import type { CosUser, ProCategory, TeamPost, VisibilityMode } from "@/lib/types";
+import type { CosUser, ActivityRole, TeamPost, VisibilityMode } from "@/lib/types";
 
 export async function getPublicTeamPostForSeo(
   id: string
@@ -74,7 +74,7 @@ export async function getPublicUserForSeo(
       avatarGradient: data.avatar_gradient || "",
       avatarEmoji: data.avatar_emoji || "✨",
       bio: data.bio || "",
-      roles: (data.roles as ("cosplayer" | ProCategory)[]) || ["cosplayer"],
+      roles: (data.roles as ActivityRole[]) || ["cosplayer"],
       mainGenres: data.main_genres || [],
       region: data.region || "서울/수도권",
       ageGroup: data.age_group || "adult",

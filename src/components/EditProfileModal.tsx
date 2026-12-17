@@ -13,7 +13,9 @@ import { useCosMeet } from "@/context/CosMeetContext";
 import { validateHandle } from "@/lib/security";
 import {
   CosUser,
-  ProCategory,
+  ActivityRole,
+  ROLE_OPTIONS,
+  toggleActivityRole,
   ROLE_LABEL_MAP,
   UserTendency,
   VisibilityMode,
@@ -26,14 +28,6 @@ const REGIONS = [
   "대전/충청",
   "광주/전라",
   "강원/제주",
-];
-
-const ROLE_OPTIONS: ("cosplayer" | ProCategory)[] = [
-  "cosplayer",
-  "makeup",
-  "photo",
-  "wig",
-  "craft",
 ];
 
 const PLAY_STYLES: UserTendency["playStyle"][] = [
@@ -61,7 +55,7 @@ export function EditProfileModal({
   const [nickname, setNickname] = useState(user.nickname);
   const [region, setRegion] = useState(user.region || "서울/수도권");
   const [ageGroup, setAgeGroup] = useState<"adult" | "minor">(user.ageGroup);
-  const [roles, setRoles] = useState<("cosplayer" | ProCategory)[]>(
+  const [roles, setRoles] = useState<ActivityRole[]>(
     user.roles.length > 0 ? user.roles : ["cosplayer"]
   );
   const [genresText, setGenresText] = useState(user.mainGenres.join(", "));
@@ -132,16 +126,6 @@ export function EditProfileModal({
       });
       return false;
     }
-  };
-
-  const toggleRole = (role: "cosplayer" | ProCategory) => {
-    setRoles((prev) =>
-      prev.includes(role)
-        ? prev.length > 1
-          ? prev.filter((r) => r !== role)
-          : prev
-        : [...prev, role]
-    );
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -318,7 +302,8 @@ export function EditProfileModal({
                   <button
                     key={role}
                     type="button"
-                    onClick={() => toggleRole(role)}
+                    aria-pressed={active}
+                    onClick={() => setRoles((prev) => toggleActivityRole(prev, role))}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
                       active
                         ? "border-[var(--accent)] bg-[var(--wash)] text-[var(--accent)]"
@@ -330,6 +315,7 @@ export function EditProfileModal({
                 );
               })}
             </div>
+            <p className="mt-1.5 text-xs text-[var(--muted)]">구경만 한다면 구경러 하나만 선택하면 돼요.</p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
@@ -480,12 +466,14 @@ export function EditProfileModal({
                   추구 스타일
                 </label>
                 <select
-                  value={playStyle}
+                  disabled={roles.includes("spectator")}
+                  value={roles.includes("spectator") ? "관람 위주" : playStyle}
                   onChange={(e) =>
                     setPlayStyle(e.target.value as UserTendency["playStyle"])
                   }
                   className="w-full px-3 py-2 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] text-sm"
                 >
+                  {roles.includes("spectator") && <option>관람 위주</option>}
                   {PLAY_STYLES.map((style) => (
                     <option key={style} value={style}>
                       {style}

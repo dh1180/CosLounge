@@ -1,4 +1,4 @@
-import type { CosEvent, ProCategory, SlotRoleType } from "./types";
+import type { CosEvent, ActivityRole, SlotRoleType } from "./types";
 
 export interface ParsedTeamDraft {
   title: string;
@@ -21,7 +21,7 @@ export interface ParsedTeamDraft {
 export interface ParsedPromoDraft {
   nickname: string;
   xHandle: string;
-  roles: ("cosplayer" | ProCategory)[];
+  roles: ActivityRole[];
   mainGenres: string[];
   region: string;
   ageGroup: "adult" | "minor";
@@ -257,12 +257,14 @@ export function parsePromoTweetText(rawInput: string): ParsedPromoDraft {
   const handleMatch = text.match(/@([a-zA-Z0-9_]{3,20})/);
   const xHandle = handleMatch ? `@${handleMatch[1]}` : "";
 
-  const roles: ("cosplayer" | ProCategory)[] = [];
+  const roles: ActivityRole[] = [];
   if (/메쿠|메이크업/.test(text)) roles.push("makeup");
   if (/진사|사진사|촬영/.test(text)) roles.push("photo");
   if (/가발|위그/.test(text)) roles.push("wig");
   if (/수주|소품|갑주|제작/.test(text)) roles.push("craft");
-  if (roles.length === 0 || /코스어|트친소|코스친소|즐코|퀄코/.test(text)) {
+  if (/구경러/.test(text) && !/구경러(?:도|분들?)?\s*(?:환영|모집|찾)/.test(text)) {
+    roles.splice(0, roles.length, "spectator");
+  } else if (roles.length === 0 || /코스어|트친소|코스친소|즐코|퀄코/.test(text)) {
     roles.unshift("cosplayer");
   }
 

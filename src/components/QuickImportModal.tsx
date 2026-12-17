@@ -16,7 +16,7 @@ import {
   parsePromoTweetText,
   parseTeamTweetText,
 } from "@/lib/x-parser";
-import { ProCategory, ROLE_LABEL_MAP, SlotRoleType, VisibilityMode } from "@/lib/types";
+import { ROLE_LABEL_MAP, SlotRoleType, VisibilityMode } from "@/lib/types";
 
 const SAMPLE_TEAM_TWEET = `1월 서코 토요일 [원신] 수메르 아카데미아 팀코원 & 진사님 모십니다!
 성인 한정 / 즐코·싱크 밸런스로 편하게 촬영하고 교류해요 ✨
@@ -533,7 +533,7 @@ export function QuickImportModal({
                 <span className="text-xs font-semibold text-gray-500 mr-1">
                   인식된 역할:
                 </span>
-                {promoDraft.roles.map((r: "cosplayer" | ProCategory) => (
+                {promoDraft.roles.map((r) => (
                   <span
                     key={r}
                     className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-xs font-bold"
