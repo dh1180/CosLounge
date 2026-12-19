@@ -22,7 +22,6 @@ import {
   UserAvatar,
   XVerifiedBadge,
 } from "@/components/UserBadges";
-import { EditProfileModal } from "@/components/EditProfileModal";
 import { QuickImportModal } from "@/components/QuickImportModal";
 import { ImageLightbox, LightboxItem } from "@/components/ImageLightbox";
 
@@ -38,7 +37,6 @@ export default function AccountPromoPage() {
     showToast,
   } = useCosMeet();
 
-  const [editing, setEditing] = useState(false);
   const [quickImportOpen, setQuickImportOpen] = useState(false);
   const [lightboxItem, setLightboxItem] = useState<LightboxItem | null>(null);
   const [roleFilter, setRoleFilter] = useState<string>("all");
@@ -136,18 +134,6 @@ export default function AccountPromoPage() {
           )}
         </div>
       </div>
-
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--wash)] p-4 sm:p-5">
-        <div className="min-w-0">
-          <h2 className="font-bold">어떤 코스 친구를 만나고 싶나요?</h2>
-          <p className="mt-1 text-sm text-[var(--sub)]">프로필에 좋아하는 작품과 한 줄 소개를 적어보세요. 구경만 해도 좋아요.</p>
-        </div>
-        <button type="button" className="rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white"
-          onClick={() => currentUser && isLoggedIn ? setEditing(true) : setLoginModalOpen(true)}>
-          내 코스친소 쓰기
-        </button>
-      </section>
-      {editing && currentUser && <EditProfileModal user={currentUser} onClose={() => setEditing(false)} />}
 
       {/* Filters */}
       <div className="promo-filters cm-panel p-4">
