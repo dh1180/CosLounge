@@ -139,6 +139,29 @@ export default function CommunityPage() {
     return true;
   });
 
+  const starters: [CommunityBoardType, string, string][] = [
+    ["free", "이번 행사 플랜", "이번에 준비 중인 캐릭터는 "],
+    ["tips", "준비물 질문", "행사 갈 때 꼭 챙기는 준비물이 있나요? 저는 "],
+    ["review", "행사 후기", "이번 행사에서 가장 기억에 남았던 순간은 "],
+    ["gallery", "사진 소개", "이번 촬영에서 가장 신경 쓴 부분은 "],
+    ["free", "첫인사", "반가워요! 제가 요즘 빠진 작품은 "],
+  ];
+  const suggestions = starters.filter(([key]) => boardFilter === "all" || boardFilter === key);
+
+  function startDraft(board: CommunityBoardType, opening: string) {
+    if (!isLoggedIn) return setLoginModalOpen(true);
+    if (composerText || attachedImages.length) return;
+    setComposerBoard(board);
+    setComposerText(opening);
+    setWriting(true);
+    requestAnimationFrame(() => {
+      const field = composer.current;
+      field?.focus();
+      field?.setSelectionRange(opening.length, opening.length);
+      field?.scrollIntoView({ block: "center" });
+    });
+  }
+
   const handleAttachFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []).slice(
       0,
@@ -242,6 +265,21 @@ export default function CommunityPage() {
             </button>
           )}
         </div>
+
+        {!composerText && !attachedImages.length && !activeTag && filteredPosts.length < 5 && (
+          <div className="border-b border-[var(--line)] bg-[var(--wash)] px-4 py-4 sm:px-5">
+            <h2 className="text-[15px] font-bold">어떤 이야기로 시작할까요?</h2>
+            <p className="mt-1 text-[13px] text-[var(--sub)]">주제를 고르면 첫 문장을 넣어드려요. 자유롭게 고쳐 쓰세요.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {suggestions.map(([board, label, opening]) => (
+                <button type="button" key={label} onClick={() => startDraft(board, opening)}
+                  className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-[13px] font-semibold hover:border-[var(--accent)] hover:text-[var(--accent)]">
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Inline X-Style Composer */}
         <form
@@ -373,7 +411,11 @@ export default function CommunityPage() {
         <div className="divide-y divide-[var(--line)]">
           {filteredPosts.length === 0 ? (
             <div className="p-12 text-center text-sm text-[var(--sub)]">
-              조건에 맞는 포스트가 아직 없습니다.
+              {activeTag ? (
+                <button type="button" onClick={() => setActiveTag(null)}>#{activeTag} 글이 없어요. 태그 필터 해제하기</button>
+              ) : (
+                <Link href="/promo" className="font-semibold text-[var(--accent)]">같은 작품을 좋아하는 친구 찾기 →</Link>
+              )}
             </div>
           ) : (
             filteredPosts.map((post) => {
@@ -795,7 +837,7 @@ export default function CommunityPage() {
       {/* Right X-Style Sticky Sidebar: Trends & Creator Portfolios */}
       <aside className="lg:col-span-4 lg:sticky lg:top-20 space-y-4">
         {/* Trending Cosplay Tags */}
-        <div className="cm-panel p-5">
+        {trendingTags.length > 0 && <div className="cm-panel p-5">
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-bold text-[15px] text-[var(--ink)] flex items-center gap-1.5">
               <Hash className="w-4 h-4 text-[var(--accent)]" />
@@ -830,13 +872,13 @@ export default function CommunityPage() {
               </button>
             ))}
           </div>
-        </div>
+        </div>}
 
         {/* Recommended Portfolios to Browse */}
         <div className="cm-panel p-5">
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-bold text-[15px] text-[var(--ink)]">
-              포트폴리오 구경하기
+              코스친소
             </h2>
             <Link
               href="/promo"
@@ -846,6 +888,7 @@ export default function CommunityPage() {
             </Link>
           </div>
           <div className="space-y-3">
+            <Link className="block text-sm text-[var(--accent)]" href="/promo">내 소개를 쓰고 코스 친구 만나기 →</Link>
             {users
               .filter(
                 (u) =>

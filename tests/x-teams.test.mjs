@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findTeamLinks, xTeams } from "../src/lib/x-teams.ts";
+import { findTeamLinks, teamEvents, xTeams } from "../src/lib/x-teams.ts";
 import { EXTENDED_OFFICIAL_EVENTS as events } from "../src/lib/events-data.ts";
 
 const filter = { eventFilter: "all", purposeFilter: "all", searchQuery: "", onlyOpenSlots: false };
 const search = (changes = {}, today = "2026-12-19", descriptions = []) =>
-  findTeamLinks(events, { ...filter, ...changes }, today, descriptions);
+  findTeamLinks(teamEvents(events, today), { ...filter, ...changes }, today, descriptions);
 
 test("each external announcement links to a distinct X post in a known event", () => {
   const links = search();
@@ -43,4 +43,15 @@ test("member descriptions suppress identical X and Twitter links, including trac
     links[0].url + "?s=20 " + links[1].url.replace("x.com", "twitter.com"),
   ]);
   assert.deepEqual(remaining, links.slice(2));
+});
+
+test("only team filters add the December event and venue search expires per day", () => {
+  const day = "2026-12-26";
+  const dates = teamEvents(events, day);
+  assert.equal(dates.length, events.length + 1);
+  assert.deepEqual(teamEvents(dates, day), dates);
+  assert.deepEqual(teamEvents(events, "2026-12-28"), events);
+  assert.deepEqual(search({searchQuery: "서울랜드"}, day).map(t => t.title), ["보컬로이드", "괴담출근"]);
+  assert.deepEqual(search({eventFilter: "ev-cocofe-97"}, "2026-12-27").map(t => t.title), ["괴담출근"]);
+  assert.equal(search({searchQuery: "일산", eventFilter: "ev-cw-341"}).some(t => t.role === "아즈사"), true);
 });

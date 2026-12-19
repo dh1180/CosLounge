@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { directoryFor, filterListings, publicListings, specialties } from "../src/lib/work-directory.ts";
+import { homeDirectory, directoryFor, filterListings, publicListings, specialties } from "../src/lib/work-directory.ts";
 import { xAccounts, xSearchTerms } from "../src/lib/x-directory.ts";
 
 function findXAccounts(category, query, specialty) {
@@ -69,4 +69,16 @@ test("platform, work type, and query filters intersect without mixing X accounts
   assert.equal(filterListings(directoryFor("craft", xAccounts), "심파티", "의상", "숨고").length, 1);
   assert.equal(filterListings(directoryFor("wig", xAccounts), "먀낭", "", "번개장터").length, 1);
   assert.equal(filterListings(directoryFor("makeup", xAccounts), "특수분장", "", "크몽")[0].name, "BLURSH");
+});
+
+test("home search mixes categories, keeps unique links and displays closing notices", () => {
+  const labels = { makeup: "메쿠사", photo: "사진사", wig: "가발 세팅", craft: "의상·소품 수주" };
+  const search = (q) => homeDirectory(xAccounts, q, labels);
+  const all = search("");
+  assert.equal(all.length, new Set(all.map(item => item.url)).size);
+  assert.equal(new Set(all.slice(0,4).map(item => item.category)).size, 4);
+  assert.equal(search("@garubilu")[0].category, "craft");
+  assert.ok(search("사진사").some(item => item.handle === "Kacchan23420"));
+  assert.match(search("튀김집")[0].notice, /1월까지 주문 마감/);
+  assert.deepEqual(search("no-match-9999"), []);
 });
