@@ -255,7 +255,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               국내 코스프레 팀코 구인, 메쿠사·사진사·가발 세팅·의상/소품 수주 예약, 공식 행사 일정과 코스친소를 한곳에서 연결하는 크리에이터 플랫폼입니다.
             </p>
             <p className="text-xs text-[var(--muted)] pt-1">
-              무단 크롤링 없이 공식 행사 정보와 작성자 본인의 직접 등록·동의로만 운영됩니다.
+              회원 프로필은 본인이 직접 등록합니다. 작업자 찾기에서는 X의 공개 계정도 외부 링크로 안내합니다.
             </p>
           </div>
 
