@@ -497,16 +497,27 @@ export function EditProfileModal({
 
             <div>
               <label className="block text-[11px] font-semibold text-[var(--sub)] mb-1">
-                코스친소 한 줄 헤드라인
+                코스친소 한 줄 소개
               </label>
               <input
                 type="text"
                 maxLength={120}
                 value={headline}
                 onChange={(e) => setHeadline(e.target.value)}
+                aria-label="코스친소 한 줄 소개"
                 placeholder="예: 원신·스타레일 위주 행사 팀코 함께할 분 찾아요!"
                 className="w-full px-3 py-2 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] text-sm"
               />
+              {!headline.trim() && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {["행사에서 만나면 인사해요!", "같이 트윈 할 분 찾아요!", "구경러예요. 좋아하는 작품 얘기해요!"].map(line => (
+                    <button key={line} type="button" onClick={() => setHeadline(line)}
+                      className="rounded-lg bg-[var(--wash)] px-2.5 py-2 text-xs font-medium text-[var(--accent)]">
+                      {line}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div>

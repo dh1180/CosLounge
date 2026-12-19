@@ -59,27 +59,7 @@ export function WorkDirectory({ category }: { category: ProCategory }) {
           </div>
         )}
       </div>
-      <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-        {results.map(({ handle, name, service, url, source: platform }) => (
-          <li key={url} className="min-w-0">
-            <a href={url} rel="noopener noreferrer nofollow" target="_blank"
-              className="group flex h-full items-center justify-between gap-2 rounded-xl border border-[var(--line)] px-4 py-3 transition-colors hover:border-[var(--accent)] hover:bg-[var(--wash)]">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-baseline gap-x-2">
-                  <strong className="text-[15px]">{name}</strong>
-                  {handle && <span className="text-xs text-[var(--sub)]">@{handle}</span>}
-                </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="rounded bg-[var(--quiet)] px-1.5 py-0.5 text-xs font-medium text-[var(--sub)]">{platform}</span>
-                  <span className="text-[13px] text-[var(--sub)]">{service}</span>
-                </div>
-              </div>
-              <ArrowUpRight aria-hidden size={18} className="shrink-0 text-[var(--sub)] group-hover:text-[var(--accent)]" />
-              <span className="sr-only">원문 열기 (새 창)</span>
-            </a>
-          </li>
-        ))}
-      </ul>
+      <WorkLinks results={results} />
       {results.length === 0 && (
         <div className="py-6 text-center text-sm text-[var(--sub)]">
           조건에 맞는 작업자가 없어요.
@@ -94,5 +74,32 @@ export function WorkDirectory({ category }: { category: ProCategory }) {
         </a>
       </div>
     </section>
+  );
+}
+
+export function WorkLinks({ results }: { results: ReturnType<typeof directoryFor> }) {
+  return (
+    <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+      {results.map(({ handle, name, service, url, notice, source: platform }) => (
+        <li key={url} className="min-w-0">
+          <a href={url} rel="noopener noreferrer nofollow" target="_blank"
+            className="group flex h-full items-center justify-between gap-2 rounded-xl border border-[var(--line)] px-4 py-3 transition-colors hover:border-[var(--accent)] hover:bg-[var(--wash)]">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <strong className="text-[15px]">{name}</strong>
+                {notice && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-900">{notice}</span>}
+                {handle && <span className="text-xs text-[var(--sub)]">@{handle}</span>}
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="rounded bg-[var(--quiet)] px-1.5 py-0.5 text-xs font-medium text-[var(--sub)]">{platform}</span>
+                <span className="text-[13px] text-[var(--sub)]">{service}</span>
+              </div>
+            </div>
+            <ArrowUpRight aria-hidden size={18} className="shrink-0 text-[var(--sub)] group-hover:text-[var(--accent)]" />
+            <span className="sr-only">원문 열기 (새 창)</span>
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }

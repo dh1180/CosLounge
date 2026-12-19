@@ -10,12 +10,41 @@ type TeamLink = {
   statusId: string;
 };
 
+type TeamEvent = Pick<CosEvent, "id" | "shortName" | "title" | "region" | "venue" | "startDate" | "endDate" | "dateLabel">;
+
+// For external team filters only. This event isn't in the booking calendar.
+const cocofe: TeamEvent = {
+  id: "ev-cocofe-97", shortName: "12월 코코페", title: "제97회 코스앤코믹 페스티벌 (12코페)",
+  venue: "서울랜드", region: "경기 과천", startDate: "2026-12-26", endDate: "2026-12-27",
+  dateLabel: "12.26(토) ~ 12.27(일)",
+};
+
+export function teamEvents(events: TeamEvent[], today: string) {
+  if (today > cocofe.endDate || events.some(event => event.id === cocofe.id)) return events;
+  return [...events, cocofe].sort((a, b) => a.startDate.localeCompare(b.startDate));
+}
+
 // External announcements are not confirmed vacancies or member profiles.
 export const xTeams: readonly TeamLink[] = [
+  {
+    eventId: cocofe.id, date: "2026-12-26", title: "보컬로이드", role: "루카 대타",
+    note: "토요일 팀코예요. 참여 조건은 원글에서 확인해 주세요.",
+    handle: "ggergii_", statusId: "2119761339988242858",
+  },
+  {
+    eventId: cocofe.id, date: "2026-12-27", title: "괴담출근", role: "대팀코 팀원 모집",
+    note: "일요일에 함께할 배역은 작성자에게 확인해 주세요.",
+    handle: "ggergii_", statusId: "2108805145773707332",
+  },
   {
     eventId: "ev-cw-341", date: "2027-01-09", title: "도원암귀", role: "라세츠 학원 팀코",
     note: "호마레는 이미 배정됐어요.",
     handle: "lunpa_", statusId: "2119953340931182925",
+  },
+  {
+    eventId: "ev-cw-341", date: "2027-01-10", title: "블루 아카이브", role: "아즈사",
+    note: "보충수업부 팀코예요. 하나코·코하루·히후미는 이미 배정됐어요.",
+    handle: "ggergii_", statusId: "2119336514144604203",
   },
   {
     eventId: "ev-cw-341", date: "2027-01-10", title: "은혼", role: "사카타 긴토키 대타",
@@ -54,7 +83,7 @@ function normalize(text: string) {
 }
 
 export function findTeamLinks(
-  events: Pick<CosEvent, "id" | "shortName" | "startDate" | "endDate">[],
+  events: TeamEvent[],
   filter: { eventFilter: string; purposeFilter: string; searchQuery: string; onlyOpenSlots: boolean },
   today: string,
   localDescriptions: string[] = []
@@ -73,7 +102,7 @@ export function findTeamLinks(
     const when = link.date
       ? link.date.slice(5).replace("-", ".") + " (" + "일월화수목금토"[new Date(link.date).getUTCDay()] + ")"
       : "요일 확인 필요";
-    if (![link.title, link.role, event.shortName, "@" + link.handle, when]
+    if (![link.title, link.role, event.shortName, event.title, event.region, event.venue, "@" + link.handle, when]
       .some((field) => normalize(field).includes(query))) return [];
     return [{ ...link, event: event.shortName, when, url: `https://x.com/${link.handle}/status/${link.statusId}` }];
   });

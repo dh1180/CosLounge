@@ -22,6 +22,7 @@ import {
   UserAvatar,
   XVerifiedBadge,
 } from "@/components/UserBadges";
+import { EditProfileModal } from "@/components/EditProfileModal";
 import { QuickImportModal } from "@/components/QuickImportModal";
 import { ImageLightbox, LightboxItem } from "@/components/ImageLightbox";
 
@@ -37,6 +38,7 @@ export default function AccountPromoPage() {
     showToast,
   } = useCosMeet();
 
+  const [editing, setEditing] = useState(false);
   const [quickImportOpen, setQuickImportOpen] = useState(false);
   const [lightboxItem, setLightboxItem] = useState<LightboxItem | null>(null);
   const [roleFilter, setRoleFilter] = useState<string>("all");
@@ -44,8 +46,10 @@ export default function AccountPromoPage() {
   const [styleFilter, setStyleFilter] = useState<string>("all");
   const [genreQuery, setGenreQuery] = useState<string>("");
 
+  const filtering = !!genreQuery.trim() || [roleFilter, ageFilter, styleFilter].some(value => value !== "all");
   const filteredUsers = users.filter((u) => {
     if (isBlocked(u.handle)) return false;
+    if (filtering && !isLoggedIn && u.visibility === "members_only") return false;
     if (
       roleFilter !== "all" &&
       !u.roles.includes(roleFilter as ActivityRole)
@@ -133,6 +137,18 @@ export default function AccountPromoPage() {
         </div>
       </div>
 
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--wash)] p-4 sm:p-5">
+        <div className="min-w-0">
+          <h2 className="font-bold">어떤 코스 친구를 만나고 싶나요?</h2>
+          <p className="mt-1 text-sm text-[var(--sub)]">프로필에 좋아하는 작품과 한 줄 소개를 적어보세요. 구경만 해도 좋아요.</p>
+        </div>
+        <button type="button" className="rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white"
+          onClick={() => currentUser && isLoggedIn ? setEditing(true) : setLoginModalOpen(true)}>
+          내 코스친소 쓰기
+        </button>
+      </section>
+      {editing && currentUser && <EditProfileModal user={currentUser} onClose={() => setEditing(false)} />}
+
       {/* Filters */}
       <div className="promo-filters cm-panel p-4">
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
@@ -182,6 +198,15 @@ export default function AccountPromoPage() {
           </div>
         </div>
       </div>
+
+      {!filteredUsers.length && filtering && (
+        <div className="empty-results">
+          <p>조건에 맞는 친구를 찾지 못했어요.</p>
+          <button type="button" onClick={() => {
+            setGenreQuery(""); setRoleFilter("all"); setAgeFilter("all"); setStyleFilter("all");
+          }}>조건 초기화</button>
+        </div>
+      )}
 
       {/* Cards Grid (Flat hierarchy, zero card-ception) */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -339,7 +364,7 @@ export default function AccountPromoPage() {
                   >
                     프로필
                   </Link>
-                  <button
+                  {user.handle !== currentUser?.handle && <button
                     type="button"
                     onClick={() =>
                       openApplicationModal({
@@ -355,7 +380,7 @@ export default function AccountPromoPage() {
                   >
                     <MessageCircle className="w-3.5 h-3.5" />
                     인사하기
-                  </button>
+                  </button>}
                 </div>
               </div>
             </article>

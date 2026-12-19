@@ -8,6 +8,7 @@ type Listing = {
   category: ProCategory;
   service: string;
   handle?: string;
+  notice?: string;
 };
 
 // Public commissions and portfolios, not member records. Keep only one link per shop.
@@ -124,10 +125,10 @@ export const publicListings: readonly Listing[] = [
 
 export function directoryFor(category: ProCategory, accounts: typeof xAccounts): Listing[] {
   const links = publicListings.filter((item) => item.category === category);
-  for (const { name, handle, work } of accounts) {
+  for (const { name, handle, work, notice } of accounts) {
     const service = work[category];
     if (service) {
-      links.push({ category, name, service, source: "X", handle, url: `https://x.com/${handle}` });
+      links.push({ category, name, service, source: "X", handle, notice, url: `https://x.com/${handle}` });
     }
   }
   return links.sort((a, b) => a.name.localeCompare(b.name, "ko"));
@@ -152,4 +153,21 @@ export function filterListings(
     return [item.name, item.handle ?? "", item.service, item.source]
       .some((field) => normalize(field).includes(term));
   });
+}
+
+// Interleave fields to keep a mix of specialties on the first screen.
+export function homeDirectory(accounts: typeof xAccounts, query: string, labels: Record<ProCategory, string>) {
+  const term = normalize(query);
+  const groups = (Object.keys(labels) as ProCategory[]).map(category => {
+    const links = directoryFor(category, accounts);
+    return normalize(labels[category]).includes(term) ? links : filterListings(links, query);
+  });
+  const unique = new Map<string, Listing>();
+  for (let i = 0; i < Math.max(...groups.map(group => group.length)); i++) {
+    for (const group of groups) {
+      const item = group[i];
+      if (item && !unique.has(item.url)) unique.set(item.url, item);
+    }
+  }
+  return [...unique.values()];
 }

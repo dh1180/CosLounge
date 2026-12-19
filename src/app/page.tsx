@@ -10,6 +10,12 @@ import {
   ArrowRight, CalendarDays, Camera, ChevronLeft, ChevronRight,
   Hammer, MapPin, Scissors, Search, Sparkles,
 } from "lucide-react";
+import { XTeamLinks } from "@/components/XTeamLinks";
+import { WorkLinks } from "@/components/XDirectory";
+import { koreaDate } from "@/lib/events-data";
+import { findTeamLinks, teamEvents } from "@/lib/x-teams";
+import { homeDirectory } from "@/lib/work-directory";
+import { xAccounts } from "@/lib/x-directory";
 import { eventListings } from "@/lib/event-listings";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { PRO_CATEGORY_META, type CosEvent } from "@/lib/types";
@@ -31,7 +37,7 @@ const sceneByEvent: Partial<Record<string, Scene>> = {
   "ev-cw-343": "busan", "ev-cw-344": "spring",
 };
 
-function Spotlight({ events, onPick }: { events: CosEvent[]; onPick: (id: string, teams: boolean) => void }) {
+function Spotlight({ events, onPick, teamEventIds }: { events: CosEvent[]; teamEventIds: Set<string>; onPick: (id: string, teams: boolean) => void }) {
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const requested = useRef(0);
   const ready = useRef(new Set<Scene>());
@@ -46,7 +52,7 @@ function Spotlight({ events, onPick }: { events: CosEvent[]; onPick: (id: string
   const lineup = events.map((item, i) => sceneByEvent[item.id] ?? scenes[i % scenes.length]);
   const scene = lineup[index];
   const { teamCount, proCount } = eventListings(event.id, teamPosts, proProfiles, isLoggedIn, isBlocked);
-  const hasTeams = teamCount > 0;
+  const hasTeams = teamCount > 0 || teamEventIds.has(event.id);
   const hasPros = proCount > 0;
 
   // Count rapid taps from the requested slide, but keep the current artwork and
@@ -139,9 +145,14 @@ export default function HomePage() {
 
   const eventStrip = useRef<HTMLDivElement>(null);
   const [selectedEventId, setSelectedEventId] = useState<string>("all");
-  const activeEvent = events.find((e) => e.id === selectedEventId);
 
   const [board, setBoard] = useState<"teams" | "pros">("teams");
+  const isTeams = board === "teams";
+  const today = koreaDate();
+  const teamDates = teamEvents(events, today);
+  const filterEvents = isTeams ? teamDates : events;
+  const activeEvent = filterEvents.find(e => e.id === selectedEventId);
+  const [limit, setLimit] = useState(6);
   const [query, setQuery] = useState("");
   const term = query.trim().toLowerCase();
   const matches = (...values: string[]) =>
@@ -176,10 +187,29 @@ export default function HomePage() {
       )
   );
 
-  const isTeams = board === "teams";
-  const count = isTeams ? filteredTeams.length : filteredPros.length;
-  const firstCategory = filteredPros.find(pro => isLoggedIn || pro.visibility === "public")?.category ?? "makeup";
+  const publicDescriptions = teamPosts.filter(post => post.visibility === "public").map(post => post.description);
+  const linksFor = (searchQuery: string) => findTeamLinks(teamDates, {
+    eventFilter: "all", purposeFilter: "all", searchQuery, onlyOpenSlots: false,
+  }, today, publicDescriptions);
+  const allLinks = linksFor("");
+  const externalTeams = isTeams ? (term ? linksFor(query) : allLinks)
+    .filter(link => !activeEvent || link.eventId === activeEvent.id) : [];
+  const externalPros = isTeams ? [] : homeDirectory(xAccounts, query, {
+    makeup: PRO_CATEGORY_META.makeup.label, photo: PRO_CATEGORY_META.photo.label,
+    wig: PRO_CATEGORY_META.wig.label, craft: PRO_CATEGORY_META.craft.label,
+  });
+  const memberCount = isTeams ? filteredTeams.length : filteredPros.length;
+  const count = memberCount + externalTeams.length + externalPros.length;
+  const firstCategory = filteredPros.find(pro => isLoggedIn || pro.visibility === "public")?.category ?? externalPros[0]?.category ?? "makeup";
   const boardPath = isTeams ? "/team" : "/pro/" + firstCategory;
+
+  function switchBoard(next: typeof board) {
+    if (board === next) return;
+    setBoard(next);
+    setQuery("");
+    setLimit(6);
+    if (!events.some(event => event.id === selectedEventId)) setSelectedEventId("all");
+  }
 
   function showEvent(id: string, teams: boolean) {
     setSelectedEventId(id);
@@ -193,15 +223,18 @@ export default function HomePage() {
     listings?.scrollIntoView({ block: "start" });
   }
 
-  const boardHref = boardPath + (activeEvent ? "?event=" + encodeURIComponent(activeEvent.id) + (isTeams ? "&open=1" : "") : "");
+  const params = new URLSearchParams();
+  if (activeEvent) params.set("event", activeEvent.id);
+  if (isTeams && term) params.set("q", query.trim());
+  const boardHref = boardPath + (params.size ? "?" + params : "");
   return (
     <div className="discover">
-      <Spotlight events={events.slice(0, scenes.length)} onPick={showEvent} />
+      <Spotlight teamEventIds={new Set(allLinks.map(link => link.eventId))} events={events.slice(0, scenes.length)} onPick={showEvent} />
       <section id="listings" tabIndex={-1} aria-label="모집글 탐색">
         <div className="board-actions">
           <div className="board-switch">
-            <button aria-pressed={isTeams} onClick={() => setBoard("teams")}>팀코 모집</button>
-            <button aria-pressed={!isTeams} onClick={() => setBoard("pros")}>작업자 예약</button>
+            <button aria-pressed={isTeams} onClick={() => switchBoard("teams")}>팀코 모집</button>
+            <button aria-pressed={!isTeams} onClick={() => switchBoard("pros")}>작업자 예약</button>
             <Link className="board-all" href={boardHref}>
               {isTeams ? "게시판" : "직군별"} <ChevronRight size={15} />
             </Link>
@@ -210,7 +243,7 @@ export default function HomePage() {
           <label className="board-search">
             <Search size={18} />
             <input type="search" aria-label="모집글 검색" value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => { setQuery(e.target.value); setLimit(6); }}
               placeholder={isTeams ? "작품, 캐릭터, 지역 검색" : "작업자, 직군 검색"} />
           </label>
           {isTeams && view.switcher}
@@ -219,18 +252,18 @@ export default function HomePage() {
         <div className="event-filters">
           <div ref={eventStrip} className="no-scrollbar" aria-label="행사 필터">
             <button aria-pressed={!activeEvent} onClick={() => setSelectedEventId("all")}>전체</button>
-            {events.map((ev) => (
+            {filterEvents.map((ev) => (
               <button key={ev.id} data-event={ev.id} aria-pressed={ev === activeEvent} title={ev.title + " · " + ev.dateLabel}
                 onClick={() => setSelectedEventId(ev === activeEvent ? "all" : ev.id)}>
                 {ev.shortName}
               </button>
             ))}
           </div>
-          <select className={events.length > 5 ? "event-picker more-events" : "event-picker"}
+          <select className="event-picker"
             value={activeEvent?.id ?? "all"} aria-label="전체 행사 중 선택"
             onChange={(e) => setSelectedEventId(e.target.value)}>
             <option value="all">모든 행사</option>
-            {events.map((ev) => <option key={ev.id} value={ev.id}>{ev.shortName} · {ev.dateLabel}</option>)}
+            {filterEvents.map((ev) => <option key={ev.id} value={ev.id}>{ev.shortName} · {ev.dateLabel}</option>)}
           </select>
           <Link href={boardHref}>
             {isTeams ? "팀코 게시판" : "직군별 보기"} <ChevronRight size={16} />
@@ -242,7 +275,7 @@ export default function HomePage() {
             <p>조건에 맞는 {isTeams ? "팀이" : "작업자가"} 없어요.</p>
             <button onClick={() => { setSelectedEventId("all"); setQuery(""); }}>조건 초기화</button>
           </div>
-        ) : (
+        ) : memberCount > 0 ? (
           <div className={isTeams && view.list ? "team-list" : "discovery-grid"}>
             {isTeams ? filteredTeams.map((post) => (
               <TeamCard key={post.id} post={post} />
@@ -291,6 +324,21 @@ export default function HomePage() {
               );
             })}
           </div>
+        ) : null}
+        <XTeamLinks external={externalTeams} list={view.list} />
+        {externalPros.length > 0 && (
+          <section aria-label="외부 작업자" className="mt-5 space-y-3">
+            <h2 className="text-lg font-bold">외부 작업자 <span className="text-[var(--accent)]">{externalPros.length}건</span></h2>
+            <p className="text-sm text-[var(--sub)]">
+              {activeEvent && !memberCount && <>{activeEvent.shortName}에 예약 가능한 회원 작업자가 없어요. </>}
+              외부 목록은 행사 필터와 무관해요. 일정과 예약 가능 여부는 원문에서 확인해 주세요.
+            </p>
+            <WorkLinks results={externalPros.slice(0, limit)} />
+            {externalPros.length > limit && (
+              <button type="button" className="w-full rounded-xl bg-[var(--quiet)] py-3 text-sm font-semibold hover:text-[var(--accent)]"
+                onClick={() => setLimit(limit + 12)}>작업자 더 보기 ({limit}/{externalPros.length})</button>
+            )}
+          </section>
         )}
       </section>
 
@@ -327,6 +375,10 @@ export default function HomePage() {
             <h2>코스친소</h2>
             <Link href="/promo">더보기 <ChevronRight size={16} /></Link>
           </div>
+          <Link href="/promo" className="directory-item">
+            <div><b>내 코스친소 만들기</b><p>좋아하는 작품과 함께하고 싶은 활동을 알려주세요.</p></div>
+            <ChevronRight size={18} />
+          </Link>
           {users.filter((u) => !isBlocked(u.handle) && (isLoggedIn || u.visibility !== "members_only")).slice(0, 4).map((u) => (
             <Link key={u.id} className="directory-item" href={`/@${u.handle}`}>
               <UserAvatar nickname={u.nickname} avatarUrl={u.avatarUrl} size="md" />

@@ -4,10 +4,13 @@ import type { ProCategory } from "./types";
 type XAccount = {
   handle: string;
   name: string;
+  notice?: string;
   work: Partial<Record<ProCategory, string>>;
 };
 
 export const xAccounts: readonly XAccount[] = [
+  { handle: "garubilu", name: "이세계 대장장이", work: { craft: "코스프레 소품 제작·3D 프린팅" } },
+  { handle: "Kacchan23420", name: "Baku", work: { photo: "코스프레 사진 촬영" } },
   { handle: "AmaHime_44", name: "히메", work: { makeup: "수도권 행사 메이크업·특수분장" } },
   { handle: "cos_makeup_minu", name: "Queen 미누", work: { makeup: "행사 코스프레 메이크업" } },
   { handle: "T0_mat0o0", name: "토마토", work: { makeup: "코스프레 메이크업" } },
@@ -67,7 +70,7 @@ export const xAccounts: readonly XAccount[] = [
   { handle: "whi1237", name: "카알못사진사", work: { photo: "남부권 디지털·필름 촬영" } },
   { handle: "kanchoshop", name: "칸초샵", work: { makeup: "메이크업", wig: "가발 세팅", craft: "의상·소품 제작" } },
   { handle: "conori_shop", name: "코노리", work: { wig: "가발 세팅·구매 대행" } },
-  { handle: "wigtemppu", name: "튀김집", work: { wig: "가발 세팅" } },
+  { handle: "wigtemppu", name: "튀김집", notice: "2027년 1월까지 주문 마감", work: { wig: "가발 세팅" } },
   { handle: "Dress_Tmc", name: "티밍클", work: { craft: "무대의상·맞춤 제작" } },
   { handle: "pandaneko_cos", name: "판다네코", work: { craft: "의상 수선·장신구 소품" } },
   { handle: "fomfomShop", name: "폼폼샵", work: { craft: "무기·갑주·장신구 소품" } },
