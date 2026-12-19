@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { JsonLd } from "@/components/JsonLd";
 import {
   buildBreadcrumbJsonLd,
@@ -7,19 +9,9 @@ import {
 } from "@/lib/seo";
 import { PRO_CATEGORY_META, ProCategory } from "@/lib/types";
 
-function parseCategory(raw: string): {
-  validCategory: ProCategory;
-  isKnown: boolean;
-} {
-  if (
-    raw === "makeup" ||
-    raw === "photo" ||
-    raw === "wig" ||
-    raw === "craft"
-  ) {
-    return { validCategory: raw, isKnown: true };
-  }
-  return { validCategory: "makeup", isKnown: false };
+function parseCategory(raw: string): ProCategory {
+  if (raw === "makeup" || raw === "photo" || raw === "wig" || raw === "craft") return raw;
+  notFound();
 }
 
 export async function generateMetadata({
@@ -28,7 +20,7 @@ export async function generateMetadata({
   params: Promise<{ category: string }>;
 }): Promise<Metadata> {
   const { category } = await params;
-  const { validCategory, isKnown } = parseCategory(category);
+  const validCategory = parseCategory(category);
   const seo = PRO_SEO_META[validCategory];
 
   return {
@@ -38,14 +30,6 @@ export async function generateMetadata({
     alternates: {
       canonical: `/pro/${validCategory}`,
     },
-    ...(isKnown
-      ? {}
-      : {
-          robots: {
-            index: false,
-            follow: false,
-          },
-        }),
     openGraph: {
       title: seo.title,
       description: seo.description,
@@ -76,7 +60,8 @@ export default async function ProCategoryLayout({
   params: Promise<{ category: string }>;
 }) {
   const { category } = await params;
-  const { validCategory } = parseCategory(category);
+  const validCategory = parseCategory(category);
+  await connection();
   const meta = PRO_CATEGORY_META[validCategory];
 
   return (

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PublicIntro } from "@/components/PublicIntro";
 import { JsonLd } from "@/components/JsonLd";
 import { buildBreadcrumbJsonLd, buildProfileJsonLd } from "@/lib/seo";
 import { getPublicUserForSeo } from "@/lib/supabase/server-queries";
@@ -10,7 +11,7 @@ export async function generateMetadata({
   params: Promise<{ handle: string }>;
 }): Promise<Metadata> {
   const { handle } = await params;
-  const cleanHandle = decodeURIComponent(handle).replace(/^@/, "");
+  const cleanHandle = handle.replace(/^@/, "");
   const user = await getPublicUserForSeo(cleanHandle);
 
   if (!user) {
@@ -112,7 +113,14 @@ export default async function UserProfileLayout({
           { name: user.nickname, path: `/@${user.handle}` },
         ])}
       />
-      {children}
+      <PublicIntro preview={
+        <article className="cm-panel space-y-3 p-6">
+          <h1 className="page-heading">{user.nickname} (@{user.handle})</h1>
+          <p>{user.roles.map(role => ROLE_LABEL_MAP[role]).join(" · ")}</p>
+          <p className="whitespace-pre-line break-words">{user.bio}</p>
+          <p>{user.mainGenres.join(" · ")}</p>
+        </article>
+      }>{children}</PublicIntro>
     </>
   );
 }

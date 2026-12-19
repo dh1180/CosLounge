@@ -104,10 +104,10 @@ export default function EventsHubPage() {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
         <BoardHeading art="hall">
           <h1 className="text-2xl font-bold text-[var(--ink)] tracking-tight">
-            공식 행사 일정
+            코스프레 행사 일정
           </h1>
           <p className="text-sm text-[var(--sub)] mt-1">
-            행사별 일정과 모집 중인 팀을 확인하세요.
+            행사 이름을 누르면 장소와 팀코 모집글을 확인할 수 있어요.
           </p>
         </BoardHeading>
 
@@ -218,7 +218,7 @@ export default function EventsHubPage() {
                     </div>
 
                     <h2 className="text-lg sm:text-xl font-bold text-[var(--ink)]">
-                      {ev.title}
+                      <Link className="hover:underline" href={`/events/${encodeURIComponent(ev.id)}`}>{ev.title}</Link>
                     </h2>
 
                     <div className="tnum flex items-center gap-x-4 gap-y-1 flex-wrap text-[15px] text-[var(--sub)]">

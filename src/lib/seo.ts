@@ -1,6 +1,6 @@
 import { mascotImage } from "./mascots";
 import { upgradeAvatarUrl } from "./security";
-import { CosEvent, CosUser, PRO_CATEGORY_META, ProCategory, ROLE_LABEL_MAP, TeamPost } from "./types";
+import { CosUser, ProCategory, ROLE_LABEL_MAP, TeamPost } from "./types";
 
 export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || "https://coslounge.com"
@@ -10,9 +10,9 @@ export const SITE_NAME = "코스라운지 (CosLounge)";
 export const SITE_SHORT_NAME = "코스라운지";
 export const DEFAULT_SHARE_IMAGE = "/brand/coslounge-duo.jpg";
 export const DEFAULT_TITLE =
-  "코스라운지 (CosLounge) — 팀코 구인 · 메쿠사 · 사진사 · 가발 · 수주 · 코스친소";
+  "코스라운지 | 코스프레 행사 일정·팀코 모집·작업자 찾기";
 export const DEFAULT_DESCRIPTION =
-  "서울코믹월드·일러스타 페스·부산코믹월드·AGF 공식 행사 일정부터 캐릭터별 팀코 구인, 메쿠사·사진사·가발 세팅·의상 소품 수주 예약, 코스친소와 커뮤니티까지 한곳에서 연결하는 국내 코스프레 플랫폼.";
+  "코믹월드와 일러스타 페스 일정을 확인하고 작품별 팀코 모집글을 찾아보세요. 메쿠사, 사진사, 가발 세팅, 의상·소품 제작 의뢰와 코스친소까지 코스라운지에서 준비하세요.";
 
 export const DEFAULT_KEYWORDS = [
   "코스라운지",
@@ -52,7 +52,7 @@ export const PRO_SEO_META: Record<
   makeup: {
     title: "코스프레 메쿠사 (메이크업) 예약 · 구인",
     description:
-      "서코·일페·부코 현장 출장샵 및 스튜디오 코스프레 전문 메쿠사 포트폴리오, 남캐 쉐딩·여캐 아이돌·특수 분장 단가표 비교와 1:1 예약 문의.",
+      "코스프레 메이크업을 맡길 메쿠사를 찾아보세요. 행사장 출장, 샵 메이크업, 특수 분장 등 작업자의 의뢰 안내와 예약 방법을 확인할 수 있어요.",
     keywords: [
       "메쿠사",
       "코스 메쿠사",
@@ -68,7 +68,7 @@ export const PRO_SEO_META: Record<
   photo: {
     title: "코스프레 사진사 (진사) 예약 · 촬영 구인",
     description:
-      "행사 스냅, 자연광·호리존 스튜디오, 야외 로케이션 코스프레 전문 사진사(진사) 포트폴리오, 시간당 단가표 비교 및 팀코 전담 진사 구인.",
+      "코스프레 사진사와 보정 작업자를 찾아보세요. 행사 스냅, 스튜디오, 야외 촬영 등 분야별 의뢰 안내와 포트폴리오를 확인할 수 있어요.",
     keywords: [
       "코스프레 사진사",
       "진사 구인",
@@ -83,7 +83,7 @@ export const PRO_SEO_META: Record<
   wig: {
     title: "코스프레 가발 세팅 · 커팅 · 조형 의뢰",
     description:
-      "캐릭터 맞춤형 앞머리 커팅, 무중력 조형 세팅, 그라데이션 염색, 마네킹 안전 택배 및 행사장 현장 픽업 가발 세팅사 단가표 비교와 구인.",
+      "코스프레 가발 세팅과 커팅, 조형 작업자를 찾아보세요. 캐릭터에 맞는 작업 사례와 제작 기간, 배송 방법은 각 작업자의 안내에서 확인하세요.",
     keywords: [
       "가발 세팅",
       "코스프레 가발 세팅",
@@ -96,7 +96,7 @@ export const PRO_SEO_META: Record<
   craft: {
     title: "코스프레 의상 · 소품 · 무기 수주 제작",
     description:
-      "행사장 반입 규격 맞춤 분리형 무기, EVA 갑주, 3D 프린팅·LED 발광 소품 및 맞춤 코스프레 의상 수주 제작소 포트폴리오와 견적 문의.",
+      "코스프레 의상 맞춤 제작과 소품 수주를 분야별로 찾아보세요. 제작소별 작업 범위와 견적 문의 방법을 확인할 수 있어요.",
     keywords: [
       "코스프레 수주",
       "코스프레 소품 수주",
@@ -166,105 +166,27 @@ export function buildBreadcrumbJsonLd(
   };
 }
 
-export function buildEventsJsonLd(events: CosEvent[]) {
+export function buildTeamPostJsonLd(post: TeamPost) {
   return {
     "@context": "https://schema.org",
-    "@type": "ItemList",
-    name: "국내 코스프레 공식 행사 일정",
-    itemListElement: events.map((ev, index) => ({
-      "@type": "ListItem",
-      position: index + 1,
-      item: {
-        "@type": "Event",
-        name: ev.title,
-        startDate: ev.startDate,
-        endDate: ev.endDate,
-        eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-        eventStatus: "https://schema.org/EventScheduled",
-        image: [absoluteUrl("/api/og?type=events")],
-        location: {
-          "@type": "Place",
-          name: ev.venue,
-          address: {
-            "@type": "PostalAddress",
-            addressRegion: ev.region,
-            addressCountry: "KR",
-          },
-        },
-        organizer: {
-          "@type": "Organization",
-          name: ev.organizer,
-          url: ev.officialUrl,
-        },
-        description: `${ev.ticketInfo} · ${ev.cosplayGuide}`,
-        url: absoluteUrl(`/team?event=${ev.id}`),
-      },
-    })),
-  };
-}
-
-export function buildTeamPostJsonLd(post: TeamPost, linkedEvent?: CosEvent) {
-  const openChars = post.slots
-    .filter((s) => s.status === "open")
-    .map((s) => s.characterName);
-
-  return {
-    "@context": "https://schema.org",
-    "@type": "Event",
-    name: post.title,
-    startDate: post.targetDate,
-    endDate: post.targetDate,
-    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-    eventStatus: "https://schema.org/EventScheduled",
-    image: [
-      post.coverImage && !post.coverImage.startsWith("data:")
-        ? absoluteUrl(post.coverImage)
-        : absoluteUrl(`/api/og?type=team&id=${encodeURIComponent(post.id)}`),
-    ],
-    offers: {
-      "@type": "Offer",
-      price: "0",
-      priceCurrency: "KRW",
-      availability:
-        openChars.length > 0
-          ? "https://schema.org/InStock"
-          : "https://schema.org/SoldOut",
-      url: absoluteUrl(`/team/${post.id}`),
-    },
-    location: {
-      "@type": "Place",
-      name: linkedEvent?.venue || post.region,
-      address: {
-        "@type": "PostalAddress",
-        addressRegion: post.region,
-        addressCountry: "KR",
-      },
-    },
-    description: `${post.genre} 팀코 모집 (${
-      openChars.length > 0 ? `공석: ${openChars.join(", ")}` : "모집 마감"
-    }) — ${post.description}`,
-    url: absoluteUrl(`/team/${post.id}`),
+    "@type": "SocialMediaPosting",
+    headline: post.title,
+    about: post.genre,
+    description: post.description.slice(0, 160),
+    url: absoluteUrl(`/team/${encodeURIComponent(post.id)}`),
+    inLanguage: "ko-KR",
   };
 }
 
 export function buildProCategoryJsonLd(category: ProCategory) {
-  const meta = PRO_CATEGORY_META[category];
   const seo = PRO_SEO_META[category];
   return {
     "@context": "https://schema.org",
-    "@type": "Service",
-    serviceType: meta.label,
+    "@type": "CollectionPage",
     name: seo.title,
     description: seo.description,
-    areaServed: {
-      "@type": "Country",
-      name: "KR",
-    },
-    provider: {
-      "@type": "Organization",
-      name: SITE_NAME,
-      url: SITE_URL,
-    },
+    isPartOf: { "@id": `${SITE_URL}/#website` },
+    inLanguage: "ko-KR",
     url: absoluteUrl(`/pro/${category}`),
   };
 }
