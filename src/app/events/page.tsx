@@ -19,8 +19,19 @@ import {
   Ticket,
   Users,
 } from "lucide-react";
-import { eventListings } from "@/lib/event-listings";
+import { eventListings, eventRecruitment } from "@/lib/event-listings";
+import { findTeamLinks, teamEvents } from "@/lib/x-teams";
+import { xAccounts } from "@/lib/x-directory";
+import { directoryFor } from "@/lib/work-directory";
+import { PRO_CATEGORY_META } from "@/lib/types";
 import { useCosMeet } from "@/context/CosMeetContext";
+
+const fields = (["makeup", "photo", "wig", "craft"] as const).map(category => ({
+  category,
+  label: category === "craft" ? "의상·소품" : PRO_CATEGORY_META[category].shortLabel,
+  links: directoryFor(category, xAccounts),
+}));
+const directoryCount = new Set(fields.flatMap(field => field.links.map(link => link.url))).size;
 
 function computeDDayLabel(startDate: string, endDate: string): {
   label: string;
@@ -48,8 +59,16 @@ export default function EventsHubPage() {
     showToast,
   } = useCosMeet();
   const [expanded, setExpanded] = useState<string[]>([]);
+  const [workerEvent, setWorkerEvent] = useState<string | null>(null);
   const [regionFilter, setRegionFilter] = useState<string>("all");
 
+  const today = koreaDate();
+  const dates = teamEvents(events, today);
+  const links = findTeamLinks(dates, {
+    eventFilter: "all", purposeFilter: "all", searchQuery: "", onlyOpenSlots: false,
+  }, today, teamPosts.filter(post => post.visibility === "public").map(post => post.description));
+  const extraDates = dates.filter(date => !events.some(ev => ev.id === date.id) &&
+    links.some(link => link.eventId === date.id));
   const regions = Array.from(new Set(events.map((e) => e.region)));
   const filteredEvents = events.filter((e) =>
     regionFilter === "all" ? true : e.region === regionFilter
@@ -61,9 +80,17 @@ export default function EventsHubPage() {
     dateLabel: string
   ) => {
     // Shared text only describes listings visible without a membership.
-    const { teamCount, proCount } = eventListings(eventId, teamPosts, proProfiles, false, isBlocked);
+    const members = eventListings(eventId, teamPosts, proProfiles, false, isBlocked);
+    const { total, breakdown } = eventRecruitment(eventId, members, links);
     const shareUrl = `${window.location.origin}/events#${encodeURIComponent(eventId)}`;
-    const text = `[${shortName} (${dateLabel}) 코스프레 모아보기]\n• 현재 모집 중인 팀코: ${teamCount}팀\n• 해당 행사 예약 가능 작업자(메쿠·진사·가발·수주): ${proCount}명\n공석 확인 및 예약 바로가기 👉 ${shareUrl}\n#${shortName.replace(/\s+/g, "")} #코스프레_팀구 #메쿠사 #코스라운지`;
+    const text = [
+      `[${shortName} (${dateLabel}) 코스프레 모아보기]`,
+      total && `• 팀코 모집글 ${total}건 (${breakdown})`,
+      members.proCount && `• 행사 등록 작업자 ${members.proCount}명`,
+      `• 전체 외부 작업자 링크 ${directoryCount}건 (일정은 개별 확인)`,
+      `행사 안내 👉 ${shareUrl}`,
+      `#${shortName.replace(/\s+/g, "")} #코스프레_팀구 #메쿠사 #코스라운지`,
+    ].filter(Boolean).join("\n");
     try {
       await navigator.clipboard.writeText(text);
       showToast(`${shortName} X(트위터) 홍보 문구가 클립보드에 복사되었습니다.`);
@@ -138,11 +165,19 @@ export default function EventsHubPage() {
 
       {/* Clean Editorial Event List */}
       <div className="space-y-4">
+        {regionFilter === "all" && extraDates.map(date => (
+          <Link key={date.id} href={`/team?event=${encodeURIComponent(date.id)}`}
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--wash)] px-4 py-3 text-sm font-semibold">
+            <span>{date.shortName} · {date.dateLabel}</span>
+            <span className="text-[var(--accent)]">X 팀코 모집글 {links.filter(link => link.eventId === date.id).length}건 →</span>
+          </Link>
+        ))}
         {filteredEvents.length === 0 && <p className="py-8 text-center text-sm">현재 확인된 예정 행사가 없어요.</p>}
         {filteredEvents.map((ev) => {
           const dday = computeDDayLabel(ev.startDate, ev.endDate);
-          const { teamCount, openTeamSlots, proCount, category } =
-            eventListings(ev.id, teamPosts, proProfiles, isLoggedIn, isBlocked);
+          const members = eventListings(ev.id, teamPosts, proProfiles, isLoggedIn, isBlocked);
+          const recruitment = eventRecruitment(ev.id, members, links);
+          const showWorkers = workerEvent === ev.id;
           const dateLabel = ev.startDate.slice(0, 4) + "." + ev.dateLabel;
 
           return (
@@ -240,18 +275,16 @@ export default function EventsHubPage() {
 
               {/* Footer Actions */}
               <div className="event-footer pt-4 border-t border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="tnum flex items-center gap-3 text-[13px] font-semibold">
-                  <span className="text-[var(--ink)]">
-                    모집 팀코{" "}
-                    <strong className="text-[var(--accent)]">
-                      {teamCount}팀
-                    </strong>{" "}
-                    (공석 {openTeamSlots}자리)
-                  </span>
-                  <span className="text-[var(--line-strong)]">·</span>
-                  <span className="text-[var(--sub)]">
-                    작업자 {proCount}명
-                  </span>
+                <div className="tnum space-y-1 text-[13px] font-semibold">
+                  <Link href={recruitment.href} className="hover:underline">
+                    {recruitment.total ? <>팀코 모집글 <strong className="text-[var(--accent)]">{recruitment.total}건</strong>
+                      <span className="text-[var(--sub)]"> ({recruitment.breakdown})</span></> : "아직 팀코 모집글이 없어요"}
+                  </Link>
+                  <div className="text-[var(--sub)]">
+                    {members.proCount > 0 && <Link className="text-[var(--accent)] hover:underline"
+                      href={`/pro/${members.category}?event=${encodeURIComponent(ev.id)}`}>행사 등록 작업자 {members.proCount}명 · </Link>}
+                    전체 외부 작업자 링크 {directoryCount}건
+                  </div>
                 </div>
 
                 <div className="event-buttons flex items-center gap-2 flex-wrap">
@@ -274,19 +307,32 @@ export default function EventsHubPage() {
                     <Copy className="w-3.5 h-3.5" />
                     X 문구 복사
                   </button>
-                  <Link
-                    href={`/pro/${category}?event=${encodeURIComponent(ev.id)}`}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--line-strong)] hover:bg-[var(--quiet)] text-xs font-semibold text-[var(--ink)] transition-colors"
+                  <button type="button" aria-expanded={showWorkers} aria-controls={`workers-${ev.id}`}
+                    onClick={() => setWorkerEvent(showWorkers ? null : ev.id)}
+                    className="worker-toggle inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--line-strong)] hover:bg-[var(--quiet)] text-xs font-semibold text-[var(--ink)] transition-colors"
                   >
-                    작업자 보기
-                  </Link>
+                    {showWorkers ? "작업자 닫기" : "작업자 보기"}
+                  </button>
                   <Link
-                    href={`/team?event=${encodeURIComponent(ev.id)}&open=1`}
+                    href={recruitment.href}
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-xs font-semibold transition-colors"
                   >
                     <Users className="w-3.5 h-3.5" />
                     팀코 보기
                   </Link>
+                </div>
+              </div>
+              <div id={`workers-${ev.id}`} hidden={!showWorkers} className="rounded-xl bg-[var(--wash)] p-4 text-sm">
+                {members.proCount > 0 && <Link className="mb-3 block font-bold text-[var(--accent)]"
+                  href={`/pro/${members.category}?event=${encodeURIComponent(ev.id)}`}>{ev.shortName} 등록 작업자 {members.proCount}명 보기 →</Link>}
+                <p className="mb-3 text-[var(--sub)]">외부 작업자는 행사와 관계없이 모아둔 목록이에요. 예약 가능 여부는 각 링크에서 확인해 주세요.</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {fields.map(({ category, label, links }) => (
+                    <Link key={category} href={`/pro/${category}#x-directory`}
+                      className="rounded-lg border border-[var(--line)] bg-[var(--surface)] px-1 py-3 text-center font-semibold hover:border-[var(--accent)]">
+                      {label} <span className="text-[var(--accent)]">{links.length}건</span>
+                    </Link>
+                  ))}
                 </div>
               </div>
             </article>
