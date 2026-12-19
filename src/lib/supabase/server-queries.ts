@@ -1,12 +1,12 @@
-import { INITIAL_TEAM_POSTS, INITIAL_USERS } from "@/lib/mock-data";
+import { cache } from "react";
 import { koreaDate } from "@/lib/events-data";
 import { upgradeAvatarUrl } from "@/lib/security";
 import { createPublicSupabaseClient } from "@/lib/supabase/server";
 import type { CosUser, ActivityRole, TeamPost, VisibilityMode } from "@/lib/types";
 
-export async function getPublicTeamPostForSeo(
+export const getPublicTeamPostForSeo = cache(async (
   id: string
-): Promise<TeamPost | null> {
+): Promise<TeamPost | null> => {
   const supabase = createPublicSupabaseClient();
   if (supabase) {
     const { data } = await supabase
@@ -49,20 +49,21 @@ export async function getPublicTeamPostForSeo(
     };
   }
 
-  return INITIAL_TEAM_POSTS.find((item) => item.id === id && item.targetDate >= koreaDate()) ?? null;
-}
+  return null;
+});
 
-export async function getPublicUserForSeo(
+export const getPublicUserForSeo = cache(async (
   rawHandle: string
-): Promise<CosUser | null> {
-  const cleanHandle = decodeURIComponent(rawHandle).replace(/^@/, "");
+): Promise<CosUser | null> => {
+  const cleanHandle = rawHandle.replace(/^@/, "");
   const supabase = createPublicSupabaseClient();
 
   if (supabase) {
     const { data } = await supabase
       .from("users")
       .select("*")
-      .ilike("handle", cleanHandle)
+      .eq("onboarding_completed", true)
+      .ilike("handle", cleanHandle.replace(/[\\%_]/g, "\\$&"))
       .maybeSingle();
 
     if (!data) return null;
@@ -97,16 +98,12 @@ export async function getPublicUserForSeo(
     };
   }
 
-  return (
-    INITIAL_USERS.find(
-      (item) => item.handle.toLowerCase() === cleanHandle.toLowerCase()
-    ) ?? null
-  );
-}
+  return null;
+});
 
 export interface SitemapDynamicEntry {
   id: string;
-  lastModified: Date;
+  lastModified?: Date;
 }
 
 export async function listPublicSitemapEntries(): Promise<{
@@ -132,29 +129,19 @@ export async function listPublicSitemapEntries(): Promise<{
         .limit(500),
     ]);
 
-    if (!teamsRes.error && !usersRes.error) {
-      return {
-        teams: (teamsRes.data ?? []).map((item) => ({
-          id: item.id,
-          lastModified: new Date(item.updated_at || item.created_at),
-        })),
-        profiles: (usersRes.data ?? []).map((item) => ({
-          id: item.handle,
-          lastModified: new Date(item.updated_at || item.bumped_at),
-        })),
-      };
-    }
-
-    return { teams: [], profiles: [] };
+    return {
+      teams: (teamsRes.data ?? []).map(item => ({
+        id: item.id, lastModified: timestamp(item.updated_at || item.created_at),
+      })),
+      profiles: (usersRes.data ?? []).map(item => ({
+        id: item.handle, lastModified: timestamp(item.updated_at || item.bumped_at),
+      })),
+    };
   }
 
-  const now = new Date();
-  return {
-    teams: INITIAL_TEAM_POSTS.filter((p) => p.visibility === "public" && p.targetDate >= koreaDate(now)).map(
-      (p) => ({ id: p.id, lastModified: now })
-    ),
-    profiles: INITIAL_USERS.filter((u) => u.visibility === "public").map(
-      (u) => ({ id: u.handle, lastModified: now })
-    ),
-  };
+  return { teams: [], profiles: [] };
+}
+
+function timestamp(value?: string | null) {
+  if (value && Number.isFinite(Date.parse(value))) return new Date(value);
 }

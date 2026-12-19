@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import { PublicIntro } from "@/components/PublicIntro";
 import { JsonLd } from "@/components/JsonLd";
-import { EXTENDED_OFFICIAL_EVENTS } from "@/lib/events-data";
 import { buildBreadcrumbJsonLd, buildTeamPostJsonLd } from "@/lib/seo";
 import { getPublicTeamPostForSeo } from "@/lib/supabase/server-queries";
 
@@ -106,13 +106,9 @@ export default async function TeamDetailLayout({
     return <>{children}</>;
   }
 
-  const linkedEvent = EXTENDED_OFFICIAL_EVENTS.find(
-    (ev) => ev.id === post.eventId
-  );
-
   return (
     <>
-      <JsonLd data={buildTeamPostJsonLd(post, linkedEvent)} />
+      <JsonLd data={buildTeamPostJsonLd(post)} />
       <JsonLd
         data={buildBreadcrumbJsonLd([
           { name: "홈", path: "/" },
@@ -120,7 +116,14 @@ export default async function TeamDetailLayout({
           { name: post.title, path: `/team/${post.id}` },
         ])}
       />
-      {children}
+      <PublicIntro preview={
+        <article className="cm-panel space-y-3 p-6">
+          <p className="text-sm text-[var(--sub)]">{post.genre} · {post.targetDate} · {post.region}</p>
+          <h1 className="page-heading">{post.title}</h1>
+          <p className="whitespace-pre-line break-words">{post.description}</p>
+          <p>모집 배역 · {post.slots.filter(slot => slot.status === "open").map(slot => slot.characterName).join(", ") || "공석 없음"}</p>
+        </article>
+      }>{children}</PublicIntro>
     </>
   );
 }

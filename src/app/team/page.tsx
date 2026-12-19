@@ -173,10 +173,10 @@ function TeamBoardInner() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
         <BoardHeading art="team">
           <h1 className="text-2xl font-bold text-[var(--ink)] tracking-tight">
-            팀코 모집
+            팀코 모집<span className="sr-only"> · 코스프레 팀원과 대타 구인</span>
           </h1>
           <p className="text-sm text-[var(--sub)] mt-1">
-            함께할 팀을 찾고 빈자리에 지원해 보세요.
+            행사와 작품별로 팀원 모집과 대타 구인 글을 찾아보세요.
           </p>
         </BoardHeading>
 

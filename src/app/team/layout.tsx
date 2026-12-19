@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { JsonLd } from "@/components/JsonLd";
 import { buildBreadcrumbJsonLd, SITE_NAME } from "@/lib/seo";
 
@@ -8,7 +9,7 @@ export const metadata: Metadata = {
     template: `%s | ${SITE_NAME}`,
   },
   description:
-    "원신, 붕괴: 스타레일, 명조, 블루 아카이브, 주술회전, 프로세카 등 작품·행사·캐릭터 공석별 코스프레 팀코 구인과 전담 사진사 모집 보드.",
+    "코믹월드와 일러스타 페스 등 행사별 팀코 모집과 대타 구인 글을 찾아보세요. 작품과 캐릭터로 검색하고 회원 모집글의 공석이나 X 원문을 확인할 수 있어요.",
   keywords: [
     "팀코 구인",
     "팀코스프레",
@@ -45,11 +46,13 @@ export const metadata: Metadata = {
   },
 };
 
-export default function TeamLayout({
+export default async function TeamLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // Render useSearchParams and the public board in the first HTML response.
+  await connection();
   return (
     <>
       <JsonLd
