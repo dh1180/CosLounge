@@ -116,7 +116,7 @@ export const publicListings: readonly Listing[] = [
     url: "https://m.bunjang.co.kr/products/447863507" },
   { name: "오레오코스프레샵", source: "번개장터", category: "craft", service: "캐릭터 뿔 소품 주문 제작",
     url: "https://m.bunjang.co.kr/products/447268610" },
-  { name: "로클로젯", source: "공식 사이트", category: "craft", service: "코스프레 의상·소품 제작",
+  { name: "로클로젯", source: "공식 사이트", category: "craft", service: "기업 의뢰 전용 · 코스프레 의상·소품 제작",
     url: "https://rocloset.com/" },
   { name: "NNNN COMPANY", source: "공식 사이트", category: "craft", service: "코스프레 의상 제작·유료 견적",
     url: "https://nnnn.company/goods/view?no=45" },
