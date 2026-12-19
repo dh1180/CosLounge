@@ -1,10 +1,26 @@
-import type { CosEvent } from "./types";
+import type { CosEvent, TeamPost } from "./types";
 
 export const comicUrl = "https://comicw.net/booth";
 export const illustarUrl = "https://illustar.net/notice/Wb5O42ne";
 
 export function koreaDate(now = new Date()) {
   return new Date(now.getTime() + 9 * 3600000).toISOString().slice(0, 10);
+}
+
+export function untilKoreaMidnight(now: Date) {
+  const start = Date.parse(koreaDate(now) + "T00:00:00+09:00");
+  return start + 86400000 - now.getTime();
+}
+
+// Member posts use the selected shooting day, even for a multi-day event.
+// Keep both groups in storage so changing the date is reversible.
+export function splitTeamPosts(posts: TeamPost[], today: string) {
+  const active: TeamPost[] = [];
+  const ended: TeamPost[] = [];
+  for (const post of posts) {
+    (post.targetDate < today ? ended : active).push(post);
+  }
+  return { active, ended };
 }
 
 function label(date: string) {

@@ -41,6 +41,7 @@ export default function TeamDetailPage({
     isLoggedIn,
     currentUser,
     teamPosts,
+    endedTeamPosts,
     events,
     getUserByHandle,
     cycleSlotStatus,
@@ -55,7 +56,8 @@ export default function TeamDetailPage({
   const [assigningSlotId, setAssigningSlotId] = useState<string | null>(null);
   const [assignHandleInput, setAssignHandleInput] = useState("");
 
-  const post = teamPosts.find((p) => p.id === id);
+  const active = teamPosts.find((p) => p.id === id);
+  const post = active ?? endedTeamPosts.find((p) => p.id === id);
 
   if (!post && isHydrating) {
     return (
@@ -140,6 +142,13 @@ export default function TeamDetailPage({
 
       {isLocked ? (
         <MembersOnlyLockCard label="작성자가 로그인 회원 전용으로 설정한 팀코 모집글입니다" />
+      ) : !active ? (
+        <div className="cm-panel p-8 text-center">
+          <h1 className="font-bold">일정이 끝난 팀코예요.</h1>
+          <p className="mt-2 text-sm text-[var(--sub)]">{post.targetDate} · {post.title}</p>
+          {canManage && <p className="mt-2 text-sm">일정을 오늘 이후로 수정하면 모집 목록에 다시 표시돼요.</p>}
+          <Link href="/team" className="mt-4 inline-block font-semibold text-[var(--accent)]">다른 팀코 보기</Link>
+        </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left 8 Cols: Description + Structured Slot List */}
@@ -404,7 +413,7 @@ export default function TeamDetailPage({
         </div>
       )}
 
-      {shareOpen && (
+      {active && shareOpen && (
         <ShareCardModal
           post={post}
           event={linkedEvent}
