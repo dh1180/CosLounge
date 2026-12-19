@@ -79,7 +79,8 @@ function TeamBoardInner() {
   const [createOpen, setCreateOpen] = useState<boolean>(false);
   const [title, setTitle] = useState("");
   const [genre, setGenre] = useState("");
-  const { eventId, event, selectEvent, date: targetDate, setDate: setTargetDate, region, setRegion } = useEventFields(events);
+  const today = koreaDate();
+  const { eventId, event, selectEvent, date: targetDate, setDate: setTargetDate, region, setRegion } = useEventFields(events, today);
   const [purpose, setPurpose] = useState<"event" | "studio" | "outdoor">("event");
   const [ageLimit, setAgeLimit] = useState<"all" | "adult_only">("all");
   const [visibility, setVisibility] = useState<VisibilityMode>("public");
@@ -116,7 +117,6 @@ function TeamBoardInner() {
     return true;
   });
 
-  const today = koreaDate();
   const filterEvents = teamEvents(events, today);
   const external = findTeamLinks(
     filterEvents, { eventFilter, purposeFilter, searchQuery, onlyOpenSlots }, today,
@@ -400,11 +400,12 @@ function TeamBoardInner() {
                     날짜
                   </label>
                   <input
-                    type="date" required min={event?.startDate} max={event?.endDate}
+                    type="date" required min={event && event.startDate > today ? event.startDate : today} max={event?.endDate}
                     value={targetDate}
                     onChange={(e) => setTargetDate(e.target.value)}
                     className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2.5 text-sm"
                   />
+                  <p className="mt-1 text-xs text-[var(--sub)]">선택한 날짜가 지나면 모집 목록에서 자동으로 숨겨져요.</p>
                 </div>
                 <div>
                   <label className="block text-sm font-semibold mb-1.5">

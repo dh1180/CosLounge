@@ -19,7 +19,7 @@ type Entry = {
 };
 
 export default function SavedPage() {
-  const { saved, teamPosts, proProfiles, communityPosts, events, getUserByHandle,
+  const { saved, teamPosts, endedTeamPosts, proProfiles, communityPosts, events, getUserByHandle,
     backendMode, isHydrating, isLoggedIn, isBlocked, setLoginModalOpen } = useCosMeet();
   const [tab, setTab] = useState<Kind>("all");
   const account = backendMode === "supabase";
@@ -38,7 +38,8 @@ export default function SavedPage() {
   }
   const hidden = new Set<string>();
   const entries = new Map<string, Entry>();
-  for (const team of teamPosts) {
+  const endedIds = new Set(endedTeamPosts.map(team => team.id));
+  for (const team of [...teamPosts, ...endedTeamPosts]) {
     if (isBlocked(team.authorHandle)) {
       hidden.add("team:" + team.id);
       continue;
@@ -47,7 +48,7 @@ export default function SavedPage() {
     const count = team.slots.filter(s => s.status === "open").length;
     entries.set("team:" + team.id, {
       title: team.title,
-      info: [team.targetDate, team.region, count ? "공석 " + count + "명" : "모집 마감"].join(" · "),
+      info: [team.targetDate, team.region, endedIds.has(team.id) ? "일정 종료" : count ? "공석 " + count + "명" : "모집 마감"].join(" · "),
       href: "/team/" + team.id,
     });
   }

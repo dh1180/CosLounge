@@ -1,4 +1,5 @@
 import { INITIAL_TEAM_POSTS, INITIAL_USERS } from "@/lib/mock-data";
+import { koreaDate } from "@/lib/events-data";
 import { upgradeAvatarUrl } from "@/lib/security";
 import { createPublicSupabaseClient } from "@/lib/supabase/server";
 import type { CosUser, ActivityRole, TeamPost, VisibilityMode } from "@/lib/types";
@@ -11,6 +12,7 @@ export async function getPublicTeamPostForSeo(
     const { data } = await supabase
       .from("team_posts")
       .select("*, team_slots(*)")
+      .gte("target_date", koreaDate())
       .eq("id", id)
       .maybeSingle();
 
@@ -47,7 +49,7 @@ export async function getPublicTeamPostForSeo(
     };
   }
 
-  return INITIAL_TEAM_POSTS.find((item) => item.id === id) ?? null;
+  return INITIAL_TEAM_POSTS.find((item) => item.id === id && item.targetDate >= koreaDate()) ?? null;
 }
 
 export async function getPublicUserForSeo(
@@ -117,6 +119,7 @@ export async function listPublicSitemapEntries(): Promise<{
       supabase
         .from("team_posts")
         .select("id, updated_at, created_at")
+        .gte("target_date", koreaDate())
         .eq("visibility", "public")
         .order("updated_at", { ascending: false })
         .limit(500),
@@ -147,7 +150,7 @@ export async function listPublicSitemapEntries(): Promise<{
 
   const now = new Date();
   return {
-    teams: INITIAL_TEAM_POSTS.filter((p) => p.visibility === "public").map(
+    teams: INITIAL_TEAM_POSTS.filter((p) => p.visibility === "public" && p.targetDate >= koreaDate(now)).map(
       (p) => ({ id: p.id, lastModified: now })
     ),
     profiles: INITIAL_USERS.filter((u) => u.visibility === "public").map(

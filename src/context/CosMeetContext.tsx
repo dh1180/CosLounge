@@ -1,7 +1,7 @@
 "use client";
 
 import { mascotImage } from "@/lib/mascots";
-import { upcoming, koreaDate } from "@/lib/events-data";
+import { upcoming, koreaDate, splitTeamPosts, untilKoreaMidnight } from "@/lib/events-data";
 import { useBrowserState } from "./useBrowserState";
 import { persistBlock, persistSavedItem } from "@/lib/supabase/preferences";
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
@@ -83,6 +83,7 @@ interface CosMeetContextValue {
   syncOfficialEvents: (silent?: boolean) => Promise<void>;
   users: CosUser[];
   teamPosts: TeamPost[];
+  endedTeamPosts: TeamPost[];
   proProfiles: ProProfile[];
   clientRequests: ClientRequest[];
   communityPosts: CommunityPost[];
@@ -600,19 +601,37 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
         // Keep the last verified schedule on network failure.
       });
     void refresh();
-    const timer = window.setInterval(() => {
-      if (today === koreaDate()) return;
-      today = koreaDate();
-      setEvents(current => current.filter(event => event.endDate >= today));
-      void refresh();
-    }, 60_000);
+    let timer: number;
+    const checkDay = () => {
+      window.clearTimeout(timer);
+      const now = new Date();
+      const nextDay = koreaDate(now);
+      if (today !== nextDay) {
+        today = nextDay;
+        // Invalidate the lists immediately, even if the schedule fetch fails.
+        setEvents(current => current.filter(event => event.endDate >= nextDay));
+        setApplicationTarget(target =>
+          target?.contextType === "team" && target.schedule && target.schedule < nextDay ? null : target
+        );
+        void refresh();
+      }
+      timer = window.setTimeout(checkDay, untilKoreaMidnight(now));
+    };
+    checkDay();
+    document.addEventListener("visibilitychange", checkDay);
+    window.addEventListener("pageshow", checkDay);
+    window.addEventListener("focus", checkDay);
     return () => {
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", checkDay);
+      window.removeEventListener("pageshow", checkDay);
+      window.removeEventListener("focus", checkDay);
       cancelled = true;
     };
   }, []);
 
   const isLoggedIn = isLiveBackend ? Boolean(authUserId) : demoLoggedIn;
+  const { active, ended } = splitTeamPosts(teamPosts, koreaDate());
 
   const currentUser = isLoggedIn
     ? isLiveBackend
@@ -2485,6 +2504,11 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
 
   const submitApplication = (formSummary: string) => {
     if (!applicationTarget || !currentUser) return "";
+    if (applicationTarget.contextType === "team" && applicationTarget.schedule && applicationTarget.schedule < koreaDate()) {
+      closeApplicationModal();
+      showToast("일정이 끝난 팀코예요.");
+      return "";
+    }
     const existing = chatRooms.find(
       (r) =>
         r.partnerHandle === applicationTarget.partnerHandle &&
@@ -2773,7 +2797,8 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
         eventsSyncedAt,
         syncOfficialEvents,
         users,
-        teamPosts,
+        teamPosts: active,
+        endedTeamPosts: ended,
         proProfiles,
         clientRequests,
         communityPosts,

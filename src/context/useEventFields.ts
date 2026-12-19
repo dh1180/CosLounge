@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { CosEvent } from "@/lib/types";
 
-export function useEventFields(events: CosEvent[]) {
+export function useEventFields(events: CosEvent[], earliest = "") {
   const [eventId, setEventId] = useState("none");
   const [date, setDate] = useState("");
   const [region, setRegion] = useState("");
@@ -11,7 +11,7 @@ export function useEventFields(events: CosEvent[]) {
     const next = events.find(item => item.id === id);
     if (next === event) return;
     setEventId(next?.id ?? "none");
-    setDate(next?.startDate ?? "");
+    setDate(next ? (next.startDate < earliest ? earliest : next.startDate) : "");
     setRegion(next?.venue ?? "");
   }
 

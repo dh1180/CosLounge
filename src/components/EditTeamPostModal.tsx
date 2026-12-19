@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Plus, Save, Trash2, X } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
+import { koreaDate } from "@/lib/events-data";
 import {
   SlotRoleType,
   SlotStatus,
@@ -22,7 +23,9 @@ export function EditTeamPostModal({
 
   const [title, setTitle] = useState(post.title);
   const [genre, setGenre] = useState(post.genre);
-  const [eventId, setEventId] = useState(post.eventId ?? "none");
+  const today = koreaDate();
+  const [eventId, setEventId] = useState(events.find(ev => ev.id === post.eventId)?.id ?? "none");
+  const selectedEvent = events.find(ev => ev.id === eventId);
   const [purpose, setPurpose] = useState<"event" | "studio" | "outdoor">(
     post.purpose
   );
@@ -131,7 +134,7 @@ export function EditTeamPostModal({
                   const found = events.find((ev) => ev.id === id);
                   if (found) {
                     setPurpose("event");
-                    setTargetDate(found.startDate);
+                    setTargetDate(found.startDate < today ? today : found.startDate);
                     setRegion(found.venue);
                   }
                 }}
@@ -184,6 +187,8 @@ export function EditTeamPostModal({
               <input
                 type="date"
                 required
+                min={selectedEvent && selectedEvent.startDate > today ? selectedEvent.startDate : today}
+                max={selectedEvent?.endDate}
                 value={targetDate}
                 onChange={(e) => setTargetDate(e.target.value)}
                 className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 py-2 text-sm"

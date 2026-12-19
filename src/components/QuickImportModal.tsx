@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
+import { koreaDate } from "@/lib/events-data";
 import {
   ParsedPromoDraft,
   ParsedTeamDraft,
@@ -265,6 +266,8 @@ export function QuickImportModal({
                 </label>
                 <input
                   type="date"
+                  required
+                  min={koreaDate()}
                   value={teamDraft.targetDate}
                   onChange={(e) =>
                     setTeamDraft({ ...teamDraft, targetDate: e.target.value })
