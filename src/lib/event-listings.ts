@@ -1,5 +1,19 @@
 import type { ProProfile, TeamPost } from "./types";
 
+// Count announcements separately from confirmed member vacancies.
+export function eventRecruitment(id: string, members: ReturnType<typeof eventListings>, links: readonly { eventId: string }[]) {
+  const external = links.filter(link => link.eventId === id).length;
+  const total = members.teamCount + external;
+  const breakdown = [
+    members.teamCount && `회원 ${members.teamCount}팀 공석 ${members.openTeamSlots}자리`,
+    external && `X ${external}건`,
+  ].filter(Boolean).join(" · ");
+  return {
+    total, breakdown,
+    href: `/team?event=${encodeURIComponent(id)}${external ? "" : "&open=1"}`,
+  };
+}
+
 export function eventListings(
   id: string,
   teams: TeamPost[],
