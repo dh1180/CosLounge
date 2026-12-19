@@ -37,7 +37,7 @@ import {
   UserInlineCard,
 } from "@/components/UserBadges";
 import { EditProProfileModal } from "@/components/EditProProfileModal";
-import { XDirectory } from "@/components/XDirectory";
+import { WorkDirectory } from "@/components/XDirectory";
 
 const ALL_PRO_KEYS: { key: ProCategory; icon: React.ReactNode }[] = [
   { key: "makeup", icon: <Sparkles className="w-4 h-4" /> },
@@ -253,7 +253,7 @@ function ProCategoryInner({ category }: { category: string }) {
               <h2 className="font-bold">코스라운지 작업자 ({categoryPros.length})</h2>
               {eventFilter === "all" && (
                 <a href="#x-directory" className="text-sm font-semibold text-[var(--accent)]">
-                  X 작업자 보기 ↓
+                  외부 작업자 보기 ↓
                 </a>
               )}
             </div>
@@ -432,11 +432,11 @@ function ProCategoryInner({ category }: { category: string }) {
               );
             })}
           {eventFilter === "all" ? (
-            <XDirectory key={validCategory} category={validCategory} />
+            <WorkDirectory key={validCategory} category={validCategory} />
           ) : (
             <button type="button" onClick={() => setEventFilter("all")}
               className="w-full rounded-xl bg-[var(--wash)] p-3 text-sm font-semibold text-[var(--accent)]">
-              행사 필터 해제하고 X 작업자도 보기
+              행사 필터 해제하고 외부 작업자도 보기
             </button>
           )}
         </div>

@@ -68,16 +68,3 @@ export const xSearchTerms: Record<ProCategory, string> = {
   wig: "(가발세팅 OR 가발셋팅) (커미션 OR 예약 OR 문의) -filter:retweets",
   craft: "코스프레 (의상 OR 소품) (수주 OR 제작문의 OR 수주샵) -filter:retweets",
 };
-
-function normalize(value: string) {
-  return value.normalize("NFKC").toLowerCase().replace(/\s/g, "");
-}
-
-export function findXAccounts(category: ProCategory, query = "", specialty = "") {
-  const term = normalize(query).replace(/^@/, "");
-  return xAccounts.filter(({ name, handle, work }) => {
-    const service = work[category];
-    if (!service || !service.includes(specialty)) return false;
-    return [name, handle, service].some((field) => normalize(field).includes(term));
-  });
-}

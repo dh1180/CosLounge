@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findXAccounts, xAccounts, xSearchTerms } from "../src/lib/x-directory.ts";
+import { directoryFor, filterListings, publicListings, specialties } from "../src/lib/work-directory.ts";
+import { xAccounts, xSearchTerms } from "../src/lib/x-directory.ts";
+
+function findXAccounts(category, query, specialty) {
+  return filterListings(directoryFor(category, xAccounts), query, specialty, "X");
+}
 
 test("public links use unique X handles and supported categories", () => {
   const handles = new Set();
@@ -23,7 +28,7 @@ test("search matches name, handle and specialty only in the active category", ()
   assert.equal(findXAccounts("makeup", "가발").length, 0);
   for (const category of Object.keys(xSearchTerms)) {
     const results = findXAccounts(category);
-    assert.ok(results.length && results.every(({ work }) => work[category]));
+    assert.ok(results.length && results.every((item) => item.category === category && item.source === "X"));
   }
 });
 
@@ -33,4 +38,35 @@ test("craft filters combine with search and include mixed workshops", () => {
   for (const filter of ["의상", "소품"]) {
     assert.equal(findXAccounts("craft", "다락", filter)[0].handle, "Daraklab_shop");
   }
+});
+
+test("all links are distinct, HTTPS and routed to their listed platform", () => {
+  const domains = {
+    "숨고": ["soomgo.com"], "번개장터": ["m.bunjang.co.kr"], "크레페": ["crepe.cm"],
+    "크몽": ["kmong.com"], "잡고": ["www.jobgo.ac"], "포스타입": ["www.postype.com"],
+    "모카": ["moca.photo"], "Cosly": ["cosly.link"], "Gangnam Finds": ["gangnamfinds.com"],
+    "공식 사이트": ["kasha-connection.com", "nnnn.company", "rocloset.com"],
+  };
+  const urls = new Set();
+  for (const item of publicListings) {
+    const url = new URL(item.url);
+    assert.equal(url.protocol, "https:");
+    assert.ok(domains[item.source].includes(url.hostname), item.url);
+    assert.ok(!urls.has(url.href));
+    urls.add(url.href);
+    assert.ok(item.name.trim() && item.service.trim() && Object.hasOwn(xSearchTerms, item.category));
+    const filters = specialties[item.category];
+    if (filters) assert.ok(filters.some((part) => item.service.includes(part)));
+  }
+});
+
+test("platform, work type, and query filters intersect without mixing X accounts", () => {
+  const photos = directoryFor("photo", xAccounts);
+  assert.equal(filterListings(photos, "토라", "보정", "크레페").length, 1);
+  assert.equal(filterListings(photos, "토라", "촬영", "크레페").length, 0);
+  assert.equal(filterListings(photos, "토라", "", "X").length, 0);
+  assert.equal(filterListings(photos, "모글", "촬영", "모카")[0].name, "모글");
+  assert.equal(filterListings(directoryFor("craft", xAccounts), "심파티", "의상", "숨고").length, 1);
+  assert.equal(filterListings(directoryFor("wig", xAccounts), "먀낭", "", "번개장터").length, 1);
+  assert.equal(filterListings(directoryFor("makeup", xAccounts), "특수분장", "", "크몽")[0].name, "BLURSH");
 });
