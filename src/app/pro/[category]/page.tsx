@@ -37,6 +37,7 @@ import {
   UserInlineCard,
 } from "@/components/UserBadges";
 import { EditProProfileModal } from "@/components/EditProProfileModal";
+import { XDirectory } from "@/components/XDirectory";
 
 const ALL_PRO_KEYS: { key: ProCategory; icon: React.ReactNode }[] = [
   { key: "makeup", icon: <Sparkles className="w-4 h-4" /> },
@@ -178,7 +179,7 @@ function ProCategoryInner({ category }: { category: string }) {
                 : "text-[var(--sub)] hover:text-[var(--ink)]"
             }`}
           >
-            작업자 프로필 ({categoryPros.length})
+            작업자 찾기
           </button>
           <button
             type="button"
@@ -247,12 +248,22 @@ function ProCategoryInner({ category }: { category: string }) {
       {/* SUB-TAB 1: Crepe + Artmug Split Editorial Portfolio Catalog */}
       {subTab === "catalog" && (
         <div className="space-y-5">
-          {categoryPros.length === 0 ? (
-            <div className="cm-panel p-12 text-center text-sm text-[var(--sub)]">
-              선택한 행사 일정에 예약 가능한 {meta.shortLabel} 프로필이 없습니다.
+          {categoryPros.length > 0 && (
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-bold">코스라운지 작업자 ({categoryPros.length})</h2>
+              {eventFilter === "all" && (
+                <a href="#x-directory" className="text-sm font-semibold text-[var(--accent)]">
+                  X 작업자 보기 ↓
+                </a>
+              )}
             </div>
-          ) : (
-            categoryPros.map((pro) => {
+          )}
+          {categoryPros.length === 0 && eventFilter !== "all" && (
+            <div className="cm-panel p-6 text-center text-sm text-[var(--sub)]">
+              선택한 행사 일정에 등록된 {meta.shortLabel} 프로필이 없습니다.
+            </div>
+          )}
+          {categoryPros.map((pro) => {
               const owner = getUserByHandle(pro.userHandle);
               const isLocked = pro.visibility === "members_only" && !isLoggedIn;
 
@@ -419,7 +430,14 @@ function ProCategoryInner({ category }: { category: string }) {
                   </div>
                 </article>
               );
-            })
+            })}
+          {eventFilter === "all" ? (
+            <XDirectory key={validCategory} category={validCategory} />
+          ) : (
+            <button type="button" onClick={() => setEventFilter("all")}
+              className="w-full rounded-xl bg-[var(--wash)] p-3 text-sm font-semibold text-[var(--accent)]">
+              행사 필터 해제하고 X 작업자도 보기
+            </button>
           )}
         </div>
       )}
