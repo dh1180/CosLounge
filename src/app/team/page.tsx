@@ -3,7 +3,10 @@
 import { BoardHeading } from "@/components/BoardHeading";
 import React, { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ClipboardPaste, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowUpRight, ClipboardPaste, Plus, Search, Trash2, X } from "lucide-react";
+import { koreaDate } from "@/lib/events-data";
+import { findTeamLinks } from "@/lib/x-teams";
+import { getContactEmail } from "@/lib/env";
 import { useEventFields } from "@/context/useEventFields";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { useTeamView } from "@/components/TeamView";
@@ -112,6 +115,11 @@ function TeamBoardInner() {
     }
     return true;
   });
+
+  const external = findTeamLinks(
+    events, { eventFilter, purposeFilter, searchQuery, onlyOpenSlots }, koreaDate(),
+    teamPosts.filter((post) => post.visibility === "public").map((post) => post.description)
+  );
 
   const handleOpenCreate = () => {
     if (!isLoggedIn) {
@@ -237,7 +245,7 @@ function TeamBoardInner() {
 
         <div className="flex items-center justify-between flex-wrap gap-2 text-[13px]">
           <span className="text-[var(--sub)]">
-            총 <strong className="tnum text-[var(--ink)]">{filteredPosts.length}</strong>건
+            총 <strong className="tnum text-[var(--ink)]">{filteredPosts.length + external.length}</strong>건
           </span>
 
           <label className="inline-flex items-center gap-2 font-medium text-[var(--ink)] cursor-pointer">
@@ -253,7 +261,10 @@ function TeamBoardInner() {
         </div>
       </div>
 
-      {!filteredPosts.length && (
+      {onlyOpenSlots && (
+        <p className="text-xs text-[var(--sub)]">모집 중만 보기에서는 빈자리가 확인된 코스라운지 글만 보여요.</p>
+      )}
+      {!filteredPosts.length && !external.length && (
         <div className="empty-results">
           <p>조건에 맞는 팀이 없어요.</p>
           <button onClick={() => {
@@ -264,11 +275,50 @@ function TeamBoardInner() {
           }}>조건 초기화</button>
         </div>
       )}
-      <div className={view.list ? "team-list" : "discovery-grid"}>
+      {filteredPosts.length > 0 && <div className={view.list ? "team-list" : "discovery-grid"}>
         {filteredPosts.map((post) => (
           <TeamCard key={post.id} post={post} />
         ))}
-      </div>
+      </div>}
+
+      {external.length > 0 && (
+        <section aria-labelledby="x-team-heading" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="x-team-heading" className="text-lg font-bold">
+              X 팀코 모집 <span className="text-[var(--accent)]">{external.length}건</span>
+            </h2>
+            <a target="_blank" rel="noopener noreferrer nofollow"
+              href={"https://x.com/search?f=live&q=" + encodeURIComponent("(#팀코모집 OR #팀코_모집) -filter:retweets")}
+              className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--accent)]">
+              X 최신 글 <ArrowUpRight size={15} aria-hidden />
+            </a>
+          </div>
+          <p className="text-sm leading-relaxed text-[var(--sub)]">
+            외부 모집글이에요. 빈자리와 참여 조건은 X 원문과 답글에서 확인해 주세요.
+          </p>
+          <ul className={view.list ? "space-y-2" : "grid gap-3 md:grid-cols-2 xl:grid-cols-3"}>
+            {external.map((team) => (
+              <li key={team.statusId}>
+                <a href={team.url} target="_blank" rel="noopener noreferrer nofollow"
+                  className="cm-panel flex h-full flex-col gap-2 p-4 transition-colors hover:border-[var(--accent)]">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[var(--sub)]">
+                    <span className="rounded-md bg-[var(--wash)] px-2 py-1 text-[var(--accent)]">{team.event}</span>
+                    {team.when}
+                    <ArrowUpRight size={17} className="ml-auto" aria-hidden />
+                  </div>
+                  <h3 className="font-bold leading-snug">{team.title} · {team.role}</h3>
+                  <p className="text-[13px] leading-relaxed text-[var(--sub)]">{team.note}</p>
+                  <span className="mt-auto pt-1 text-xs font-medium text-[var(--sub)]">@{team.handle} · X 원문 보기</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          <a href={`mailto:${getContactEmail()}?subject=${encodeURIComponent("X 팀코 모집글 마감·수정·삭제 요청")}`}
+            className="inline-block text-xs text-[var(--sub)] underline underline-offset-2">
+            마감 알림·링크 수정 및 삭제 요청
+          </a>
+        </section>
+      )}
 
       {/* Create Team Post Modal */}
       {createOpen && (
