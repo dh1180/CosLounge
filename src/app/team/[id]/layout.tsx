@@ -4,6 +4,8 @@ import { JsonLd } from "@/components/JsonLd";
 import { buildBreadcrumbJsonLd, buildTeamPostJsonLd } from "@/lib/seo";
 import { getPublicTeamPostForSeo } from "@/lib/supabase/server-queries";
 
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({
   params,
 }: {
@@ -12,25 +14,10 @@ export async function generateMetadata({
   const { id } = await params;
   const post = await getPublicTeamPostForSeo(id);
 
-  if (!post) {
+  if (!post || post.visibility !== "public") {
     return {
       title: "팀코 모집글",
       description: "코스라운지 코스프레 팀코 모집 상세 페이지입니다.",
-      robots: {
-        index: false,
-        follow: false,
-      },
-    };
-  }
-
-  if (post.visibility === "members_only") {
-    return {
-      title: "회원 전용 팀코 모집글",
-      description:
-        "로그인한 코스라운지 회원에게만 공개되는 비공개 팀코 모집글입니다.",
-      alternates: {
-        canonical: `/team/${post.id}`,
-      },
       robots: {
         index: false,
         follow: false,
@@ -53,7 +40,7 @@ export async function generateMetadata({
       160
     );
 
-  const ogImageUrl = `/api/og?type=team&id=${encodeURIComponent(post.id)}`;
+  const ogImageUrl = `/api/og?type=team&id=${encodeURIComponent(post.id)}&v=${encodeURIComponent(post.createdAt || "2")}`;
 
   return {
     title: post.title,

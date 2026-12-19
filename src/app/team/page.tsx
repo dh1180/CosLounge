@@ -5,7 +5,8 @@ import React, { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ClipboardPaste, Plus, Search, Trash2, X } from "lucide-react";
 import { koreaDate } from "@/lib/events-data";
-import { findTeamLinks, teamEvents } from "@/lib/x-teams";
+import { findTeamLinks, newTeamEventId, teamEvents } from "@/lib/x-teams";
+import { Modal } from "@/components/Modal";
 import { XTeamLinks } from "@/components/XTeamLinks";
 import { useEventFields } from "@/context/useEventFields";
 import { useCosMeet } from "@/context/CosMeetContext";
@@ -77,6 +78,8 @@ function TeamBoardInner() {
   const [quickImportOpen, setQuickImportOpen] = useState<boolean>(false);
 
   const [createOpen, setCreateOpen] = useState<boolean>(false);
+  const [saving, setSaving] = useState(false);
+  const [draftFilter, setDraftFilter] = useState("");
   const [title, setTitle] = useState("");
   const [genre, setGenre] = useState("");
   const today = koreaDate();
@@ -120,7 +123,7 @@ function TeamBoardInner() {
   const filterEvents = teamEvents(events, today);
   const external = findTeamLinks(
     filterEvents, { eventFilter, purposeFilter, searchQuery, onlyOpenSlots }, today,
-    teamPosts.filter((post) => post.visibility === "public").map((post) => post.description)
+    teamPosts.filter(post => (isLoggedIn || post.visibility === "public") && !isBlocked(post.authorHandle))
   );
 
   const handleOpenCreate = () => {
@@ -128,23 +131,34 @@ function TeamBoardInner() {
       setLoginModalOpen(true);
       return;
     }
-    if (!title && !genre && !targetDate) {
+    const key = eventFilter + "/" + purposeFilter;
+    if (key !== draftFilter || (!title && !genre && !targetDate)) {
+      setDraftFilter(key);
       const type = purposeFilter === "studio" || purposeFilter === "outdoor" ? purposeFilter : "event";
       setPurpose(type);
-      selectEvent(type === "event" ? events.find(ev => ev.id === eventFilter)?.id ?? events[0]?.id ?? "none" : "none");
+      selectEvent(type === "event" ? newTeamEventId(events, eventFilter) : "none");
     }
     setCreateOpen(true);
   };
 
-  const handleCreateSubmit = (e: React.FormEvent) => {
+  const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (processing) return;
+    if (processing || saving) return;
+    if (purpose === "event" && !event) {
+      showToast("행사를 선택하거나 개별 촬영으로 변경해 주세요.");
+      return;
+    }
+    if (targetDate < koreaDate() || (event && (targetDate < event.startDate || targetDate > event.endDate))) {
+      showToast("모집 날짜를 다시 확인해 주세요.");
+      return;
+    }
     const validSlots = draftSlots.filter((s) => s.characterName.trim());
     if (validSlots.length === 0 || !title.trim() || !genre.trim() || !region.trim() || !description.trim()) {
       showToast("제목, 작품명, 장소, 설명과 모집 배역을 확인해 주세요.");
       return;
     }
-    const newId = createTeamPost({
+    setSaving(true);
+    const newId = await createTeamPost({
       title,
       genre: genre.trim(),
       coverImage,
@@ -161,7 +175,11 @@ function TeamBoardInner() {
         roleType: s.roleType,
         status: s.status,
       })),
-    });
+    }).catch(() => {
+      showToast("저장에 실패했어요. 잠시 후 다시 시도해 주세요.");
+      return null;
+    }).finally(() => setSaving(false));
+    if (!newId) return;
     setCoverImage(undefined);
     setPhotoError("");
     setCreateOpen(false);
@@ -287,7 +305,8 @@ function TeamBoardInner() {
 
       {/* Create Team Post Modal */}
       {createOpen && (
-        <div className="team-compose fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto">
+        <Modal label="팀코 모집글 작성" onClose={() => { if (!saving) setCreateOpen(false); }} closeOnBackdrop={false}
+          className="team-compose fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto">
           <div className="w-full max-w-2xl rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-7 shadow-2xl my-8 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h3 className="text-xl font-bold text-[var(--ink)]">
@@ -296,13 +315,20 @@ function TeamBoardInner() {
               <button
                 onClick={() => setCreateOpen(false)}
                 aria-label="작성 창 닫기"
+                disabled={saving}
                 className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)]"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateSubmit} className="mt-5 space-y-4">
+            <form onSubmit={handleCreateSubmit} aria-busy={saving} className="mt-5">
+              <fieldset disabled={saving} className="space-y-4 min-w-0">
+              {purpose === "event" && !event && (
+                <p role="status" className="text-sm text-[var(--accent)]">
+                  {filterEvents.find(item => item.id === eventFilter)?.shortName} 공식 일정과 연결할 수 없어요. 직접 행사를 선택하거나 개별 촬영으로 변경해 주세요.
+                </p>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-sm font-semibold mb-1.5">
@@ -311,7 +337,7 @@ function TeamBoardInner() {
                   <input
                     type="text"
                     required
-                    value={genre}
+                    aria-label="작품명" value={genre}
                     onChange={(e) => setGenre(e.target.value)}
                     placeholder="예: 원신, 명조, 하이큐"
                     className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
@@ -322,7 +348,7 @@ function TeamBoardInner() {
                     연동 행사
                   </label>
                   <select
-                    value={eventId}
+                    aria-label="연동 행사" required value={purpose === "event" && !event ? "" : eventId}
                     onChange={(e) => {
                       const id = e.target.value;
                       selectEvent(id);
@@ -330,6 +356,7 @@ function TeamBoardInner() {
                     }}
                     className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
                   >
+                    <option value="" disabled>행사를 직접 선택하세요</option>
                     <option value="none">개별 스튜디오·야외 촬영</option>
                     {events.map((ev) => (
                       <option key={ev.id} value={ev.id}>
@@ -347,7 +374,7 @@ function TeamBoardInner() {
                 <input
                   type="text"
                   required
-                  value={title}
+                  aria-label="제목" value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="예: 1월 서코 일요일 팀코원 및 전담 사진사 모집합니다"
                   className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
@@ -381,12 +408,12 @@ function TeamBoardInner() {
                     구분
                   </label>
                   <select
-                    value={purpose}
+                    aria-label="구분" value={purpose}
                     onChange={(e) => {
                       const next = e.target.value as typeof purpose;
                       setPurpose(next);
                       if (next !== "event") selectEvent("none");
-                      else selectEvent(events.find(ev => ev.id === eventFilter)?.id ?? events[0]?.id ?? "none");
+                      else selectEvent(newTeamEventId(events, eventFilter));
                     }}
                     className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2.5 text-sm"
                   >
@@ -401,7 +428,7 @@ function TeamBoardInner() {
                   </label>
                   <input
                     type="date" required min={event && event.startDate > today ? event.startDate : today} max={event?.endDate}
-                    value={targetDate}
+                    aria-label="날짜" value={targetDate}
                     onChange={(e) => setTargetDate(e.target.value)}
                     className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2.5 text-sm"
                   />
@@ -412,7 +439,7 @@ function TeamBoardInner() {
                     연령 조건
                   </label>
                   <select
-                    value={ageLimit}
+                    aria-label="연령 조건" value={ageLimit}
                     onChange={(e) =>
                       setAgeLimit(e.target.value as "all" | "adult_only")
                     }
@@ -427,7 +454,7 @@ function TeamBoardInner() {
                     공개 범위
                   </label>
                   <select
-                    value={visibility}
+                    aria-label="공개 범위" value={visibility}
                     onChange={(e) =>
                       setVisibility(e.target.value as VisibilityMode)
                     }
@@ -447,7 +474,7 @@ function TeamBoardInner() {
                   <input
                     type="text"
                     required
-                    value={region}
+                    aria-label="장소" value={region}
                     onChange={(e) => setRegion(e.target.value)}
                     className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
                   />
@@ -458,7 +485,7 @@ function TeamBoardInner() {
                   </label>
                   <input
                     type="url"
-                    value={openChatUrl}
+                    aria-label="오픈채팅 주소" value={openChatUrl}
                     onChange={(e) => setOpenChatUrl(e.target.value)}
                     placeholder="https://open.kakao.com/o/..."
                     className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
@@ -547,6 +574,7 @@ function TeamBoardInner() {
                       {draftSlots.length > 1 && (
                         <button
                           type="button"
+                          aria-label={`${idx + 1}번 배역 삭제`}
                           onClick={() =>
                             setDraftSlots((prev) =>
                               prev.filter((_, i) => i !== idx)
@@ -569,7 +597,7 @@ function TeamBoardInner() {
                 <textarea
                   rows={3}
                   required
-                  value={description}
+                  aria-label="상세 안내" value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="집결 시간, 대관비 분담, 의상·가발 기준 등을 적어주세요."
                   className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
@@ -585,15 +613,16 @@ function TeamBoardInner() {
                   취소
                 </button>
                 <button
-                  type="submit" disabled={processing}
+                  type="submit" disabled={processing || saving}
                   className="px-5 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-semibold"
                 >
-                  등록하기
+                  {saving ? "저장 중…" : "등록하기"}
                 </button>
               </div>
+              </fieldset>
             </form>
           </div>
-        </div>
+        </Modal>
       )}
 
       {quickImportOpen && (

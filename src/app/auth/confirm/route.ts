@@ -1,7 +1,7 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { type NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { resolvePublicOrigin, sanitizeRedirectPath } from "@/lib/security";
+import { resolvePublicOrigin, resolveSignInDestination, sanitizeRedirectPath } from "@/lib/security";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
@@ -17,25 +17,27 @@ export async function GET(request: NextRequest) {
   }
 
   if (code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error) {
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error || !data.user) {
       return NextResponse.redirect(`${origin}/login?auth_error=otp_expired`);
     }
-    return NextResponse.redirect(`${origin}${nextPath}`);
+    const destination = await resolveSignInDestination(supabase, data.user.id, nextPath);
+    return NextResponse.redirect(`${origin}${destination}`);
   }
 
   if (!tokenHash || !type) {
     return NextResponse.redirect(`${origin}/login?auth_error=invalid_link`);
   }
 
-  const { error } = await supabase.auth.verifyOtp({
+  const { data, error } = await supabase.auth.verifyOtp({
     type,
     token_hash: tokenHash,
   });
 
-  if (error) {
+  if (error || !data.user) {
     return NextResponse.redirect(`${origin}/login?auth_error=otp_expired`);
   }
 
-  return NextResponse.redirect(`${origin}${nextPath}`);
+  const destination = await resolveSignInDestination(supabase, data.user.id, nextPath);
+  return NextResponse.redirect(`${origin}${destination}`);
 }

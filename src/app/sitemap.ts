@@ -11,7 +11,7 @@ const pages = [
 ];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [{ teams, profiles }, { events }] = await Promise.all([
+  const [{ teams, profiles, community }, { events }] = await Promise.all([
     listPublicSitemapEntries(), officialSchedule(),
   ]);
   // Only include lastmod where a real update timestamp is available.
@@ -23,6 +23,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })),
     ...profiles.map(({ id, lastModified }) => ({
       url: `${SITE_URL}/@${encodeURIComponent(id)}`, lastModified,
+    })),
+    ...community.map(({ id, lastModified }) => ({
+      url: `${SITE_URL}/community/post/${encodeURIComponent(id)}`, lastModified,
     })),
   ];
 }

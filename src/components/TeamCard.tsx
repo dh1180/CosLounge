@@ -8,7 +8,9 @@ import { CalendarDays, ChevronDown, Lock, Share2 } from "lucide-react";
 import type { TeamPost } from "@/lib/types";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { MannerTempPill, MembersOnlyLockCard, XVerifiedBadge } from "./UserBadges";
-import { ShareCardModal } from "./ShareCardModal";
+import dynamic from "next/dynamic";
+
+const ShareCardModal = dynamic(() => import("./ShareCardModal").then(module => module.ShareCardModal));
 
 const features: Record<string, [string, string]> = {
   "tp-fontaine-seoko": ["opera", "폰타인 주연진 · 코스어와 전담 사진사 모집"],
@@ -26,9 +28,8 @@ export function TeamCover({ post }: { post: CoverData }) {
   const { events } = useCosMeet();
   const [failed, setFailed] = useState<string>();
   if (post.coverImage && failed !== post.coverImage) {
-    // This is a local, resized data URL, never a remote image.
     // eslint-disable-next-line @next/next/no-img-element
-    return <img className="team-photo" alt="" src={post.coverImage} onError={() => setFailed(post.coverImage)} />;
+    return <img className="team-photo" loading="lazy" decoding="async" alt="" src={post.coverImage} onError={() => setFailed(post.coverImage)} />;
   }
   const feature = post.id && features[post.id];
   if (feature && !post.coverImage) return <span className={`team-cover ${feature[0]}`} aria-hidden="true" />;

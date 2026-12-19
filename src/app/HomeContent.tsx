@@ -3,7 +3,8 @@
 import { mascotImage, proCover, type Illustration } from "@/lib/mascots";
 import { SaveButton } from "@/components/SaveButton";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { initialSlides, posterQueue, updateSlides } from "@/lib/poster-queue";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -27,24 +28,35 @@ const services = [
   ["makeup", Sparkles], ["photo", Camera], ["wig", Scissors], ["craft", Hammer],
 ] as const;
 
-const scenes = ["ilsan", "suwon", "illustar", "busan", "spring"] as const;
+const scenes = ["ilsan", "suwon", "illustar", "busan", "spring", "cheongju"] as const;
 type Scene = typeof scenes[number];
 const posters: Record<Scene, Illustration> = {
-  ilsan: "cafe", suwon: "winter", illustar: "guide", busan: "busan", spring: "field",
+  ilsan: "cafe", suwon: "winter", illustar: "guide", busan: "busan", spring: "field", cheongju: "atrium",
 };
 const sceneByEvent: Partial<Record<string, Scene>> = {
   "ev-cw-341": "ilsan", "ev-cw-342": "suwon", "ev-illustar-15": "illustar",
-  "ev-cw-343": "busan", "ev-cw-344": "spring",
+  "ev-cw-343": "busan", "ev-cw-344": "spring", "ev-cw-345": "cheongju",
 };
 
 function Spotlight({ events, onPick, teamEventIds }: { events: CosEvent[]; teamEventIds: Set<string>; onPick: (id: string, teams: boolean) => void }) {
   const swipe = useRef<{ x: number; y: number } | null>(null);
-  const requested = useRef(0);
-  const ready = useRef(new Set<Scene>());
-  const [position, setPosition] = useState(0);
+  const [slides, setSlides] = useState(initialSlides);
+  const [idle, setIdle] = useState(false);
+  const canWarmPosters = slides.ready.length >= 2 && slides.ready.length < events.length;
+  useEffect(() => {
+    if (!canWarmPosters || idle) return;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (connection?.saveData || connection?.effectiveType?.includes("2g")) return;
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(() => setIdle(true), { timeout: 4000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(() => setIdle(true), 2000);
+    return () => window.clearTimeout(timer);
+  }, [canWarmPosters, idle]);
   const { teamPosts, proProfiles, isBlocked, isLoggedIn } = useCosMeet();
   if (!events.length) return null;
-  const index = position % events.length;
+  const index = slides.position % events.length;
   const event = events[index];
   const edition = event.title.match(/^제\d+회/)?.[0];
   const theme = edition && event.title.match(/\(([^()]+)\)$/)?.[1];
@@ -58,16 +70,12 @@ function Spotlight({ events, onPick, teamEventIds }: { events: CosEvent[]; teamE
   // Count rapid taps from the requested slide, but keep the current artwork and
   // details together until the destination is decoded.
   function move(step: number) {
-    const next = (requested.current + step + events.length) % events.length;
-    requested.current = next;
-    if (ready.current.has(lineup[next])) setPosition(next);
+    setSlides(state => updateSlides(state, lineup, { step }));
   }
 
   function posterSettled(art: Scene) {
     // A failed image must not make the event details unreachable.
-    ready.current.add(art);
-    const next = requested.current % events.length;
-    if (lineup[next] === art) setPosition(next);
+    setSlides(state => updateSlides(state, lineup, { settled: art }));
   }
 
   return (
@@ -89,10 +97,10 @@ function Spotlight({ events, onPick, teamEventIds }: { events: CosEvent[]; teamE
       }}>
       <span aria-hidden="true" className="issue-number">{edition?.slice(1, -1) ?? event.startDate.slice(5, 7)}</span>
       <div className="poster" aria-hidden="true">
-        {Array.from(new Set(lineup)).map(art => (
+        {posterQueue(slides, lineup, idle).map(({ art, priority }) => (
           <Image key={art} src={mascotImage(posters[art])} alt="" fill
             sizes="(max-width: 760px) 100vw, 640px" loading="eager"
-            fetchPriority={art === scene ? "high" : art === lineup[1] ? "auto" : "low"}
+            fetchPriority={priority}
             style={{ opacity: art === scene ? 1 : 0 }}
             onLoad={() => posterSettled(art)} onError={() => posterSettled(art)} />
         ))}
@@ -110,7 +118,7 @@ function Spotlight({ events, onPick, teamEventIds }: { events: CosEvent[]; teamE
               {hasTeams ? "모집글 보기" : "작업자 보기"} <ArrowRight size={17} />
             </button>
           )}
-          <Link href={`/events#${event.id}`}>행사 안내</Link>
+          <Link href={`/events/${encodeURIComponent(event.id)}`}>행사 안내</Link>
           <SaveButton item={"event:" + event.id} title={event.title} compact />
         </div>
       </div>
@@ -175,10 +183,12 @@ export default function HomeContent() {
 
   const filteredPros = proProfiles.filter(
     (pro) =>
+      !pro.paused &&
       !isBlocked(pro.userHandle) &&
       (!activeEvent || pro.availableEventIds.includes(activeEvent.id)) &&
       (isLoggedIn || pro.visibility !== "members_only" || !term) &&
       matches(
+        pro.shopName ?? "",
         pro.title,
         pro.summary,
         PRO_CATEGORY_META[pro.category].label,
@@ -187,10 +197,10 @@ export default function HomeContent() {
       )
   );
 
-  const publicDescriptions = teamPosts.filter(post => post.visibility === "public").map(post => post.description);
+  const visibleImports = teamPosts.filter(post => (isLoggedIn || post.visibility === "public") && !isBlocked(post.authorHandle));
   const linksFor = (searchQuery: string) => findTeamLinks(teamDates, {
     eventFilter: "all", purposeFilter: "all", searchQuery, onlyOpenSlots: false,
-  }, today, publicDescriptions);
+  }, today, visibleImports);
   const allLinks = linksFor("");
   const externalTeams = isTeams ? (term ? linksFor(query) : allLinks)
     .filter(link => !activeEvent || link.eventId === activeEvent.id) : [];
@@ -224,12 +234,15 @@ export default function HomeContent() {
   }
 
   const params = new URLSearchParams();
-  if (activeEvent) params.set("event", activeEvent.id);
+  if (activeEvent && (isTeams || filteredPros.some(pro => isLoggedIn || pro.visibility === "public"))) {
+    params.set("event", activeEvent.id);
+    if (!isTeams) params.set("all", "1");
+  }
   if (isTeams && term) params.set("q", query.trim());
   const boardHref = boardPath + (params.size ? "?" + params : "");
   return (
     <div className="discover">
-      <Spotlight teamEventIds={new Set(allLinks.map(link => link.eventId))} events={events.slice(0, scenes.length)} onPick={showEvent} />
+      <Spotlight teamEventIds={new Set(allLinks.map(link => link.eventId))} events={events} onPick={showEvent} />
       <section id="listings" tabIndex={-1} aria-label="모집글 탐색">
         <div className="board-actions">
           <div className="board-switch">
@@ -305,7 +318,7 @@ export default function HomeContent() {
                   <footer>
                     {owner && (
                       <Link href={`/@${owner.handle}`}>
-                        {owner.nickname} <MannerTempPill temp={owner.mannerTemp} />
+                        {pro.shopName || owner.nickname} <MannerTempPill temp={owner.mannerTemp} />
                       </Link>
                     )}
                     {currentUser?.handle === (pro.createdBy ?? pro.userHandle) ? (

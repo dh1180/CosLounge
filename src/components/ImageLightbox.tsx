@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
+import { Modal } from "@/components/Modal";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 
 export interface LightboxItem {
@@ -25,7 +26,6 @@ export function ImageLightbox({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
       if (e.key === "ArrowLeft" && items.length > 1) {
         onChangeIndex((index - 1 + items.length) % items.length);
       }
@@ -35,14 +35,14 @@ export function ImageLightbox({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [index, items.length, onChangeIndex, onClose]);
+  }, [index, items.length, onChangeIndex]);
 
   if (!current) return null;
 
   return (
-    <div
+    <Modal label="포트폴리오 사진 보기"
       className="fixed inset-0 z-50 bg-black/90 backdrop-blur-xs flex flex-col items-center justify-center p-4 sm:p-8"
-      onClick={onClose}
+      onClose={onClose}
     >
       {/* Top Bar */}
       <div
@@ -118,6 +118,6 @@ export function ImageLightbox({
           )}
         </div>
       )}
-    </div>
+    </Modal>
   );
 }

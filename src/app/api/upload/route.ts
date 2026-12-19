@@ -1,7 +1,8 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { isR2Configured, isSupabaseConfigured } from "@/lib/env";
+import { isR2Configured } from "@/lib/env";
+import { MAX_UPLOAD_BYTES, IMAGE_SIZE_ERROR, IMAGE_TYPE_ERROR } from "@/lib/media-limits";
 import {
   checkRateLimit,
   detectImageMime,
@@ -12,7 +13,6 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5MB
 const ALLOWED_FOLDERS = new Set([
   "avatars",
   "covers",
@@ -32,27 +32,25 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Local preview mode fallback when neither R2 nor Supabase is configured
-  if (!isR2Configured() && !isSupabaseConfigured()) {
+  // Both storage providers require an authenticated account. Demo mode is client-only.
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) {
     return NextResponse.json(
-      { mode: "local", fallback: true },
-      { status: 200 }
+      { error: "사진 저장소를 사용할 수 없습니다." },
+      { status: 503 }
     );
   }
 
-  let userId = "anonymous";
-  const supabase = await createServerSupabaseClient();
-  if (supabase) {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) {
-      return NextResponse.json(
-        { error: "이미지 업로드는 로그인 후 이용할 수 있습니다." },
-        { status: 401 }
-      );
-    }
-    userId = user.id;
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json(
+      { error: "이미지 업로드는 로그인 후 이용할 수 있습니다." },
+      { status: 401 }
+    );
+  }
+  // Reject oversized multipart requests before allocating their body. File size is checked again below.
+  if (Number(request.headers.get("content-length")) > MAX_UPLOAD_BYTES + 64 * 1024) {
+    return NextResponse.json({ error: IMAGE_SIZE_ERROR }, { status: 413 });
   }
 
   let formData: FormData;
@@ -78,7 +76,7 @@ export async function POST(request: NextRequest) {
 
   if (file.size === 0 || file.size > MAX_UPLOAD_BYTES) {
     return NextResponse.json(
-      { error: "이미지는 5MB 이하의 파일만 업로드할 수 있습니다." },
+      { error: IMAGE_SIZE_ERROR },
       { status: 413 }
     );
   }
@@ -87,16 +85,13 @@ export async function POST(request: NextRequest) {
   const detectedMime = detectImageMime(buffer);
   if (!detectedMime) {
     return NextResponse.json(
-      {
-        error:
-          "지원하지 않는 파일 형식입니다. JPEG, PNG, WebP, GIF 이미지만 업로드할 수 있습니다.",
-      },
+      { error: IMAGE_TYPE_ERROR },
       { status: 415 }
     );
   }
 
   const ext = mimeToExtension(detectedMime);
-  const objectKey = `uploads/${userId}/${folder}/${crypto.randomUUID()}.${ext}`;
+  const objectKey = `uploads/${user.id}/${folder}/${crypto.randomUUID()}.${ext}`;
 
   // 1. Prefer Cloudflare R2 (Zero egress) when configured
   if (isR2Configured()) {
@@ -136,7 +131,7 @@ export async function POST(request: NextRequest) {
   }
 
   // 2. Fallback to Supabase Storage (coslounge-media bucket)
-  if (supabase) {
+  try {
     const { error } = await supabase.storage
       .from("coslounge-media")
       .upload(objectKey, buffer, {
@@ -162,7 +157,10 @@ export async function POST(request: NextRequest) {
       mime: detectedMime,
       bytes: buffer.byteLength,
     });
+  } catch {
+    return NextResponse.json(
+      { error: "이미지 스토리지 업로드에 실패했습니다." },
+      { status: 502 }
+    );
   }
-
-  return NextResponse.json({ mode: "local", fallback: true });
 }

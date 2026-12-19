@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createAdminSupabaseClient, createServerSupabaseClient } from "@/lib/supabase/server";
 import {
   checkRateLimit,
   getClientIp,
   validateHandle,
+  literalHandlePattern,
 } from "@/lib/security";
 import { INITIAL_USERS } from "@/lib/mock-data";
 
@@ -43,10 +44,12 @@ export async function GET(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { data: existing, error } = await supabase
+  // Reserved handles on incomplete profiles may be hidden by the public read policy.
+  const lookup = user ? createAdminSupabaseClient() ?? supabase : supabase;
+  const { data: existing, error } = await lookup
     .from("users")
     .select("id")
-    .ilike("handle", validation.handle)
+    .ilike("handle", literalHandlePattern(validation.handle))
     .maybeSingle();
 
   if (error) {

@@ -1,3 +1,5 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+
 export const HANDLE_REGEX = /^[a-zA-Z0-9_]{3,20}$/;
 
 export const RESERVED_HANDLES = new Set([
@@ -42,6 +44,10 @@ export const RESERVED_HANDLES = new Set([
 
 export function normalizeHandle(raw: string): string {
   return raw.trim().replace(/^@+/, "");
+}
+
+export function literalHandlePattern(handle: string): string {
+  return handle.replace(/[\\%_]/g, "\\$&");
 }
 
 export function validateHandle(raw: string): {
@@ -98,6 +104,38 @@ export function sanitizeRedirectPath(raw?: string | null): string {
     return "/";
   }
   return trimmed;
+}
+
+export function signInDestination(raw: string | null, completed: boolean): string {
+  const next = sanitizeRedirectPath(raw);
+  const url = new URL(next, "https://coslounge.com");
+  if (url.pathname === "/onboarding") {
+    const nested = sanitizeRedirectPath(url.searchParams.get("next"));
+    return completed ? onboardingReturnPath(nested) : next;
+  }
+  const safe = onboardingReturnPath(next);
+  return completed || safe === "/auth/reset-password"
+    ? safe
+    : safe === "/" ? "/onboarding" : `/onboarding?next=${encodeURIComponent(safe)}`;
+}
+
+function onboardingReturnPath(next: string): string {
+  const path = new URL(next, "https://coslounge.com").pathname;
+  if (path === "/auth/reset-password") return path;
+  return /^\/(?:onboarding|login|auth)(?:\/|$)/i.test(path) ? "/" : next;
+}
+
+// Treat a missing profile or read error as unconfirmed. The onboarding screen
+// rechecks the hydrated profile and never overwrites a completed account.
+export async function resolveSignInDestination(
+  client: SupabaseClient,
+  userId: string,
+  next: string | null
+): Promise<string> {
+  if (next === "/auth/reset-password") return next;
+  const { data, error } = await client.from("users")
+    .select("onboarding_completed").eq("id", userId).maybeSingle();
+  return signInDestination(next, !error && data?.onboarding_completed === true);
 }
 
 export function onboardingDestination(raw: string | null, handle: string): string {

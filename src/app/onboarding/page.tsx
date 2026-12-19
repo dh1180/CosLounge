@@ -1,13 +1,12 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, AlertCircle, ShieldCheck } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
-import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 import { onboardingDestination, validateHandle } from "@/lib/security";
-import { ActivityRole, ROLE_OPTIONS, toggleActivityRole, ROLE_LABEL_MAP } from "@/lib/types";
+import { ActivityRole, CosUser, ROLE_OPTIONS, toggleActivityRole, ROLE_LABEL_MAP } from "@/lib/types";
 
 const REGIONS = [
   "서울/수도권",
@@ -21,7 +20,33 @@ const REGIONS = [
 function OnboardingInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { currentUser, upsertPromoProfile, showToast } = useCosMeet();
+  const { currentUser, isHydrating, retrySnapshot, isLoggedIn } = useCosMeet();
+  const destination = currentUser?.onboardingCompleted
+    ? onboardingDestination(searchParams.get("next"), currentUser.handle)
+    : null;
+  useEffect(() => {
+    if (destination) router.replace(destination);
+  }, [destination, router]);
+  if (destination || (!currentUser && isHydrating)) {
+    return <p role="status" className="p-10 text-center text-sm">프로필을 확인하고 있어요.</p>;
+  }
+  if (!currentUser) {
+    return (
+      <div className="cm-panel p-8 text-center text-sm">
+        {isLoggedIn ? (
+          <button type="button" onClick={retrySnapshot}>프로필을 불러오지 못했어요. 다시 시도</button>
+        ) : (
+          <Link href="/login?next=/onboarding">로그인하고 프로필 설정하기</Link>
+        )}
+      </div>
+    );
+  }
+  return <OnboardingForm key={currentUser.id} currentUser={currentUser} />;
+}
+
+function OnboardingForm({ currentUser }: { currentUser: CosUser }) {
+  const { upsertPromoProfile, showToast } = useCosMeet();
+  const handleRequest = useRef(0);
 
   const suggestedHandle = (() => {
     const rawHandle = currentUser?.handle ?? "";
@@ -49,13 +74,10 @@ function OnboardingInner() {
   const setNickname = (next: string) => setNicknameDraft(next);
   const [roleDraft, setRoleDraft] = useState<ActivityRole[] | null>(null);
   const roles: ActivityRole[] = roleDraft ?? (currentUser?.roles.length ? currentUser.roles : ["cosplayer"]);
-  const [genresText, setGenresText] = useState(
-    currentUser?.mainGenres.join(", ") ?? "원신, 붕괴: 스타레일"
-  );
-  const [region, setRegion] = useState(currentUser?.region ?? "서울/수도권");
-  const [ageGroup, setAgeGroup] = useState<"adult" | "minor">(
-    currentUser?.ageGroup ?? "adult"
-  );
+  const [genresText, setGenresText] = useState(currentUser.mainGenres.join(", "));
+  const [region, setRegion] = useState("");
+  const [ageGroup, setAgeGroup] = useState<"adult" | "minor" | "">("");
+  const [isPublic, setIsPublic] = useState(false);
   const [bio, setBio] = useState(currentUser?.bio ?? "");
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [agreePrivacy, setAgreePrivacy] = useState(false);
@@ -63,6 +85,7 @@ function OnboardingInner() {
   const [submitting, setSubmitting] = useState(false);
 
   const checkHandleAvailability = async () => {
+    const request = ++handleRequest.current;
     const local = validateHandle(handle);
     if (!local.ok) {
       setHandleStatus({
@@ -78,6 +101,7 @@ function OnboardingInner() {
         `/api/auth/check-handle?handle=${encodeURIComponent(local.handle)}`
       );
       const data = await res.json();
+      if (request !== handleRequest.current) return false;
       setHandle(local.handle);
       setHandleStatus({
         checked: true,
@@ -88,6 +112,7 @@ function OnboardingInner() {
       });
       return Boolean(data.available);
     } catch {
+      if (request !== handleRequest.current) return false;
       setHandleStatus({
         checked: true,
         available: false,
@@ -99,6 +124,7 @@ function OnboardingInner() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!ageGroup || !region || submitting) return;
     if (!agreeTerms || !agreePrivacy || !agreeAge) {
       showToast("필수 약관 및 연령 확인에 모두 동의해 주세요.");
       return;
@@ -124,55 +150,25 @@ function OnboardingInner() {
 
     setSubmitting(true);
     try {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-        if (!user) {
-          showToast("로그인이 만료되었습니다. 다시 로그인해 주세요.");
-          return;
-        }
-        const { error } = await supabase
-          .from("users")
-          .update({
-            handle: cleanHandle,
-            nickname: cleanNickname,
-            roles,
-            main_genres: mainGenres,
-            region,
-            age_group: ageGroup,
-            bio: bio.trim(),
-            onboarding_completed: true,
-            agreed_terms_at: new Date().toISOString(),
-          })
-          .eq("id", user.id)
-          .select("id")
-          .single();
-
-        if (error) {
-          showToast("프로필 저장에 실패했습니다. 아이디 중복 여부를 확인해 주세요.");
-          return;
-        }
-      }
-
-      upsertPromoProfile({
+      const result = await upsertPromoProfile({
+        onboarding: true,
         handle: cleanHandle,
         nickname: cleanNickname,
-        xHandle: currentUser?.xHandle,
         roles,
-        mainGenres: mainGenres.length > 0 ? mainGenres : ["자유 장르"],
+        mainGenres,
         region,
         ageGroup,
-        playStyle: "즐코·퀄코 밸런스",
-        socialTags: roles.includes("spectator") ? [] : ["행사 팀코 환영"],
-        headline: bio.trim() || `${region}에서 활동하는 ${cleanNickname}입니다.`,
-        bio: bio.trim() || `${region}에서 활동 중입니다.`,
-        visibility: "public",
+        playStyle: currentUser.tendency.playStyle,
+        socialTags: currentUser.tendency.socialTags,
+        headline: bio.trim(),
+        bio: bio.trim(),
+        visibility: isPublic ? "public" : "members_only",
       });
-
+      if (!result.ok) {
+        showToast(result.error || "프로필을 저장하지 못했습니다.");
+        return;
+      }
       showToast("코스라운지 프로필 설정이 완료되었습니다!");
-      router.replace(onboardingDestination(searchParams.get("next"), cleanHandle));
     } finally {
       setSubmitting(false);
     }
@@ -210,6 +206,7 @@ function OnboardingInner() {
                   required
                   value={handle}
                   onChange={(e) => {
+                    handleRequest.current++;
                     setHandle(e.target.value);
                     setHandleStatus({ checked: false, available: false });
                   }}
@@ -262,10 +259,13 @@ function OnboardingInner() {
                 주 활동 지역 *
               </label>
               <select
+                required
+                aria-label="주 활동 지역"
                 value={region}
                 onChange={(e) => setRegion(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-sm"
               >
+                <option value="" disabled>지역 선택</option>
                 {REGIONS.map((item) => (
                   <option key={item} value={item}>
                     {item}
@@ -321,12 +321,15 @@ function OnboardingInner() {
                 연령대 표기 (안전 매칭용)
               </label>
               <select
+                required
+                aria-label="연령대"
                 value={ageGroup}
                 onChange={(e) => setAgeGroup(e.target.value as "adult" | "minor")}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-sm"
               >
+                <option value="" disabled>연령대 선택</option>
                 <option value="adult">성인</option>
-                <option value="minor">학생 (미성년자)</option>
+                <option value="minor">미성년자</option>
               </select>
             </div>
           </div>
@@ -344,6 +347,21 @@ function OnboardingInner() {
               className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-sm"
             />
           </div>
+
+          <label className="flex items-start gap-2.5 text-sm">
+            <input
+              type="checkbox"
+              checked={isPublic}
+              onChange={(e) => setIsPublic(e.target.checked)}
+              className="mt-0.5 accent-[var(--accent)]"
+            />
+            <span>
+              [선택] 프로필을 비회원과 검색엔진에도 공개합니다.
+              <span className="block text-xs text-[var(--sub)] mt-1">
+                선택하지 않으면 로그인한 회원에게만 프로필이 표시돼요. 설정에서 언제든 변경할 수 있어요.
+              </span>
+            </span>
+          </label>
 
           <div className="rounded-xl bg-[var(--quiet)] border border-[var(--line)] p-4 space-y-2.5 text-sm">
             <label className="flex items-start gap-2.5 cursor-pointer">

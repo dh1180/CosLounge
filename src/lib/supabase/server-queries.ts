@@ -2,6 +2,7 @@ import { cache } from "react";
 import { koreaDate } from "@/lib/events-data";
 import { upgradeAvatarUrl } from "@/lib/security";
 import { createPublicSupabaseClient } from "@/lib/supabase/server";
+import { publicCommunityPost, publicProfile, publicSitemap, publicTeam } from "@/lib/supabase/public-content";
 import type { CosUser, ActivityRole, TeamPost, VisibilityMode } from "@/lib/types";
 
 export const getPublicTeamPostForSeo = cache(async (
@@ -9,12 +10,7 @@ export const getPublicTeamPostForSeo = cache(async (
 ): Promise<TeamPost | null> => {
   const supabase = createPublicSupabaseClient();
   if (supabase) {
-    const { data } = await supabase
-      .from("team_posts")
-      .select("*, team_slots(*)")
-      .gte("target_date", koreaDate())
-      .eq("id", id)
-      .maybeSingle();
+    const data = await publicTeam(supabase, id, koreaDate());
 
     if (!data) return null;
 
@@ -59,12 +55,7 @@ export const getPublicUserForSeo = cache(async (
   const supabase = createPublicSupabaseClient();
 
   if (supabase) {
-    const { data } = await supabase
-      .from("users")
-      .select("*")
-      .eq("onboarding_completed", true)
-      .ilike("handle", cleanHandle.replace(/[\\%_]/g, "\\$&"))
-      .maybeSingle();
+    const data = await publicProfile(supabase, cleanHandle);
 
     if (!data) return null;
 
@@ -101,47 +92,12 @@ export const getPublicUserForSeo = cache(async (
   return null;
 });
 
-export interface SitemapDynamicEntry {
-  id: string;
-  lastModified?: Date;
-}
-
-export async function listPublicSitemapEntries(): Promise<{
-  teams: SitemapDynamicEntry[];
-  profiles: SitemapDynamicEntry[];
-}> {
+export const getPublicCommunityPostForSeo = cache(async (id: string) => {
   const supabase = createPublicSupabaseClient();
-  if (supabase) {
-    const [teamsRes, usersRes] = await Promise.all([
-      supabase
-        .from("team_posts")
-        .select("id, updated_at, created_at")
-        .gte("target_date", koreaDate())
-        .eq("visibility", "public")
-        .order("updated_at", { ascending: false })
-        .limit(500),
-      supabase
-        .from("users")
-        .select("handle, updated_at, bumped_at")
-        .eq("visibility", "public")
-        .eq("onboarding_completed", true)
-        .order("bumped_at", { ascending: false })
-        .limit(500),
-    ]);
+  return supabase ? publicCommunityPost(supabase, id) : null;
+});
 
-    return {
-      teams: (teamsRes.data ?? []).map(item => ({
-        id: item.id, lastModified: timestamp(item.updated_at || item.created_at),
-      })),
-      profiles: (usersRes.data ?? []).map(item => ({
-        id: item.handle, lastModified: timestamp(item.updated_at || item.bumped_at),
-      })),
-    };
-  }
-
-  return { teams: [], profiles: [] };
-}
-
-function timestamp(value?: string | null) {
-  if (value && Number.isFinite(Date.parse(value))) return new Date(value);
+export async function listPublicSitemapEntries() {
+  const supabase = createPublicSupabaseClient();
+  return supabase ? publicSitemap(supabase, koreaDate()) : { teams: [], profiles: [], community: [] };
 }

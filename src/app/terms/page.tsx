@@ -49,8 +49,8 @@ export default function TermsPage() {
               <Link href="/settings" className="underline text-[var(--accent)]">
                 계정 설정
               </Link>
-              에서 회원 탈퇴를 요청할 수 있으며, 탈퇴 시 관련 법령에 따른 보관 의무가 없는 한
-              즉시 개인정보를 파기합니다.
+              에서 회원 탈퇴를 요청할 수 있습니다. 탈퇴 시 파일과 계정의 삭제 순서 및 신고 기록의
+              처리 방법은 <Link href="/privacy" className="underline text-[var(--accent)]">개인정보처리방침</Link>에서 확인할 수 있습니다.
             </li>
           </ul>
         </section>
@@ -60,7 +60,7 @@ export default function TermsPage() {
             제3조 (통신판매중개 비관여 및 당사자 간 직접 거래 원칙)
           </h2>
           <p className="text-[var(--sub)]">
-            코스라운지은 코스어와 전문 작업자 또는 팀코 참여자 간의 만남과 소통을 지원하는 정보
+            코스라운지는 코스어와 전문 작업자 또는 팀코 참여자 간의 만남과 소통을 지원하는 정보
             플랫폼입니다. 서비스 내에서 결제·에스크로·정산을 대행하거나 중개 수수료를 징수하지
             않으며, 모든 예약금·작업비 정산, 일정 조율, 대관비 분담, 환불 및 작업 결과물에 관한
             계약과 책임은 거래 당사자 간에 직접 귀속됩니다.

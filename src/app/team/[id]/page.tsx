@@ -28,6 +28,7 @@ import {
 import { ShareCardModal } from "@/components/ShareCardModal";
 import { EditTeamPostModal } from "@/components/EditTeamPostModal";
 import { MentionText } from "@/components/MentionText";
+import { canApplyToTeam } from "@/lib/team-eligibility";
 
 export default function TeamDetailPage({
   params,
@@ -55,6 +56,7 @@ export default function TeamDetailPage({
   const [deleting, setDeleting] = useState(false);
   const [assigningSlotId, setAssigningSlotId] = useState<string | null>(null);
   const [assignHandleInput, setAssignHandleInput] = useState("");
+  const [savingSlot, setSavingSlot] = useState(false);
 
   const active = teamPosts.find((p) => p.id === id);
   const post = active ?? endedTeamPosts.find((p) => p.id === id);
@@ -85,6 +87,8 @@ export default function TeamDetailPage({
   const linkedEvent = events.find((e) => e.id === post.eventId);
   const isLocked = post.visibility === "members_only" && !isLoggedIn;
   const canManage = currentUser?.handle === post.authorHandle;
+  const needsProfile = isLoggedIn && (!currentUser || currentUser.onboardingCompleted === false);
+  const eligible = !needsProfile && canApplyToTeam(post.ageLimit, currentUser?.ageGroup, currentUser?.onboardingCompleted);
   const openCount = post.slots.filter((s) => s.status === "open").length;
 
   return (
@@ -244,7 +248,12 @@ export default function TeamDetailPage({
                           <>
                             <button
                               type="button"
-                              onClick={() => cycleSlotStatus(post.id, slot.id)}
+                              disabled={savingSlot}
+                              onClick={async () => {
+                                setSavingSlot(true);
+                                try { await cycleSlotStatus(post.id, slot.id); }
+                                finally { setSavingSlot(false); }
+                              }}
                               className="inline-flex items-center gap-1 text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)]"
                               title="모집장 권한으로 공석/조율중/확정 상태를 변경합니다"
                             >
@@ -253,13 +262,17 @@ export default function TeamDetailPage({
                             </button>
                             {assigningSlotId === slot.id ? (
                               <form
-                                onSubmit={(e) => {
+                                onSubmit={async (e) => {
                                   e.preventDefault();
-                                  updateTeamSlot(post.id, slot.id, {
+                                  if (savingSlot) return;
+                                  setSavingSlot(true);
+                                  const saved = await updateTeamSlot(post.id, slot.id, {
                                     status: "filled",
                                     matchedHandle:
                                       assignHandleInput.trim() || null,
                                   });
+                                  setSavingSlot(false);
+                                  if (!saved) return;
                                   setAssigningSlotId(null);
                                   setAssignHandleInput("");
                                 }}
@@ -267,6 +280,7 @@ export default function TeamDetailPage({
                               >
                                 <input
                                   type="text"
+                                  disabled={savingSlot}
                                   value={assignHandleInput}
                                   onChange={(e) =>
                                     setAssignHandleInput(e.target.value)
@@ -277,6 +291,7 @@ export default function TeamDetailPage({
                                 />
                                 <button
                                   type="submit"
+                                  disabled={savingSlot}
                                   aria-label="확정자 저장"
                                   className="p-1 rounded-md bg-[var(--accent)] text-white"
                                 >
@@ -321,6 +336,14 @@ export default function TeamDetailPage({
                           <span className="text-sm font-semibold text-[var(--accent)]">
                             {slot.status === "pending" ? "조율 중" : "공석"}
                           </span>
+                        ) : isLoggedIn && !eligible ? (
+                          needsProfile ? (
+                            <Link href={`/onboarding?next=/team/${post.id}`} className="text-xs font-semibold text-[var(--accent)] underline">
+                              프로필 설정 후 지원
+                            </Link>
+                          ) : (
+                            <span className="text-xs font-semibold text-[var(--sub)]">성인만 지원 가능</span>
+                          )
                         ) : (
                           <button
                             type="button"
@@ -387,7 +410,7 @@ export default function TeamDetailPage({
                   X 공유용 모집표 이미지 저장
                 </button>
 
-                {post.openChatUrl && (
+                {post.openChatUrl && (eligible || canManage) && (
                   <a
                     href={post.openChatUrl}
                     target="_blank"

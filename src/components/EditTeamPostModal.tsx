@@ -1,5 +1,7 @@
 "use client";
 
+import { Modal } from "@/components/Modal";
+
 import React, { useState } from "react";
 import { Plus, Save, Trash2, X } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
@@ -24,7 +26,7 @@ export function EditTeamPostModal({
   const [title, setTitle] = useState(post.title);
   const [genre, setGenre] = useState(post.genre);
   const today = koreaDate();
-  const [eventId, setEventId] = useState(events.find(ev => ev.id === post.eventId)?.id ?? "none");
+  const [eventId, setEventId] = useState(post.eventId ?? "none");
   const selectedEvent = events.find(ev => ev.id === eventId);
   const [purpose, setPurpose] = useState<"event" | "studio" | "outdoor">(
     post.purpose
@@ -37,14 +39,18 @@ export function EditTeamPostModal({
   const [visibility, setVisibility] = useState<VisibilityMode>(post.visibility);
   const [openChatUrl, setOpenChatUrl] = useState(post.openChatUrl ?? "");
   const [description, setDescription] = useState(post.description);
-  const [slots, setSlots] = useState<TeamSlot[]>(
-    post.slots.map((s) => ({ ...s }))
-  );
+  const [originalSlots] = useState(() => post.slots);
+  const [slots, setSlots] = useState<TeamSlot[]>(() => originalSlots.map(s => ({ ...s })));
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     const validSlots = slots.filter((s) => s.characterName.trim());
+    if (validSlots.length !== slots.length) {
+      showToast("이름이 비어 있는 배역을 채우거나 삭제해 주세요.");
+      return;
+    }
     if (
       validSlots.length === 0 ||
       !title.trim() ||
@@ -78,7 +84,7 @@ export function EditTeamPostModal({
               ? s.matchedHandle.replace(/^@+/, "").trim() || undefined
               : undefined,
         })),
-      });
+      }, originalSlots);
       if (ok) onClose();
     } finally {
       setSaving(false);
@@ -86,9 +92,9 @@ export function EditTeamPostModal({
   };
 
   return (
-    <div
+    <Modal label="팀코 모집글 수정"
       className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto"
-      onClick={onClose}
+      onClose={() => { if (!saving) onClose(); }}
     >
       <div
         className="w-full max-w-2xl rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-6 sm:p-7 shadow-2xl my-8 max-h-[90vh] overflow-y-auto"
@@ -101,6 +107,7 @@ export function EditTeamPostModal({
           <button
             type="button"
             onClick={onClose}
+            disabled={saving}
             aria-label="닫기"
             className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)]"
           >
@@ -108,7 +115,8 @@ export function EditTeamPostModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <form onSubmit={handleSubmit} aria-busy={saving}>
+          <fieldset disabled={saving} className="min-w-0 mt-5 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-semibold text-[var(--ink)] mb-1">
@@ -141,6 +149,9 @@ export function EditTeamPostModal({
                 className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2 text-sm"
               >
                 <option value="none">개별 스튜디오·야외 촬영</option>
+                {eventId !== "none" && !selectedEvent && (
+                  <option value={eventId}>기존 연동 행사 유지</option>
+                )}
                 {events.map((ev) => (
                   <option key={ev.id} value={ev.id}>
                     {ev.shortName} ({ev.dateLabel})
@@ -418,8 +429,9 @@ export function EditTeamPostModal({
               {saving ? "저장 중..." : "변경 사항 저장"}
             </button>
           </div>
+          </fieldset>
         </form>
       </div>
-    </div>
+    </Modal>
   );
 }

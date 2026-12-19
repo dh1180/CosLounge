@@ -6,6 +6,7 @@ import { CheckCircle2, ExternalLink, Flame, Flag, Lock, X } from "lucide-react";
 import { CosUser } from "@/lib/types";
 import { buildXProfileUrl, upgradeAvatarUrl } from "@/lib/security";
 import { useCosMeet } from "@/context/CosMeetContext";
+import { Modal } from "@/components/Modal";
 
 const AVATAR_TONES = [
   "bg-[var(--wash)] text-[var(--accent)]",
@@ -274,12 +275,12 @@ export function ReportButton({
       </button>
 
       {open && (
-        <div
+        <Modal label="비공개 신고 접수"
           className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4"
-          onClick={() => setOpen(false)}
+          onClose={() => { if (!submitting) setOpen(false); }}
         >
           <div
-            className="w-full max-w-md rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-6 shadow-2xl text-left"
+            className="w-full max-w-md max-h-[91dvh] overflow-y-auto rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-6 shadow-2xl text-left"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -294,6 +295,7 @@ export function ReportButton({
               <button
                 type="button"
                 aria-label="닫기"
+                disabled={submitting}
                 onClick={() => setOpen(false)}
                 className="p-1 rounded-lg text-[var(--muted)] hover:text-[var(--ink)]"
               >
@@ -354,6 +356,7 @@ export function ReportButton({
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
+                  disabled={submitting}
                   className="px-3.5 py-2 rounded-xl border border-[var(--line-strong)] text-xs font-semibold"
                 >
                   취소
@@ -368,7 +371,7 @@ export function ReportButton({
               </div>
             </form>
           </div>
-        </div>
+        </Modal>
       )}
     </>
   );

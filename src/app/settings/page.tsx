@@ -29,6 +29,7 @@ function SettingsInner() {
     currentUser,
     setLoginModalOpen,
     linkXIdentity,
+    retrySnapshot,
     darkMode,
     toggleDarkMode,
     updateUserVisibility,
@@ -41,13 +42,14 @@ function SettingsInner() {
   } = useCosMeet();
 
   const [linkingX, setLinkingX] = useState(false);
+  const syncFailed = searchParams.get("x_linked") === "0";
 
   useEffect(() => {
-    if (searchParams.get("x_linked") === "1") {
-      showToast("X 계정 연동이 완료되어 X 인증 뱃지가 적용되었습니다!");
+    if (searchParams.get("x_linked") === "1" && currentUser?.xVerified) {
+      showToast("X 계정 인증이 완료되었습니다.");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
+  }, [searchParams, currentUser?.xVerified]);
 
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
@@ -92,7 +94,7 @@ function SettingsInner() {
     try {
       const res = await fetch("/api/account/delete", { method: "DELETE" });
       const data = await res.json();
-      if (!res.ok) {
+      if (!res.ok || data.ok !== true || data.mode !== backendMode) {
         showToast(data.error || "회원 탈퇴 처리에 실패했습니다.");
         return;
       }
@@ -133,7 +135,7 @@ function SettingsInner() {
               프로필 공개 범위
             </h2>
             <p className="text-xs text-[var(--sub)] mt-0.5">
-              &lsquo;회원만 공개&rsquo;로 설정하면 검색엔진(구글·네이버) 색인에서 자동 제외됩니다.
+              회원만 공개하면 검색엔진에 색인 제외를 요청해요. 외부 서비스의 기존 미리보기는 갱신될 때까지 남을 수 있어요.
             </p>
           </div>
           {!isLoggedIn && (
@@ -160,7 +162,7 @@ function SettingsInner() {
             >
               <div className="flex items-center gap-2 font-semibold text-sm text-[var(--ink)]">
                 <Globe className="w-4 h-4 text-[var(--accent)]" />
-                전체 공개 (권장)
+                전체 공개
               </div>
               <p className="text-xs text-[var(--sub)] mt-1">
                 X·카카오톡 공유 시 미리보기 카드 생성 및 검색 노출 허용
@@ -207,8 +209,8 @@ function SettingsInner() {
               </h2>
               <p className="text-xs text-[var(--sub)]">
                 {currentUser.xVerified
-                  ? "X OAuth 인증이 완료되어 프로필과 게시글에 공식 X 인증 뱃지가 표시됩니다."
-                  : "카카오·Google·이메일로 가입했더라도 본인 X 계정을 한 번 연동하면 공식 X 인증 뱃지와 프로필 링크가 활성화됩니다."}
+                  ? "X 계정 연동을 확인했습니다. 코스라운지 프로필과 게시글에 연동 배지가 표시됩니다."
+                  : "본인 X 계정을 연동하면 코스라운지에 연동 배지와 프로필 링크가 표시됩니다."}
               </p>
             </div>
 
@@ -243,6 +245,31 @@ function SettingsInner() {
               </button>
             )}
           </div>
+          {syncFailed && (
+            <div role="alert" className="text-sm text-[var(--sub)]">
+              X 계정 인증 정보를 저장하지 못했습니다.{" "}
+              <button type="button" disabled={linkingX} className="font-semibold underline"
+                onClick={async () => {
+                  setLinkingX(true);
+                  try {
+                    const response = await fetch("/api/auth/sync-x", { method: "POST" });
+                    if (!response.ok || !(await response.json()).verified) {
+                      showToast("연동된 계정 정보를 확인할 수 없어요. X 계정 연동을 다시 진행해 주세요.");
+                      return;
+                    }
+                    retrySnapshot();
+                    router.replace("/settings?x_linked=1");
+                  } catch {
+                    showToast("인증 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+                  } finally {
+                    setLinkingX(false);
+                  }
+                }}
+              >
+                연동 정보 다시 저장
+              </button>
+            </div>
+          )}
         </section>
       )}
 
@@ -368,7 +395,7 @@ function SettingsInner() {
                 회원 탈퇴
               </div>
               <p className="text-xs text-[var(--sub)] mt-0.5">
-                계정과 프로필·포트폴리오·채팅·보관함 데이터가 영구 삭제되며 복구할 수 없습니다.
+                업로드한 파일부터 삭제한 뒤 계정을 삭제합니다. 중간에 실패해도 이미 삭제한 파일은 복구할 수 없습니다.
               </p>
             </div>
             {isLoggedIn && !confirmDeleteOpen && (

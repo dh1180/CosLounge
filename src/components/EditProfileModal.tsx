@@ -1,5 +1,7 @@
 "use client";
 
+import { Modal } from "@/components/Modal";
+
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -47,6 +49,7 @@ export function EditProfileModal({
   const { updateMyProfile, linkXIdentity } = useCosMeet();
 
   const [handle, setHandle] = useState(user.handle);
+  const handleRequest = React.useRef(0);
   const [handleStatus, setHandleStatus] = useState<{
     checked: boolean;
     available: boolean;
@@ -83,6 +86,7 @@ export function EditProfileModal({
     user.handle.toLowerCase();
 
   const checkHandle = async () => {
+    const request = ++handleRequest.current;
     const clean = handle.trim().replace(/^@+/, "");
     if (clean.toLowerCase() === user.handle.toLowerCase()) {
       setHandle(user.handle);
@@ -109,6 +113,7 @@ export function EditProfileModal({
         `/api/auth/check-handle?handle=${encodeURIComponent(local.handle)}`
       );
       const data = await res.json();
+      if (request !== handleRequest.current) return false;
       setHandle(local.handle);
       setHandleStatus({
         checked: true,
@@ -119,6 +124,7 @@ export function EditProfileModal({
       });
       return Boolean(data.available);
     } catch {
+      if (request !== handleRequest.current) return false;
       setHandleStatus({
         checked: true,
         available: false,
@@ -189,9 +195,9 @@ export function EditProfileModal({
   };
 
   return (
-    <div
+    <Modal label="프로필 수정"
       className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto"
-      onClick={onClose}
+      onClose={() => { if (!saving) onClose(); }}
     >
       <div
         className="w-full max-w-2xl rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-6 sm:p-7 shadow-2xl my-8 max-h-[90vh] overflow-y-auto"
@@ -207,6 +213,7 @@ export function EditProfileModal({
           <button
             type="button"
             onClick={onClose}
+            disabled={saving}
             aria-label="닫기"
             className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)]"
           >
@@ -255,6 +262,7 @@ export function EditProfileModal({
                     required
                     value={handle}
                     onChange={(e) => {
+                      handleRequest.current++;
                       setHandle(e.target.value);
                       setHandleStatus({ checked: false, available: false });
                     }}
@@ -539,6 +547,7 @@ export function EditProfileModal({
             <button
               type="button"
               onClick={onClose}
+              disabled={saving}
               className="px-4 py-2 rounded-xl border border-[var(--line-strong)] text-sm font-semibold"
             >
               취소
@@ -554,6 +563,6 @@ export function EditProfileModal({
           </div>
         </form>
       </div>
-    </div>
+    </Modal>
   );
 }

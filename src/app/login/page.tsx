@@ -9,7 +9,7 @@ import { AlertCircle, CheckCircle2, Lock, Mail } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 import { emailSignupResult } from "@/lib/email-signup";
-import { sanitizeRedirectPath } from "@/lib/security";
+import { resolveSignInDestination, sanitizeRedirectPath, signInDestination } from "@/lib/security";
 
 function LoginInner() {
   const router = useRouter();
@@ -66,7 +66,7 @@ function LoginInner() {
       }
 
       if (mode === "signin") {
-        const { error } = await supabase.auth.signInWithPassword({
+        const { data, error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
           password,
         });
@@ -80,8 +80,9 @@ function LoginInner() {
           );
           return;
         }
+        const destination = await resolveSignInDestination(supabase, data.user.id, nextPath);
         showToast("코스라운지에 로그인했습니다.");
-        router.push(nextPath);
+        router.replace(destination);
         router.refresh();
       } else {
         if (password.length < 8) {
@@ -92,7 +93,7 @@ function LoginInner() {
           email: email.trim(),
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/auth/callback?next=/onboarding`,
+            emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
           },
         });
         switch (emailSignupResult(response)) {
@@ -103,7 +104,7 @@ function LoginInner() {
             return;
           case "signed-in":
             showToast("회원가입이 완료되었습니다! 프로필을 설정해 주세요.");
-            router.push("/onboarding");
+            router.replace(signInDestination(nextPath, false));
             router.refresh();
             return;
           case "confirmation-sent":

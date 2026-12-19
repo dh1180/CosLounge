@@ -1,9 +1,15 @@
 "use client";
 
 import { mascotImage } from "@/lib/mascots";
+import { persistClientRequest, persistProProfile, persistTeamPost } from "@/lib/supabase/listings";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { upcoming, koreaDate, splitTeamPosts, untilKoreaMidnight } from "@/lib/events-data";
+import type { EventSourceStatus } from "@/lib/events-data";
 import { useBrowserState } from "./useBrowserState";
 import { persistBlock, persistSavedItem } from "@/lib/supabase/preferences";
+import { insertOnce, persistReaction, sendApplication } from "@/lib/supabase/conversation-writes";
+import { addMessage, changedReaction, chatMessage, COMMENT_LIMIT, mergeRooms, MESSAGE_LIMIT, reactionQueue, remaining } from "@/lib/conversations";
+import { canApplyToTeam } from "@/lib/team-eligibility";
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import {
   INITIAL_CHAT_ROOMS,
@@ -30,6 +36,7 @@ import {
   VisibilityMode,
 } from "@/lib/types";
 import { getBackendMode } from "@/lib/env";
+import { persistProfile, type ProfileChange } from "@/lib/supabase/profile-writes";
 import {
   normalizeSocialHandle,
   sanitizeExternalUrl,
@@ -38,7 +45,8 @@ import {
 } from "@/lib/security";
 import { uploadMediaImage } from "@/lib/media-upload";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
-import { fetchProductionSnapshot } from "@/lib/supabase/repository";
+import { usePathname } from "next/navigation";
+import { fetchChatRooms, fetchProductionSnapshot, fetchThreadPage, needsChat, sectionsFor } from "@/lib/supabase/repository";
 
 export interface ApplicationModalTarget {
   contextType: "team" | "pro" | "request" | "promo";
@@ -51,6 +59,10 @@ export interface ApplicationModalTarget {
 }
 
 interface CosMeetContextValue {
+  loadComments: (postId: string) => Promise<void>;
+  loadChatMessages: (roomId: string, refresh?: boolean) => Promise<void>;
+  unavailable: string[];
+  retrySnapshot: () => void;
   backendMode: "supabase" | "demo";
   isHydrating: boolean;
   authUserId: string | null;
@@ -80,6 +92,7 @@ interface CosMeetContextValue {
   events: CosEvent[];
   isSyncingEvents: boolean;
   eventsSyncedAt: string | null;
+  eventsSources: EventSourceStatus[];
   syncOfficialEvents: (silent?: boolean) => Promise<void>;
   users: CosUser[];
   teamPosts: TeamPost[];
@@ -90,13 +103,14 @@ interface CosMeetContextValue {
   chatRooms: ChatRoom[];
 
   getUserByHandle: (handle: string) => CosUser | undefined;
-  cycleSlotStatus: (teamPostId: string, slotId: string) => void;
+  cycleSlotStatus: (teamPostId: string, slotId: string) => Promise<boolean>;
   updateTeamSlot: (
     teamPostId: string,
     slotId: string,
     patch: { status?: SlotStatus; matchedHandle?: string | null; note?: string }
-  ) => void;
+  ) => Promise<boolean>;
   createTeamPost: (input: {
+    sourceXId?: string;
     coverImage?: string;
     title: string;
     genre: string;
@@ -109,7 +123,7 @@ interface CosMeetContextValue {
     openChatUrl?: string;
     description: string;
     slots: Omit<TeamSlot, "id">[];
-  }) => string;
+  }) => Promise<string | null>;
   updateTeamPost: (
     postId: string,
     patch: {
@@ -125,13 +139,14 @@ interface CosMeetContextValue {
       openChatUrl?: string;
       description: string;
       slots: TeamSlot[];
-    }
+    },
+    originalSlots?: TeamSlot[]
   ) => Promise<boolean>;
   deleteTeamPost: (postId: string) => Promise<boolean>;
 
   createProProfile: (input: {
     category: ProCategory;
-    nickname: string;
+    shopName: string;
     handle: string;
     xHandle?: string;
     openChatUrl?: string;
@@ -145,11 +160,13 @@ interface CosMeetContextValue {
     styleTags: string[];
     availableEventIds: string[];
     availableDatesLabel: string;
-  }) => boolean;
+  }) => Promise<boolean>;
 
   updateProProfile: (
     proId: string,
     patch: {
+      shopName: string;
+      paused: boolean;
       title: string;
       summary: string;
       region: string;
@@ -162,7 +179,7 @@ interface CosMeetContextValue {
       availableEventIds: string[];
       availableDatesLabel: string;
     }
-  ) => void;
+  ) => Promise<boolean>;
   deleteProProfile: (proId: string) => Promise<boolean>;
 
   upsertPromoProfile: (input: {
@@ -178,7 +195,8 @@ interface CosMeetContextValue {
     headline: string;
     bio: string;
     visibility: VisibilityMode;
-  }) => void;
+    onboarding?: boolean;
+  }) => Promise<{ ok: boolean; error?: string }>;
 
   updateMyProfile: (input: {
     handle?: string;
@@ -204,7 +222,7 @@ interface CosMeetContextValue {
     region: string;
     budgetText: string;
     description: string;
-  }) => void;
+  }) => Promise<boolean>;
   updateClientRequest: (
     reqId: string,
     patch: Partial<
@@ -220,17 +238,18 @@ interface CosMeetContextValue {
         | "eventId"
       >
     >
-  ) => void;
-  deleteClientRequest: (reqId: string) => void;
+  ) => Promise<boolean>;
+  deleteClientRequest: (reqId: string) => Promise<boolean>;
 
   createCommunityPost: (input: {
+    id: string;
     board: CommunityBoardType;
     title: string;
     content: string;
     tags: string[];
     imageUrls?: string[];
     visibility: VisibilityMode;
-  }) => void;
+  }) => Promise<boolean>;
   updateCommunityPost: (
     postId: string,
     patch: {
@@ -240,43 +259,44 @@ interface CosMeetContextValue {
       tags: string[];
       visibility: VisibilityMode;
     }
-  ) => void;
-  deleteCommunityPost: (postId: string) => void;
+  ) => Promise<boolean>;
+  deleteCommunityPost: (postId: string) => Promise<boolean>;
   toggleCommunityLike: (postId: string) => void;
   toggleCommunityRepost: (postId: string) => void;
-  addCommunityComment: (postId: string, body: string) => void;
-  deleteCommunityComment: (postId: string, commentId: string) => void;
+  addCommunityComment: (postId: string, body: string, id: string) => Promise<boolean>;
+  deleteCommunityComment: (postId: string, commentId: string) => Promise<boolean>;
 
   addUserPortfolioPhoto: (
     handle: string,
     photo: {
+      id: string;
       title: string;
       genre: string;
       caption: string;
       imageUrl: string;
     }
-  ) => void;
+  ) => Promise<boolean>;
   updateUserPortfolioPhoto: (
     handle: string,
     photoId: string,
     patch: { title: string; genre: string; caption: string }
-  ) => void;
-  pinUserPortfolioPhoto: (handle: string, photoId: string) => void;
-  removeUserPortfolioPhoto: (handle: string, photoIndex: number) => void;
+  ) => Promise<boolean>;
+  pinUserPortfolioPhoto: (handle: string, photoId: string) => Promise<boolean>;
+  removeUserPortfolioPhoto: (handle: string, photoIndex: number) => Promise<boolean>;
 
   bumpUserPromo: (handle: string) => void;
   updateUserVisibility: (handle: string, visibility: VisibilityMode) => void;
-  updateUserAvatar: (handle: string, avatarUrl: string) => void;
-  updateUserCover: (handle: string, coverUrl: string | null) => void;
+  updateUserAvatar: (handle: string, avatarUrl: string) => Promise<boolean>;
+  updateUserCover: (handle: string, coverUrl: string | null) => Promise<boolean>;
 
   applicationTarget: ApplicationModalTarget | null;
   openApplicationModal: (target: ApplicationModalTarget) => void;
   closeApplicationModal: () => void;
-  submitApplication: (formSummary: string) => string;
+  submitApplication: (formSummary: string, id: string) => Promise<string>;
 
-  sendChatMessage: (roomId: string, body: string, imageUrl?: string) => void;
-  confirmChatMatch: (roomId: string) => void;
-  submitMannerReview: (roomId: string, keywords: string[]) => void;
+  sendChatMessage: (roomId: string, body: string, id: string, imageUrl?: string) => Promise<boolean>;
+  confirmChatMatch: (roomId: string) => Promise<boolean>;
+  submitMannerReview: (roomId: string, keywords: string[]) => Promise<boolean>;
 
   toast: string | null;
   showToast: (msg: string) => void;
@@ -301,6 +321,10 @@ const isList = (value: unknown) =>
   Array.isArray(value) && value.every((item) => typeof item?.id === "string");
 
 export function CosMeetProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const [snapshotPath, setSnapshotPath] = useState("");
+  const [unavailable, setUnavailable] = useState<string[]>([]);
+  const [reload, setReload] = useState(0);
   const backendMode = getBackendMode();
   const isLiveBackend = backendMode === "supabase";
 
@@ -311,9 +335,10 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     "sessionStorage",
     !isLiveBackend
   );
-  const preferences = useRef({ uid: null as string | null, revision: 0, blockRevision: 0, pending: new Set<string>() });
+  const preferences = useRef({ uid: null as string | null, revision: 0, blockRevision: 0, profileRevision: 0, teamRevision: 0, proRevision: 0, requestRevision: 0, communityRevision: 0, pending: new Set<string>() });
   const [authUserId, setAuthUserId] = useState<string | null>(null);
-  const [isHydrating, setIsHydrating] = useState<boolean>(isLiveBackend);
+  const [loading, setIsHydrating] = useState<boolean>(isLiveBackend);
+  const isHydrating = loading || (isLiveBackend && pathname !== snapshotPath);
   const [isLoginModalOpen, setLoginModalOpen] = useState(false);
   const [darkMode, setDarkMode, themeFailed] = useBrowserState(
     "dark",
@@ -342,6 +367,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
   const [events, setEvents] = useState<CosEvent[]>(() => upcoming());
   const [isSyncingEvents, setIsSyncingEvents] = useState(false);
   const [eventsSyncedAt, setEventsSyncedAt] = useState<string | null>(null);
+  const [eventsSources, setEventsSources] = useState<EventSourceStatus[]>([]);
   const [users, setUsers, usersFailed] = useBrowserState<CosUser[]>(
     "users",
     isLiveBackend ? EMPTY_USERS : INITIAL_USERS,
@@ -414,18 +440,46 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     }, 3200);
   };
 
-  // Supabase query builders are lazy. Optimistic updates must still await the write.
-  const syncChange = async (label: string, query: PromiseLike<{ error: unknown }>) => {
+  // Only an opened thread needs its body. Keep messages received during the request.
+  const loadThread = async (kind: "comments" | "messages", id: string, refresh = false) => {
+    if (!isLiveBackend) return;
+    const client = getBrowserSupabaseClient();
     const session = preferences.current;
+    const key = kind + ":" + id;
+    const post = kind === "comments" ? communityPosts.find(p => p.id === id) : undefined;
+    const room = kind === "messages" ? chatRooms.find(r => r.id === id) : undefined;
+    if (!client || session.pending.has(key) || (!post && !room)) return;
+    const cursor = refresh ? undefined : post
+      ? post.comments.filter(c => c.sentAt).at(-1)
+      : room && room.messages.length > 1 ? room.messages.find(m => m.sentAt) : undefined;
+    session.pending.add(key);
     try {
-      const { error } = await query;
-      if (error) throw error;
-    } catch {
-      if (session === preferences.current) {
-        showToast(`${label} 변경 사항이 서버에 저장되지 않았어요. 새로고침 후 다시 시도해 주세요.`);
+      const page = await fetchThreadPage(client, kind, id, usersRef.current, cursor);
+      if (preferences.current !== session) return;
+      if (post) {
+        setCommunityPosts(prev => prev.map(p => {
+          if (p.id !== id) return p;
+          const comments = [...new Map([...p.comments, ...page.comments].map(c => [c.id, c])).values()]
+            .sort((a, b) => (a.sentAt ?? "~").localeCompare(b.sentAt ?? "~") || a.id.localeCompare(b.id));
+          return { ...p, comments, hasMoreComments: page.more, commentCount: page.more ? p.commentCount : comments.length };
+        }));
+      } else {
+        setChatRooms(prev => prev.map(r => {
+          if (r.id !== id) return r;
+          const messages = [...new Map([...r.messages, ...page.messages].map(m => [m.id, m])).values()]
+            .sort((a, b) => (a.sentAt ?? "~").localeCompare(b.sentAt ?? "~") || a.id.localeCompare(b.id));
+          return { ...r, messages, hasEarlier: refresh && r.messages.length > page.messages.length
+            ? r.hasEarlier : page.more };
+        }));
       }
+    } catch {
+      if (preferences.current === session) showToast("내용을 불러오지 못했어요. 다시 시도해 주세요.");
+    } finally {
+      session.pending.delete(key);
     }
   };
+  const loadComments = (postId: string) => loadThread("comments", postId);
+  const loadChatMessages = (roomId: string, refresh?: boolean) => loadThread("messages", roomId, refresh);
 
   // Production Supabase auth & live snapshot hydration
   useEffect(() => {
@@ -439,22 +493,48 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     const hydrate = async (uid: string | null) => {
       const current = ++request;
       if (uid !== preferences.current.uid) {
-        preferences.current = { uid, revision: 0, blockRevision: 0, pending: new Set() };
+        preferences.current = { uid, revision: 0, blockRevision: 0, profileRevision: 0, teamRevision: 0, proRevision: 0, requestRevision: 0, communityRevision: 0, pending: new Set() };
+        setApplicationTarget(null);
+        setUsers(EMPTY_USERS);
+        setChatRooms(EMPTY_CHAT_ROOMS);
+        setCommunityPosts(EMPTY_COMMUNITY_POSTS);
+        setProProfiles(EMPTY_PRO_PROFILES);
+        setTeamPosts(EMPTY_TEAM_POSTS);
+        setClientRequests(EMPTY_CLIENT_REQUESTS);
         setSaved(EMPTY_STRINGS);
         setBlockedHandles(EMPTY_STRINGS);
         setIsHydrating(true);
       }
       setAuthUserId(uid);
-      const { revision, blockRevision } = preferences.current;
+      const { revision, blockRevision, profileRevision, teamRevision, proRevision, requestRevision, communityRevision } = preferences.current;
       try {
-        const snapshot = await fetchProductionSnapshot(supabase, uid);
-        if (cancelled || current !== request || !snapshot) return;
-        setUsers(snapshot.users);
-        setTeamPosts(snapshot.teamPosts);
-        setProProfiles(snapshot.proProfiles);
-        setClientRequests(snapshot.clientRequests);
-        setCommunityPosts(snapshot.communityPosts);
-        setChatRooms(snapshot.chatRooms);
+        const snapshot = await fetchProductionSnapshot(supabase, uid, pathname);
+        if (cancelled || current !== request) return;
+        setUnavailable(snapshot.failed);
+        const ok = (key: string) => !snapshot.failed.includes(key);
+        // A role change, photo edit or handle change can finish while this read is in flight.
+        // Restart with the committed identity so other sections cannot restore an old handle.
+        if (profileRevision !== preferences.current.profileRevision || proRevision !== preferences.current.proRevision) {
+          setReload(n => n + 1);
+          return;
+        }
+        if (ok("users")) setUsers(snapshot.users);
+        if (ok("teams") && teamRevision === preferences.current.teamRevision) setTeamPosts(snapshot.teamPosts);
+        if (ok("pros") && proRevision === preferences.current.proRevision) setProProfiles(snapshot.proProfiles);
+        if (ok("requests") && requestRevision === preferences.current.requestRevision) setClientRequests(snapshot.clientRequests);
+        if (ok("community") && sectionsFor(pathname).community && communityRevision === preferences.current.communityRevision) {
+          setCommunityPosts((previous) => {
+            const byId = new Map(previous.map((post) => [post.id, post]));
+            return snapshot.communityPosts.map((fresh) => {
+              const prior = byId.get(fresh.id);
+              if (!prior?.comments.length || prior.commentCount !== fresh.commentCount) return fresh;
+              return { ...fresh, comments: prior.comments, hasMoreComments: prior.hasMoreComments };
+            });
+          });
+        }
+        if (ok("chat") && uid) {
+          setChatRooms((previous) => mergeRooms(previous, snapshot.chatRooms));
+        }
         if (uid) {
           // A refresh started before a completed save must not undo that save.
           if (snapshot.saved && revision === preferences.current.revision) setSaved(snapshot.saved);
@@ -465,8 +545,13 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
           setSaved(EMPTY_STRINGS);
           setBlockedHandles(EMPTY_STRINGS);
         }
+      } catch {
+        if (!cancelled && current === request) setUnavailable(["snapshot"]);
       } finally {
-        if (!cancelled && current === request) setIsHydrating(false);
+        if (!cancelled && current === request) {
+          setSnapshotPath(pathname);
+          setIsHydrating(false);
+        }
       }
     };
 
@@ -474,8 +559,10 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       if (!cancelled && request === 0) void hydrate(data.user?.id ?? null);
     });
 
-    const { data: authSub } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: authSub } = supabase.auth.onAuthStateChange((event, session) => {
       if (cancelled) return;
+      if (request > 0 && (session?.user.id ?? null) === preferences.current.uid &&
+          (event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED" || event === "SIGNED_IN")) return;
       void hydrate(session?.user?.id ?? null);
     });
 
@@ -485,6 +572,8 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     };
   }, [
     isLiveBackend,
+    pathname,
+    reload,
     setBlockedHandles,
     setChatRooms,
     setClientRequests,
@@ -495,64 +584,70 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     setUsers,
   ]);
 
-  // Production Supabase Realtime 1:1 chat message subscription
+  // The publication contains messages, not rooms. If a first message arrives
+  // before we know the room, read its metadata through the participant policy.
+  const chatEnabled = needsChat(pathname);
+  const findActiveRoom = React.useEffectEvent((roomId: string) => chatRooms.find((r) => r.id === roomId));
+  const refreshOpenThread = React.useEffectEvent((rooms: ChatRoom[]) => {
+    if (pathname !== "/chat") return;
+    const selected = new URLSearchParams(window.location.search).get("room");
+    const room = rooms.find((r) => r.id === selected) ?? rooms[0];
+    if (room && !blockedHandles.includes(room.partnerHandle.replace(/^@/, "").toLowerCase())) {
+      void loadChatMessages(room.id, true);
+    }
+  });
   useEffect(() => {
-    if (!isLiveBackend || !authUserId) return;
-    const supabase = getBrowserSupabaseClient();
-    if (!supabase) return;
-
-    const channel = supabase
-      .channel(`coslounge-chat-${authUserId}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "chat_messages" },
-        (payload) => {
-          const row = payload.new as {
-            id: string;
-            room_id: string;
-            sender_id: string;
-            body: string;
-            image_url?: string | null;
-            is_application_form?: boolean;
-            created_at?: string;
-          };
-          const sender = usersRef.current.find((u) => u.id === row.sender_id);
-          const senderHandle = sender?.handle ?? "partner";
-          const createdAt = row.created_at
-            ? new Date(row.created_at).toLocaleTimeString("ko-KR", {
-                hour: "2-digit",
-                minute: "2-digit",
-              })
-            : "방금 전";
-
-          setChatRooms((prev) =>
-            prev.map((room) => {
-              if (room.id !== row.room_id) return room;
-              if (room.messages.some((m) => m.id === row.id)) return room;
-              return {
-                ...room,
-                messages: [
-                  ...room.messages,
-                  {
-                    id: row.id,
-                    senderHandle,
-                    body: row.body,
-                    imageUrl: row.image_url ?? undefined,
-                    isApplicationForm: Boolean(row.is_application_form),
-                    createdAt,
-                  },
-                ],
-              };
-            })
-          );
-        }
-      )
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
+    if (!isLiveBackend || !authUserId || !chatEnabled || isHydrating) return;
+    const client = getBrowserSupabaseClient();
+    if (!client) return;
+    let active = true;
+    let subscribed = false;
+    const current = () => active && preferences.current.uid === authUserId;
+    const refresh = async (includeHistory: boolean) => {
+      if (!current()) return;
+      try {
+        const rooms = await fetchChatRooms(client, authUserId, usersRef.current);
+        if (!current()) return;
+        setChatRooms((prev) => mergeRooms(prev, rooms));
+        if (includeHistory) refreshOpenThread(rooms);
+      } catch {
+        if (current()) showToast("채팅 목록을 새로 불러오지 못했어요. 잠시 후 다시 확인해 주세요.");
+      }
     };
-  }, [isLiveBackend, authUserId, setChatRooms]);
+
+    const channel = client.channel("coslounge-chat-" + authUserId)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages" }, (payload) => {
+        if (!current()) return;
+        const row = payload.new;
+        const room = findActiveRoom(row.room_id);
+        if (!room) {
+          void refresh(false);
+          return;
+        }
+        const sender = usersRef.current.find((u) => u.id === row.sender_id);
+        const message = chatMessage(row.id, sender?.handle ?? room.partnerHandle, row.body,
+          row.created_at, row.image_url ?? undefined, row.is_application_form);
+        setChatRooms((prev) => addMessage(prev, room.id, message));
+      })
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          // Close the gap between the initial snapshot and the live subscription.
+          void refresh(subscribed);
+          subscribed = true;
+        }
+      });
+    const onReturn = () => {
+      if (document.visibilityState === "visible") void refresh(true);
+    };
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("online", onReturn);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("online", onReturn);
+      void client.removeChannel(channel);
+    };
+  }, [isLiveBackend, authUserId, chatEnabled, isHydrating, setChatRooms]);
 
   const syncOfficialEvents = async (silent = false) => {
     setIsSyncingEvents(true);
@@ -565,6 +660,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       }
       setEvents(data.events);
       setEventsSyncedAt(data.syncedAt ?? null);
+      setEventsSources(data.sources ?? []);
       if (!silent) {
         const verified = data.syncedAt && !data.includesSnapshot;
         showToast(
@@ -595,6 +691,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
         ) {
           setEvents(data.events);
           setEventsSyncedAt(data.syncedAt ?? null);
+          setEventsSources(data.sources ?? []);
         }
       })
       .catch(() => {
@@ -829,368 +926,160 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     return users.find((u) => u.handle.toLowerCase() === normalized);
   };
 
-  const cycleSlotStatus = (teamPostId: string, slotId: string) => {
-    const targetPost = teamPosts.find(
-      (post) =>
-        post.id === teamPostId &&
-        Boolean(currentUser) &&
-        post.authorHandle === currentUser?.handle
-    );
-    const targetSlot = targetPost?.slots.find((slot) => slot.id === slotId);
-    if (!targetPost || !targetSlot) return;
-
-    const order: SlotStatus[] = ["open", "pending", "filled"];
-    const nextStatus: SlotStatus =
-      order[(order.indexOf(targetSlot.status) + 1) % order.length];
-
-    setTeamPosts((prev) =>
-      prev.map((post) => {
-        if (post.id !== teamPostId) return post;
-        return {
-          ...post,
-          slots: post.slots.map((slot) => {
-            if (slot.id !== slotId) return slot;
-            return {
-              ...slot,
-              status: nextStatus,
-              matchedHandle:
-                nextStatus === "filled" ? slot.matchedHandle : undefined,
-            };
-          }),
-        };
-      })
-    );
-
-    if (isLiveBackend) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        void syncChange("모집 상태", supabase
-          .from("team_slots")
-          .update({
-            status: nextStatus,
-            ...(nextStatus !== "filled" ? { matched_handle: null } : {}),
-          })
-          .eq("id", slotId));
-      }
-    }
-
-    showToast("슬롯 모집 상태가 업데이트되었습니다.");
-  };
-
-  const updateTeamSlot: CosMeetContextValue["updateTeamSlot"] = (
-    teamPostId,
-    slotId,
-    patch
+  // Defer local changes and navigation until the whole write succeeds.
+  const saveListing = async (
+    key: string,
+    label: string,
+    write: (client: SupabaseClient, uid: string) => Promise<void>
   ) => {
-    const targetPost = teamPosts.find(
-      (post) =>
-        post.id === teamPostId &&
-        Boolean(currentUser) &&
-        post.authorHandle === currentUser?.handle
-    );
-    if (!targetPost) return;
-
-    const cleanMatched =
-      patch.matchedHandle === null
-        ? undefined
-        : patch.matchedHandle !== undefined
-        ? patch.matchedHandle.replace(/^@+/, "").trim() || undefined
-        : undefined;
-
-    setTeamPosts((prev) =>
-      prev.map((post) => {
-        if (post.id !== teamPostId) return post;
-        return {
-          ...post,
-          slots: post.slots.map((slot) => {
-            if (slot.id !== slotId) return slot;
-            const nextStatus = patch.status ?? slot.status;
-            return {
-              ...slot,
-              status: nextStatus,
-              matchedHandle:
-                nextStatus !== "filled"
-                  ? undefined
-                  : patch.matchedHandle !== undefined
-                  ? cleanMatched
-                  : slot.matchedHandle,
-              note: patch.note !== undefined ? patch.note : slot.note,
-            };
-          }),
-        };
-      })
-    );
-
-    if (isLiveBackend) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        const dbPatch: Record<string, unknown> = {};
-        if (patch.status !== undefined) dbPatch.status = patch.status;
-        if (patch.status && patch.status !== "filled") {
-          dbPatch.matched_handle = null;
-          dbPatch.matched_user_id = null;
-        } else if (patch.matchedHandle !== undefined) {
-          dbPatch.matched_handle = cleanMatched ?? null;
-          const matchedUser = cleanMatched
-            ? getUserByHandle(cleanMatched)
-            : undefined;
-          dbPatch.matched_user_id = matchedUser?.id ?? null;
-        }
-        if (patch.note !== undefined) dbPatch.note = patch.note;
-
-        void supabase
-          .from("team_slots")
-          .update(dbPatch)
-          .eq("id", slotId)
-          .then(({ error }) => {
-            if (error) {
-              showToast("슬롯 변경 사항을 저장하지 못했습니다.");
-            }
-          });
-      }
+    if (!isLiveBackend) return true;
+    const session = preferences.current;
+    const client = getBrowserSupabaseClient();
+    if (!client || !authUserId || session.uid !== authUserId || isHydrating) {
+      showToast("로그인 상태를 확인한 후 다시 시도해 주세요.");
+      return false;
     }
-
-    showToast("모집 슬롯 정보가 업데이트되었습니다.");
+    if (session.pending.has(key)) return false;
+    session.pending.add(key);
+    try {
+      await write(client, authUserId);
+      if (session !== preferences.current) return false;
+      if (key.startsWith("team:")) session.teamRevision++;
+      else if (key.startsWith("request:")) session.requestRevision++;
+      else session.proRevision++;
+      return true;
+    } catch (error) {
+      if (session === preferences.current) {
+        showToast(error && typeof error === "object" && "code" in error && error.code === "40001"
+          ? "다른 화면에서 배역이 변경됐어요. 최신 배역을 확인한 후 다시 수정해 주세요."
+          : `${label}에 실패했어요. 잠시 후 다시 시도해 주세요.`);
+      }
+      return false;
+    } finally {
+      session.pending.delete(key);
+    }
   };
 
-  const createTeamPost: CosMeetContextValue["createTeamPost"] = (input) => {
-    const newId =
-      typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `tp-${Date.now()}`;
-    const safeOpenChat = sanitizeExternalUrl(input.openChatUrl);
+  const updateTeamSlot: CosMeetContextValue["updateTeamSlot"] = async (
+    teamPostId, slotId, patch
+  ) => {
+    const post = teamPosts.find(p => p.id === teamPostId && p.authorHandle === currentUser?.handle);
+    const slot = post?.slots.find(s => s.id === slotId);
+    if (!post || !slot) return false;
+
+    const status = patch.status ?? slot.status;
+    const matchedHandle = status !== "filled" ? undefined
+      : patch.matchedHandle === undefined ? slot.matchedHandle
+      : patch.matchedHandle?.trim().replace(/^@+/, "") || undefined;
+    const next = { ...slot, status, matchedHandle, note: patch.note ?? slot.note };
+    const ok = await saveListing("team:" + teamPostId, "배역 저장", async (client) => {
+      const { data, error } = await client.from("team_slots").update({
+        status,
+        matched_handle: matchedHandle ?? null,
+        ...(matchedHandle && matchedHandle === slot.matchedHandle && slot.status === "filled"
+          ? {} : { matched_user_id: matchedHandle ? getUserByHandle(matchedHandle)?.id ?? null : null }),
+        ...(patch.note !== undefined ? { note: patch.note } : {}),
+      }).eq("id", slotId).eq("team_post_id", teamPostId)
+        .eq("status", slot.status).select("id").single();
+      if (error || data?.id !== slotId) throw error ?? new Error("Missing slot");
+    });
+    if (!ok) return false;
+    setTeamPosts(prev => prev.map(p => p.id !== teamPostId ? p : {
+      ...p, slots: p.slots.map(s => s.id === slotId ? next : s),
+    }));
+    showToast("모집 슬롯 정보가 업데이트되었습니다.");
+    return true;
+  };
+
+  const cycleSlotStatus: CosMeetContextValue["cycleSlotStatus"] = async (teamPostId, slotId) => {
+    const slot = teamPosts.find(p => p.id === teamPostId)?.slots.find(s => s.id === slotId);
+    if (!slot) return false;
+    const order: SlotStatus[] = ["open", "pending", "filled"];
+    return updateTeamSlot(teamPostId, slotId, {
+      status: order[(order.indexOf(slot.status) + 1) % order.length],
+    });
+  };
+
+  const listingId = (prefix: string) =>
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `${prefix}-${Date.now()}`;
+
+  const saveTeam = (post: TeamPost, previous?: TeamPost) =>
+    saveListing("team:" + (previous?.id ?? "new"), "팀코 모집글 저장", async (client, uid) => {
+      if (post.coverImage && post.coverImage !== previous?.coverImage) {
+        post.coverImage = await uploadMediaImage(post.coverImage, "team");
+      }
+      await persistTeamPost(client, uid, post, previous);
+    });
+
+  const createTeamPost: CosMeetContextValue["createTeamPost"] = async (input) => {
+    if (!currentUser || !input.slots.length) return null;
     const gradients = [
       "from-rose-600 via-pink-500 to-rose-400",
       "from-zinc-900 via-zinc-700 to-rose-600",
       "from-slate-800 via-zinc-700 to-rose-500",
     ];
-    const bannerGradient = gradients[teamPosts.length % gradients.length];
-    const slotsWithIds: TeamSlot[] = input.slots.map((s, idx) => ({
-      ...s,
-      id:
-        typeof crypto !== "undefined" && "randomUUID" in crypto
-          ? crypto.randomUUID()
-          : `sl-new-${Date.now()}-${idx}`,
-    }));
-    const newPost: TeamPost = {
-      id: newId,
-      authorHandle: currentUser?.handle ?? "yuna_cos",
+    const post: TeamPost = {
+      ...input,
+      id: listingId("tp"),
+      authorHandle: currentUser.handle,
       eventId: input.eventId || undefined,
-      title: input.title,
-      genre: input.genre,
-      purpose: input.purpose,
-      targetDate: input.targetDate,
-      region: input.region,
-      ageLimit: input.ageLimit,
-      description: input.description,
-      openChatUrl: safeOpenChat,
-      visibility: input.visibility,
-      coverImage: input.coverImage,
-      bannerGradient,
+      openChatUrl: sanitizeExternalUrl(input.openChatUrl),
+      bannerGradient: gradients[teamPosts.length % gradients.length],
       createdAt: "방금 전",
-      slots: slotsWithIds,
+      slots: input.slots.map((s, i) => ({
+        ...s, id: listingId("sl-new-" + i),
+        matchedHandle: s.status === "filled" ? s.matchedHandle?.trim().replace(/^@+/, "") || undefined : undefined,
+      })),
     };
-    setTeamPosts((prev) => [newPost, ...prev]);
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        void (async () => {
-          const uploadedCover = input.coverImage
-            ? await uploadMediaImage(input.coverImage, "team")
-            : null;
-          const { error: postErr } = await supabase.from("team_posts").insert({
-            id: newId,
-            author_id: authUserId,
-            event_slug: input.eventId || null,
-            title: input.title,
-            genre: input.genre,
-            purpose: input.purpose,
-            target_date: input.targetDate,
-            region: input.region,
-            age_limit: input.ageLimit,
-            description: input.description,
-            cover_image: uploadedCover,
-            open_chat_url: safeOpenChat ?? null,
-            visibility: input.visibility,
-            banner_gradient: bannerGradient,
-          });
-          if (postErr) {
-            showToast("팀코 모집글 DB 저장에 실패했습니다. 잠시 후 다시 시도해 주세요.");
-            return;
-          }
-          if (slotsWithIds.length > 0) {
-            await supabase.from("team_slots").insert(
-              slotsWithIds.map((slot, idx) => ({
-                id: slot.id,
-                team_post_id: newId,
-                character_name: slot.characterName,
-                role_type: slot.roleType,
-                status: slot.status,
-                matched_handle: slot.matchedHandle ?? null,
-                note: slot.note || "",
-                sort_order: idx,
-              }))
-            );
-          }
-        })();
-      }
-    }
-
+    if (!await saveTeam(post)) return null;
+    setTeamPosts(prev => [post, ...prev.filter(p => p.id !== post.id)]);
     showToast("새 팀코 모집글과 캐릭터 슬롯이 등록되었습니다!");
-    return newId;
+    return post.id;
   };
 
-  const updateTeamPost: CosMeetContextValue["updateTeamPost"] = async (
-    postId,
-    patch
-  ) => {
-    const existing = teamPosts.find(
-      (p) =>
-        p.id === postId &&
-        Boolean(currentUser) &&
-        p.authorHandle === currentUser?.handle
-    );
-    if (!existing) return false;
-
-    const safeOpenChat = sanitizeExternalUrl(patch.openChatUrl);
-    const normalizedSlots: TeamSlot[] = patch.slots.map((slot, idx) => ({
-      ...slot,
-      id:
-        slot.id && /^[0-9a-f-]{36}$/i.test(slot.id)
-          ? slot.id
-          : typeof crypto !== "undefined" && "randomUUID" in crypto
-          ? crypto.randomUUID()
-          : `sl-edit-${Date.now()}-${idx}`,
-      matchedHandle:
-        slot.status === "filled" && slot.matchedHandle
-          ? slot.matchedHandle.replace(/^@+/, "").trim() || undefined
-          : undefined,
-    }));
-
-    const nextCover =
-      patch.coverImage === null
-        ? undefined
-        : patch.coverImage !== undefined
-        ? patch.coverImage
-        : existing.coverImage;
-
-    setTeamPosts((prev) =>
-      prev.map((post) =>
-        post.id === postId
-          ? {
-              ...post,
-              title: patch.title,
-              genre: patch.genre,
-              eventId: patch.eventId || undefined,
-              purpose: patch.purpose,
-              targetDate: patch.targetDate,
-              region: patch.region,
-              ageLimit: patch.ageLimit,
-              visibility: patch.visibility,
-              openChatUrl: safeOpenChat,
-              coverImage: nextCover,
-              description: patch.description,
-              slots: normalizedSlots,
-            }
-          : post
-      )
-    );
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        const uploadedCover =
-          patch.coverImage === null
-            ? null
-            : patch.coverImage
-            ? await uploadMediaImage(patch.coverImage, "team")
-            : existing.coverImage ?? null;
-
-        const { error: postErr } = await supabase
-          .from("team_posts")
-          .update({
-            title: patch.title,
-            genre: patch.genre,
-            event_slug: patch.eventId || null,
-            purpose: patch.purpose,
-            target_date: patch.targetDate,
-            region: patch.region,
-            age_limit: patch.ageLimit,
-            visibility: patch.visibility,
-            open_chat_url: safeOpenChat ?? null,
-            cover_image: uploadedCover,
-            description: patch.description,
-          })
-          .eq("id", postId)
-          .eq("author_id", authUserId);
-
-        if (postErr) {
-          showToast("모집글 수정 저장에 실패했습니다.");
-          return false;
-        }
-
-        await supabase.from("team_slots").delete().eq("team_post_id", postId);
-        if (normalizedSlots.length > 0) {
-          await supabase.from("team_slots").insert(
-            normalizedSlots.map((slot, idx) => {
-              const matchedUser = slot.matchedHandle
-                ? getUserByHandle(slot.matchedHandle)
-                : undefined;
-              return {
-                id: slot.id,
-                team_post_id: postId,
-                character_name: slot.characterName,
-                role_type: slot.roleType,
-                status: slot.status,
-                matched_handle: slot.matchedHandle ?? null,
-                matched_user_id: matchedUser?.id ?? null,
-                note: slot.note || "",
-                sort_order: idx,
-              };
-            })
-          );
-        }
-      }
-    }
-
+  const updateTeamPost: CosMeetContextValue["updateTeamPost"] = async (postId, patch, originalSlots) => {
+    const existing = teamPosts.find(p => p.id === postId && p.authorHandle === currentUser?.handle);
+    if (!existing || !patch.slots.length) return false;
+    const post: TeamPost = {
+      ...existing,
+      ...patch,
+      eventId: patch.eventId || undefined,
+      openChatUrl: sanitizeExternalUrl(patch.openChatUrl),
+      coverImage: patch.coverImage === null ? undefined : patch.coverImage ?? existing.coverImage,
+      slots: patch.slots.map((s, i) => ({
+        ...s,
+        id: existing.slots.some(prev => prev.id === s.id) ? s.id : listingId("sl-edit-" + i),
+        matchedHandle: s.status === "filled" ? s.matchedHandle?.trim().replace(/^@+/, "") || undefined : undefined,
+      })),
+    };
+    if (!await saveTeam(post, originalSlots ? { ...existing, slots: originalSlots } : existing)) return false;
+    setTeamPosts(prev => prev.map(p => p.id === postId ? post : p));
     showToast("팀코 모집글이 수정되었습니다.");
     return true;
   };
 
-  const deleteTeamPost: CosMeetContextValue["deleteTeamPost"] = async (
-    postId
-  ) => {
-    const existing = teamPosts.find(
-      (p) =>
-        p.id === postId &&
-        Boolean(currentUser) &&
-        p.authorHandle === currentUser?.handle
-    );
-    if (!existing) return false;
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        const { error } = await supabase
-          .from("team_posts")
-          .delete()
-          .eq("id", postId)
-          .eq("author_id", authUserId);
-        if (error) {
-          showToast("모집글 삭제에 실패했습니다.");
-          return false;
-        }
-      }
-    }
-
-    setTeamPosts((prev) => prev.filter((p) => p.id !== postId));
+  const deleteTeamPost: CosMeetContextValue["deleteTeamPost"] = async (postId) => {
+    if (!teamPosts.some(p => p.id === postId && p.authorHandle === currentUser?.handle)) return false;
+    const ok = await saveListing("team:" + postId, "모집글 삭제", async (client, uid) => {
+      const { data, error } = await client.from("team_posts").delete()
+        .eq("id", postId).eq("author_id", uid).select("id").single();
+      if (error || data?.id !== postId) throw error ?? new Error("Missing team");
+    });
+    if (!ok) return false;
+    setTeamPosts(prev => prev.filter(p => p.id !== postId));
     showToast("팀코 모집글이 삭제되었습니다.");
     return true;
   };
 
-  const createProProfile: CosMeetContextValue["createProProfile"] = (input) => {
+  const createProProfile: CosMeetContextValue["createProProfile"] = async (input) => {
     if (!currentUser) return false;
+    const shopName = input.shopName.trim();
+    if (!shopName) {
+      showToast("활동명이나 샵 이름을 입력해 주세요.");
+      return false;
+    }
     const safeOpenChat = sanitizeExternalUrl(input.openChatUrl);
     const normalizedX = normalizeSocialHandle(input.xHandle, "x");
     const normalizedHandle = isLiveBackend
@@ -1217,28 +1106,71 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       return false;
     }
 
+    const coverPreview = input.coverImage || mascotImage(input.category);
+
+    const newProfile: ProProfile = {
+      id: listingId("pro"),
+      shopName,
+      paused: false,
+      createdBy: currentUser.handle,
+      userHandle: normalizedHandle,
+      category: input.category,
+      title: input.title,
+      summary: input.summary,
+      region: input.region,
+      leadTime: input.leadTime,
+      basePriceLabel: input.basePriceLabel,
+      coverImage: coverPreview,
+      priceItems: input.priceItems,
+      portfolioSamples: [
+        {
+          title: `${shopName} 대표 포트폴리오`,
+          tag: "NEW",
+          gradient: "from-rose-600 to-pink-500",
+        },
+        {
+          title: input.priceItems[0]?.name || "맞춤 작업 샘플",
+          tag: input.styleTags[0] || "추천",
+          gradient: "from-zinc-800 to-zinc-900",
+        },
+      ],
+      styleTags: input.styleTags,
+      availableEventIds: input.availableEventIds,
+      availableDatesLabel: input.availableDatesLabel,
+      isBoosted: false,
+      visibility: "public",
+    };
+    const ok = await saveListing("pro:new", "작업자 프로필 등록", async (client, uid) => {
+      if (input.coverImage) newProfile.coverImage = await uploadMediaImage(input.coverImage, "portfolio");
+      await persistProProfile(client, uid, newProfile, {
+        openChatUrl: safeOpenChat,
+        xHandle: currentUser.xVerified ? undefined : normalizedX,
+      });
+    });
+    if (!ok) return false;
+
     setUsers((prev) => {
       const exists = prev.find((u) => u.handle === normalizedHandle);
       if (exists) {
-        const mergedRoles = exists.roles.includes(input.category)
-          ? exists.roles
-          : [...exists.roles.filter((r) => r !== "spectator"), input.category];
+        const mergedRoles = [
+          ...exists.roles.filter(r => r !== "spectator" && r !== input.category), input.category,
+        ];
         return prev.map((u) =>
           u.handle === normalizedHandle
             ? {
                 ...u,
-                nickname: input.nickname || u.nickname,
                 roles: mergedRoles,
-                xHandle: normalizedX || u.xHandle,
+                xHandle: u.xVerified ? u.xHandle : normalizedX || u.xHandle,
                 openChatUrl: safeOpenChat || u.openChatUrl,
               }
             : u
         );
       }
+      if (isLiveBackend) return prev;
       const newUser: CosUser = {
         id: `u-pro-${Date.now()}`,
         handle: normalizedHandle,
-        nickname: input.nickname,
+        nickname: shopName,
         avatarGradient: "from-rose-600 to-pink-500",
         avatarEmoji: "✦",
         bio: input.summary,
@@ -1264,337 +1196,64 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       return [newUser, ...prev];
     });
 
-    const newProId =
-      typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `pro-${Date.now()}`;
-
-    const coverPreview = input.coverImage || mascotImage(input.category);
-
-    const newProfile: ProProfile = {
-      id: newProId,
-      createdBy: currentUser.handle,
-      userHandle: normalizedHandle,
-      category: input.category,
-      title: input.title,
-      summary: input.summary,
-      region: input.region,
-      leadTime: input.leadTime,
-      basePriceLabel: input.basePriceLabel,
-      coverImage: coverPreview,
-      priceItems: input.priceItems,
-      portfolioSamples: [
-        {
-          title: `${input.nickname} 대표 포트폴리오`,
-          tag: "NEW",
-          gradient: "from-rose-600 to-pink-500",
-        },
-        {
-          title: input.priceItems[0]?.name || "맞춤 작업 샘플",
-          tag: input.styleTags[0] || "추천",
-          gradient: "from-zinc-800 to-zinc-900",
-        },
-      ],
-      styleTags: input.styleTags,
-      availableEventIds: input.availableEventIds,
-      availableDatesLabel: input.availableDatesLabel,
-      isBoosted: false,
-      visibility: "public",
-    };
-
-    setProProfiles((prev) => [newProfile, ...prev]);
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        void (async () => {
-          const uploadedCover = input.coverImage
-            ? await uploadMediaImage(input.coverImage, "portfolio")
-            : mascotImage(input.category);
-
-          const mergedRoles = currentUser.roles.includes(input.category)
-            ? currentUser.roles
-            : [...currentUser.roles.filter((r) => r !== "spectator"), input.category];
-
-          await supabase
-            .from("users")
-            .update({
-              roles: mergedRoles,
-              ...(safeOpenChat ? { open_chat_url: safeOpenChat } : {}),
-              ...(!currentUser.xVerified && normalizedX
-                ? { x_handle: normalizedX }
-                : {}),
-            })
-            .eq("id", authUserId);
-
-          const { error } = await supabase.from("pro_profiles").insert({
-            id: newProId,
-            user_id: authUserId,
-            category: input.category,
-            title: input.title,
-            summary: input.summary,
-            region: input.region,
-            lead_time: input.leadTime,
-            base_price_label: input.basePriceLabel,
-            cover_image: uploadedCover,
-            price_items: input.priceItems,
-            portfolio_samples: newProfile.portfolioSamples,
-            style_tags: input.styleTags,
-            available_event_slugs: input.availableEventIds,
-            available_dates_label: input.availableDatesLabel,
-            visibility: "public",
-          });
-          if (error) {
-            showToast("작업자 프로필 DB 저장에 실패했습니다.");
-            return;
-          }
-          if (uploadedCover !== coverPreview) {
-            setProProfiles((prev) =>
-              prev.map((p) =>
-                p.id === newProId ? { ...p, coverImage: uploadedCover } : p
-              )
-            );
-          }
-        })();
-      }
-    }
-
+    setProProfiles(prev => [newProfile, ...prev.filter(p => p.id !== newProfile.id)]);
     showToast("작업자 프로필이 등록되었습니다!");
     return true;
   };
 
-  const updateProProfile: CosMeetContextValue["updateProProfile"] = (
-    proId,
-    patch
-  ) => {
-    if (
-      !currentUser ||
-      !proProfiles.some(
-        (p) =>
-          p.id === proId &&
-          (p.createdBy ?? p.userHandle) === currentUser.handle
-      )
-    ) {
-      return;
-    }
-    setProProfiles((prev) =>
-      prev.map((pro) =>
-        pro.id === proId
-          ? {
-              ...pro,
-              title: patch.title,
-              summary: patch.summary,
-              region: patch.region,
-              leadTime: patch.leadTime,
-              basePriceLabel: patch.basePriceLabel,
-              coverImage: patch.coverImage ?? pro.coverImage,
-              visibility: patch.visibility ?? pro.visibility,
-              priceItems: patch.priceItems,
-              styleTags: patch.styleTags,
-              availableEventIds: patch.availableEventIds,
-              availableDatesLabel: patch.availableDatesLabel,
-            }
-          : pro
-      )
+  const updateProProfile: CosMeetContextValue["updateProProfile"] = async (proId, patch) => {
+    const existing = proProfiles.find(p =>
+      p.id === proId && (p.createdBy ?? p.userHandle) === currentUser?.handle
     );
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        void (async () => {
-          const uploadedCover = patch.coverImage
-            ? await uploadMediaImage(patch.coverImage, "portfolio")
-            : undefined;
-          const { error } = await supabase
-            .from("pro_profiles")
-            .update({
-              title: patch.title,
-              summary: patch.summary,
-              region: patch.region,
-              lead_time: patch.leadTime,
-              base_price_label: patch.basePriceLabel,
-              ...(uploadedCover ? { cover_image: uploadedCover } : {}),
-              ...(patch.visibility ? { visibility: patch.visibility } : {}),
-              price_items: patch.priceItems,
-              style_tags: patch.styleTags,
-              available_event_slugs: patch.availableEventIds,
-              available_dates_label: patch.availableDatesLabel,
-            })
-            .eq("id", proId)
-            .eq("user_id", authUserId);
-          if (error) {
-            showToast("작업자 프로필 수정 저장에 실패했습니다.");
-            return;
-          }
-          if (uploadedCover && uploadedCover !== patch.coverImage) {
-            setProProfiles((prev) =>
-              prev.map((pro) =>
-                pro.id === proId ? { ...pro, coverImage: uploadedCover } : pro
-              )
-            );
-          }
-        })();
-      }
-    }
-
-    showToast("작업자 프로필과 예약 가능 일정이 수정되었습니다.");
-  };
-
-  const deleteProProfile: CosMeetContextValue["deleteProProfile"] = async (
-    proId
-  ) => {
-    if (
-      !currentUser ||
-      !proProfiles.some(
-        (p) =>
-          p.id === proId &&
-          (p.createdBy ?? p.userHandle) === currentUser.handle
-      )
-    ) {
+    if (!existing) return false;
+    if (!patch.shopName.trim()) {
+      showToast("활동명이나 샵 이름을 입력해 주세요.");
       return false;
     }
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        const { error } = await supabase
-          .from("pro_profiles")
-          .delete()
-          .eq("id", proId)
-          .eq("user_id", authUserId);
-        if (error) {
-          showToast("작업자 프로필 삭제에 실패했습니다.");
-          return false;
-        }
+    const profile: ProProfile = {
+      ...existing,
+      ...patch,
+      shopName: patch.shopName.trim(),
+      visibility: patch.visibility ?? existing.visibility,
+      coverImage: patch.coverImage ?? existing.coverImage,
+    };
+    const ok = await saveListing("pro:" + proId, "작업자 프로필 수정", async (client, uid) => {
+      if (profile.coverImage && profile.coverImage !== existing.coverImage) {
+        profile.coverImage = await uploadMediaImage(profile.coverImage, "portfolio");
       }
-    }
+      await persistProProfile(client, uid, profile);
+    });
+    if (!ok) return false;
+    setProProfiles(prev => prev.map(p => p.id === proId ? profile : p));
+    showToast(profile.paused ? "휴식 중으로 저장했어요. 신규 의뢰 접수가 중단됩니다." : "작업자 프로필을 저장했어요.");
+    return true;
+  };
 
-    setProProfiles((prev) => prev.filter((p) => p.id !== proId));
+  const deleteProProfile: CosMeetContextValue["deleteProProfile"] = async (proId) => {
+    if (!proProfiles.some(p =>
+      p.id === proId && (p.createdBy ?? p.userHandle) === currentUser?.handle
+    )) return false;
+    const ok = await saveListing("pro:" + proId, "작업자 프로필 삭제", async (client, uid) => {
+      const { data, error } = await client.from("pro_profiles").delete()
+        .eq("id", proId).eq("user_id", uid).select("id").single();
+      if (error || data?.id !== proId) throw error ?? new Error("Missing profile");
+    });
+    if (!ok) return false;
+    setProProfiles(prev => prev.filter(p => p.id !== proId));
     showToast("작업자 프로필이 삭제되었습니다.");
     return true;
   };
 
-  const upsertPromoProfile: CosMeetContextValue["upsertPromoProfile"] = (
-    input
+  const saveProfile = async (
+    input: Parameters<CosMeetContextValue["updateMyProfile"]>[0],
+    change: ProfileChange
   ) => {
-    const cleanHandle =
-      input.handle
-        .replace(/^@/, "")
-        .replace(/[^a-zA-Z0-9_]/g, "")
-        .toLowerCase() ||
-      currentUser?.handle ||
-      "yuna_cos";
-
-    setUsers((prev) => {
-      const existing = prev.find(
-        (u) =>
-          (authUserId && u.id === authUserId) ||
-          u.handle.toLowerCase() === cleanHandle
-      );
-      if (existing) {
-        const updated: CosUser = {
-          ...existing,
-          handle: cleanHandle,
-          nickname: input.nickname || existing.nickname,
-          xHandle: input.xHandle || existing.xHandle,
-          roles: input.roles.length > 0 ? input.roles : existing.roles,
-          mainGenres:
-            input.mainGenres.length > 0
-              ? input.mainGenres
-              : existing.mainGenres,
-          region: input.region || existing.region,
-          ageGroup: input.ageGroup,
-          visibility: input.visibility,
-          bio: input.bio || existing.bio,
-          bumpedAt: "방금 전 등록",
-          tendency: {
-            ...existing.tendency,
-            playStyle: input.playStyle,
-            socialTags:
-              input.socialTags.length > 0
-                ? input.socialTags
-                : existing.tendency.socialTags,
-            headline: input.headline || existing.tendency.headline,
-          },
-        };
-        return [
-          updated,
-          ...prev.filter(
-            (u) => u.id !== updated.id && u.handle.toLowerCase() !== cleanHandle
-          ),
-        ];
-      }
-      const created: CosUser = {
-        id: authUserId ?? `u-promo-${Date.now()}`,
-        handle: cleanHandle,
-        nickname: input.nickname || cleanHandle,
-        avatarGradient: "from-indigo-600 to-blue-500",
-        avatarEmoji: "✦",
-        bio: input.bio,
-        roles: input.roles.length > 0 ? input.roles : ["cosplayer"],
-        mainGenres:
-          input.mainGenres.length > 0 ? input.mainGenres : ["서브컬처"],
-        region: input.region,
-        ageGroup: input.ageGroup,
-        xHandle: normalizeSocialHandle(input.xHandle, "x"),
-        xVerified: false,
-        mannerTemp: 36.5,
-        mannerBadges: [],
-        visibility: input.visibility,
-        bumpedAt: "방금 전 등록",
-        tendency: {
-          playStyle: input.playStyle,
-          socialTags: input.socialTags,
-          avoidNotes: "서로 예의를 지키며 즐겁게 교류해요!",
-          headline: input.headline,
-        },
-        showcasePhotos: [],
-      };
-      return [
-        created,
-        ...prev.filter(
-          (u) => u.id !== created.id && u.handle.toLowerCase() !== cleanHandle
-        ),
-      ];
-    });
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        void (async () => {
-          await supabase
-            .from("users")
-            .update({
-              nickname: input.nickname,
-              x_handle: input.xHandle || null,
-              roles: input.roles,
-              main_genres: input.mainGenres,
-              region: input.region,
-              age_group: input.ageGroup,
-              visibility: input.visibility,
-              bio: input.bio,
-              bumped_at: new Date().toISOString(),
-            })
-            .eq("id", authUserId);
-
-          await supabase.from("user_tendencies").upsert({
-            user_id: authUserId,
-            play_style: input.playStyle,
-            social_tags: input.socialTags,
-            headline: input.headline,
-          });
-        })();
-      }
+    if (!currentUser) return { ok: false, error: "로그인이 필요합니다." };
+    if (isLiveBackend && (isHydrating || authUserId !== currentUser.id)) {
+      return { ok: false, error: "로그인 상태를 확인한 후 다시 시도해 주세요." };
     }
-
-    showToast("코스친소 프로필 카드가 업데이트되었습니다!");
-  };
-
-  const updateMyProfile: CosMeetContextValue["updateMyProfile"] = async (
-    input
-  ) => {
-    if (!currentUser) {
-      return { ok: false, error: "로그인이 필요합니다." };
+    if (isLiveBackend && change !== "onboarding" && currentUser.onboardingCompleted !== true) {
+      return { ok: false, error: "먼저 가입 프로필 설정을 완료해 주세요." };
     }
 
     const oldHandle = currentUser.handle;
@@ -1622,87 +1281,64 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       return { ok: false, error: "닉네임은 1~30자로 입력해 주세요." };
     }
 
-    const normalizedX = currentUser.xVerified
-      ? currentUser.xHandle
-      : normalizeSocialHandle(input.xHandle, "x");
-    const normalizedInsta = normalizeSocialHandle(input.instaHandle, "instagram");
-    const safeOpenChat = sanitizeExternalUrl(input.openChatUrl);
-    const nextRoles: ActivityRole[] = input.roles.length > 0 ? input.roles : ["cosplayer"];
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        const { error: userErr } = await supabase
-          .from("users")
-          .update({
-            handle: nextHandle,
-            nickname: cleanNickname,
-            bio: input.bio.trim(),
-            region: input.region.trim() || "서울/수도권",
-            roles: nextRoles,
-            main_genres: input.mainGenres,
-            age_group: input.ageGroup,
-            x_handle: normalizedX ?? null,
-            insta_handle: normalizedInsta ?? null,
-            open_chat_url: safeOpenChat ?? null,
-            visibility: input.visibility,
-          })
-          .eq("id", authUserId);
-
-        if (userErr) {
-          const isUnique =
-            userErr.code === "23505" ||
-            userErr.message.toLowerCase().includes("unique");
-          return {
-            ok: false,
-            error: isUnique
-              ? "이미 사용 중인 아이디입니다. 다른 아이디를 입력해 주세요."
-              : "프로필 저장 중 오류가 발생했습니다.",
-          };
-        }
-
-        const { error: tendErr } = await supabase
-          .from("user_tendencies")
-          .upsert({
-            user_id: authUserId,
-            play_style: input.tendency.playStyle,
-            social_tags: input.tendency.socialTags,
-            avoid_notes: input.tendency.avoidNotes.trim(),
+    const importing = change === "import";
+    const onboarding = change === "onboarding";
+    const patch: Partial<CosUser> = {
+      ...(!importing ? {
+        handle: nextHandle,
+        ageGroup: input.ageGroup,
+        visibility: input.visibility,
+      } : {}),
+      nickname: cleanNickname,
+      bio: input.bio.trim(),
+      region: input.region.trim() || currentUser.region,
+      roles: input.roles.length > 0 ? input.roles : currentUser.roles,
+      mainGenres: input.mainGenres,
+      ...(!currentUser.xVerified && !onboarding ? {
+        xHandle: normalizeSocialHandle(input.xHandle, "x"),
+      } : {}),
+      ...(change === "edit" ? {
+        instaHandle: normalizeSocialHandle(input.instaHandle, "instagram"),
+        openChatUrl: sanitizeExternalUrl(input.openChatUrl),
+      } : {}),
+      tendency: onboarding
+        ? { ...currentUser.tendency, headline: input.bio.trim() }
+        : {
+            ...input.tendency,
+            avoidNotes: input.tendency.avoidNotes.trim(),
             headline: input.tendency.headline.trim(),
-          });
+          },
+      ...(onboarding ? { onboardingCompleted: true } : {}),
+      ...(importing ? { bumpedAt: "방금 전 등록" } : {}),
+    };
 
-        if (tendErr) {
-          showToast("성향표 일부 저장에 실패했습니다. 다시 시도해 주세요.");
-        }
+    if (isLiveBackend) {
+      const client = getBrowserSupabaseClient();
+      if (!client) return { ok: false, error: "인증 서버에 연결할 수 없습니다." };
+      const session = preferences.current;
+      if (session.uid !== currentUser.id || session.pending.has("profile")) {
+        return { ok: false, error: "프로필을 확인 중입니다. 잠시 후 다시 시도해 주세요." };
+      }
+      session.pending.add("profile");
+      try {
+        await persistProfile(client, currentUser, { ...currentUser, ...patch }, change);
+        if (session !== preferences.current) return { ok: false, error: "로그인 정보가 변경되었습니다." };
+      } catch (error) {
+        const conflict = typeof error === "object" && error !== null &&
+          "code" in error && error.code === "23505";
+        return {
+          ok: false,
+          error: conflict
+            ? "이미 사용 중인 아이디입니다. 다른 아이디를 입력해 주세요."
+            : "프로필을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+        };
+      } finally {
+        session.pending.delete("profile");
       }
     }
 
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.id === currentUser.id
-          ? {
-              ...u,
-              handle: nextHandle,
-              nickname: cleanNickname,
-              bio: input.bio.trim(),
-              region: input.region.trim() || "서울/수도권",
-              roles: nextRoles,
-              mainGenres: input.mainGenres,
-              ageGroup: input.ageGroup,
-              xHandle: normalizedX,
-              instaHandle: normalizedInsta,
-              openChatUrl: safeOpenChat,
-              visibility: input.visibility,
-              tendency: {
-                playStyle: input.tendency.playStyle,
-                socialTags: input.tendency.socialTags,
-                avoidNotes: input.tendency.avoidNotes.trim(),
-                headline: input.tendency.headline.trim(),
-              },
-            }
-          : u
-      )
-    );
+    preferences.current.profileRevision++;
+    setUsers((prev) => prev.map((u) => u.id === currentUser.id ? { ...u, ...patch } : u));
 
     if (nextHandle !== oldHandle) {
       setTeamPosts((prev) =>
@@ -1756,333 +1392,174 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       );
     }
 
-    showToast("프로필이 성공적으로 수정되었습니다.");
+    if (!onboarding) showToast(importing ? "코스친소 프로필 카드가 업데이트되었습니다!" : "프로필이 수정되었습니다.");
     return { ok: true, handle: nextHandle };
   };
 
-  const createClientRequest: CosMeetContextValue["createClientRequest"] = (
-    input
-  ) => {
-    const newId =
-      typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `req-${Date.now()}`;
-    const newReq: ClientRequest = {
-      id: newId,
-      authorHandle: currentUser?.handle ?? "yuna_cos",
-      category: input.category,
+  const updateMyProfile: CosMeetContextValue["updateMyProfile"] = (input) =>
+    saveProfile(input, "edit");
+
+  const upsertPromoProfile: CosMeetContextValue["upsertPromoProfile"] = async (input) => {
+    if (!currentUser) return { ok: false, error: "로그인이 필요합니다." };
+    return saveProfile({
+      ...input,
+      handle: input.onboarding ? input.handle : currentUser.handle,
+      xHandle: input.xHandle ?? currentUser.xHandle,
+      tendency: {
+        playStyle: input.playStyle,
+        socialTags: input.socialTags,
+        avoidNotes: currentUser.tendency.avoidNotes,
+        headline: input.headline,
+      },
+    }, input.onboarding ? "onboarding" : "import");
+  };
+
+  const createClientRequest: CosMeetContextValue["createClientRequest"] = async input => {
+    if (!currentUser) return false;
+    const request: ClientRequest = {
+      ...input,
+      id: listingId("req"),
+      authorHandle: currentUser.handle,
       eventId: input.eventId || undefined,
-      title: input.title,
-      genreCharacter: input.genreCharacter,
-      targetDate: input.targetDate,
-      region: input.region,
-      budgetText: input.budgetText,
-      description: input.description,
       status: "open",
       createdAt: "방금 전",
     };
-    setClientRequests((prev) => [newReq, ...prev]);
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        void syncChange("구인글", supabase.from("client_requests").insert({
-          id: newId,
-          author_id: authUserId,
-          category: input.category,
-          event_slug: input.eventId || null,
-          title: input.title,
-          genre_character: input.genreCharacter,
-          target_date: input.targetDate,
-          region: input.region,
-          budget_text: input.budgetText,
-          description: input.description,
-        }));
-      }
-    }
-
+    const ok = await saveListing("request:new", "구인글 등록", (client, uid) =>
+      persistClientRequest(client, uid, { action: "create", request })
+    );
+    if (!ok) return false;
+    setClientRequests(prev => [request, ...prev.filter(r => r.id !== request.id)]);
     showToast("구인 게시글이 등록되었습니다!");
+    return true;
   };
 
-  const updateClientRequest: CosMeetContextValue["updateClientRequest"] = (
-    reqId,
-    patch
-  ) => {
-    if (
-      !currentUser ||
-      !clientRequests.some(
-        (r) => r.id === reqId && r.authorHandle === currentUser.handle
-      )
-    ) {
-      return;
-    }
-
-    setClientRequests((prev) =>
-      prev.map((r) => (r.id === reqId ? { ...r, ...patch } : r))
+  const updateClientRequest: CosMeetContextValue["updateClientRequest"] = async (id, patch) => {
+    if (!currentUser || !clientRequests.some(r => r.id === id && r.authorHandle === currentUser.handle)) return false;
+    const ok = await saveListing("request:" + id, "구인글 변경", (client, uid) =>
+      persistClientRequest(client, uid, { action: "edit", id, patch })
     );
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        const dbPatch: Record<string, unknown> = {};
-        if (patch.title !== undefined) dbPatch.title = patch.title;
-        if (patch.genreCharacter !== undefined)
-          dbPatch.genre_character = patch.genreCharacter;
-        if (patch.targetDate !== undefined) dbPatch.target_date = patch.targetDate;
-        if (patch.region !== undefined) dbPatch.region = patch.region;
-        if (patch.budgetText !== undefined) dbPatch.budget_text = patch.budgetText;
-        if (patch.description !== undefined)
-          dbPatch.description = patch.description;
-        if (patch.status !== undefined) dbPatch.status = patch.status;
-        if (patch.eventId !== undefined)
-          dbPatch.event_slug = patch.eventId || null;
-
-        void syncChange("구인글", supabase
-          .from("client_requests")
-          .update(dbPatch)
-          .eq("id", reqId)
-          .eq("author_id", authUserId));
-      }
-    }
-
-    showToast(
-      patch.status === "closed"
-        ? "구인글이 마감 처리되었습니다."
-        : patch.status === "open"
-        ? "구인글이 다시 구인 중으로 변경되었습니다."
-        : "구인글이 수정되었습니다."
-    );
+    if (!ok) return false;
+    setClientRequests(prev => prev.map(r => r.id === id ? { ...r, ...patch } : r));
+    showToast(patch.status === "closed" ? "구인글이 마감 처리되었습니다."
+      : patch.status === "open" ? "구인글이 다시 구인 중으로 변경되었습니다." : "구인글이 수정되었습니다.");
+    return true;
   };
 
-  const deleteClientRequest: CosMeetContextValue["deleteClientRequest"] = (
-    reqId
-  ) => {
-    if (
-      !currentUser ||
-      !clientRequests.some(
-        (r) => r.id === reqId && r.authorHandle === currentUser.handle
-      )
-    ) {
-      return;
-    }
-
-    setClientRequests((prev) => prev.filter((r) => r.id !== reqId));
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        void syncChange("구인글", supabase
-          .from("client_requests")
-          .delete()
-          .eq("id", reqId)
-          .eq("author_id", authUserId));
-      }
-    }
-
+  const deleteClientRequest: CosMeetContextValue["deleteClientRequest"] = async id => {
+    if (!currentUser || !clientRequests.some(r => r.id === id && r.authorHandle === currentUser.handle)) return false;
+    const ok = await saveListing("request:" + id, "구인글 삭제", (client, uid) =>
+      persistClientRequest(client, uid, { action: "delete", id })
+    );
+    if (!ok) return false;
+    setClientRequests(prev => prev.filter(r => r.id !== id));
     showToast("구인글이 삭제되었습니다.");
+    return true;
   };
 
-  const createCommunityPost: CosMeetContextValue["createCommunityPost"] = (
-    input
+  // Only reflect a completed write in this user's view. A late response from a
+  // previous login must not clear another user's draft or append private data.
+  const commitInteraction = async (
+    label: string,
+    write: (client: SupabaseClient, uid: string) => Promise<void>
   ) => {
-    const newId =
-      typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `cm-${Date.now()}`;
-    const newPost: CommunityPost = {
-      id: newId,
-      authorHandle: currentUser?.handle ?? "yuna_cos",
-      board: input.board,
-      title: input.title,
-      content: input.content,
-      tags: input.tags,
-      thumbnailGradient:
-        input.board === "gallery"
-          ? "from-rose-600 via-pink-500 to-rose-400"
-          : undefined,
-      thumbnailLabel: input.board === "gallery" ? "COSPLAY SNAP" : undefined,
-      imageUrl: input.imageUrls?.[0],
-      imageUrls:
-        input.imageUrls && input.imageUrls.length > 0
-          ? input.imageUrls
-          : undefined,
-      likeCount: 0,
-      likedByMe: false,
-      repostCount: 0,
-      repostedByMe: false,
-      bookmarkedByMe: false,
-      visibility: input.visibility,
-      createdAt: "방금 전",
-      comments: [],
+    if (!isLoggedIn || !currentUser) {
+      setLoginModalOpen(true);
+      return false;
+    }
+    if (!isLiveBackend) return true;
+    const session = preferences.current;
+    try {
+      const client = getBrowserSupabaseClient();
+      if (!client || !authUserId || session.uid !== authUserId || currentUser.id !== authUserId) {
+        throw new Error("No active session");
+      }
+      await write(client, authUserId);
+      if (pathname === "/community") session.communityRevision++;
+      return session === preferences.current;
+    } catch {
+      if (session === preferences.current) {
+        showToast(label + "에 실패했어요. 다시 시도해 주세요.");
+      }
+      return false;
+    }
+  };
+
+  const createCommunityPost: CosMeetContextValue["createCommunityPost"] = async (input) => {
+    if (!currentUser || (!input.content && !input.imageUrls?.length)) return false;
+    let imageUrls = input.imageUrls ?? [];
+    const saved = await commitInteraction("게시글 등록", async (client, uid) => {
+      const uploads = await Promise.all(imageUrls.map((url) => uploadMediaImage(url, "community")));
+      if (uploads.some((url) => !url || url.startsWith("data:"))) throw new Error("Upload failed");
+      const receipt = await insertOnce(client, "community_posts", {
+        id: input.id, author_id: uid, board: input.board, title: input.title,
+        content: input.content, tags: input.tags, image_urls: uploads, visibility: input.visibility,
+      });
+      imageUrls = receipt.image_urls ?? uploads;
+    });
+    if (!saved) return false;
+    const post: CommunityPost = {
+      ...input, authorHandle: currentUser.handle, imageUrls, imageUrl: imageUrls[0],
+      likeCount: 0, likedByMe: false, repostCount: 0, repostedByMe: false,
+      bookmarkedByMe: false, createdAt: "방금 전", comments: [],
     };
-    setCommunityPosts((prev) => [newPost, ...prev]);
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        void (async () => {
-          const uploadedUrls = input.imageUrls
-            ? await Promise.all(
-                input.imageUrls.map((url) => uploadMediaImage(url, "community"))
-              )
-            : [];
-          await supabase.from("community_posts").insert({
-            id: newId,
-            author_id: authUserId,
-            board: input.board,
-            title: input.title,
-            content: input.content,
-            tags: input.tags,
-            image_urls: uploadedUrls,
-            visibility: input.visibility,
-          });
-        })();
-      }
-    }
-
+    setCommunityPosts((prev) => prev.some((p) => p.id === post.id) ? prev : [post, ...prev]);
     showToast("타임라인에 새 글이 게시되었습니다.");
+    return true;
   };
 
-  const updateCommunityPost: CosMeetContextValue["updateCommunityPost"] = (
-    postId,
-    patch
-  ) => {
-    if (
-      !currentUser ||
-      !communityPosts.some(
-        (p) => p.id === postId && p.authorHandle === currentUser.handle
-      )
-    ) {
-      return;
-    }
-
-    setCommunityPosts((prev) =>
-      prev.map((p) =>
-        p.id === postId
-          ? {
-              ...p,
-              board: patch.board,
-              title: patch.title,
-              content: patch.content,
-              tags: patch.tags,
-              visibility: patch.visibility,
-            }
-          : p
-      )
-    );
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        void syncChange("커뮤니티 글", supabase
-          .from("community_posts")
-          .update({
-            board: patch.board,
-            title: patch.title,
-            content: patch.content,
-            tags: patch.tags,
-            visibility: patch.visibility,
-          })
-          .eq("id", postId)
-          .eq("author_id", authUserId));
-      }
-    }
-
+  const updateCommunityPost: CosMeetContextValue["updateCommunityPost"] = async (postId, patch) => {
+    if (!currentUser || !communityPosts.some((p) => p.id === postId && p.authorHandle === currentUser.handle)) return false;
+    const saved = await commitInteraction("게시글 수정", async (client, uid) => {
+      const { error } = await client.from("community_posts").update(patch)
+        .eq("id", postId).eq("author_id", uid).select("id").single();
+      if (error) throw error;
+    });
+    if (!saved) return false;
+    setCommunityPosts((prev) => prev.map((p) => p.id === postId ? { ...p, ...patch } : p));
     showToast("게시글이 수정되었습니다.");
+    return true;
   };
 
-  const deleteCommunityPost: CosMeetContextValue["deleteCommunityPost"] = (
-    postId
-  ) => {
-    if (
-      !currentUser ||
-      !communityPosts.some(
-        (p) => p.id === postId && p.authorHandle === currentUser.handle
-      )
-    ) {
+  const deleteCommunityPost = async (postId: string) => {
+    if (!currentUser || !communityPosts.some((p) => p.id === postId && p.authorHandle === currentUser.handle)) return false;
+    const saved = await commitInteraction("게시글 삭제", async (client, uid) => {
+      const { error } = await client.from("community_posts").delete()
+        .eq("id", postId).eq("author_id", uid).select("id").single();
+      if (error) throw error;
+    });
+    if (!saved) return false;
+    setCommunityPosts((prev) => prev.filter((p) => p.id !== postId));
+    showToast("게시글이 삭제되었습니다.");
+    return true;
+  };
+
+  const [queueReaction] = useState(reactionQueue);
+  const toggleReaction = async (postId: string, kind: "like" | "repost") => {
+    if (!isLoggedIn || !currentUser || (isLiveBackend && !authUserId)) {
+      setLoginModalOpen(true);
       return;
     }
-
-    setCommunityPosts((prev) => prev.filter((p) => p.id !== postId));
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        void syncChange("커뮤니티 글", supabase
-          .from("community_posts")
-          .delete()
-          .eq("id", postId)
-          .eq("author_id", authUserId));
-      }
-    }
-
-    showToast("게시글이 삭제되었습니다.");
-  };
-
-  const toggleCommunityLike = (postId: string) => {
-    let nextLiked = false;
-    setCommunityPosts((prev) =>
-      prev.map((p) => {
-        if (p.id !== postId) return p;
-        nextLiked = !p.likedByMe;
-        return {
-          ...p,
-          likedByMe: nextLiked,
-          likeCount: nextLiked ? p.likeCount + 1 : Math.max(0, p.likeCount - 1),
-        };
-      })
-    );
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        if (nextLiked) {
-          void syncChange("좋아요", supabase
-            .from("community_likes")
-            .upsert({ post_id: postId, user_id: authUserId }, { ignoreDuplicates: true }));
-        } else {
-          void syncChange("좋아요", supabase
-            .from("community_likes")
-            .delete()
-            .eq("post_id", postId)
-            .eq("user_id", authUserId));
-        }
-      }
+    const post = communityPosts.find((p) => p.id === postId);
+    if (!post) return;
+    const session = preferences.current;
+    const confirmed = Boolean(kind === "like" ? post.likedByMe : post.repostedByMe);
+    try {
+      await queueReaction(currentUser.id + ":" + kind + ":" + postId, confirmed, (desired) => {
+        if (session !== preferences.current) return;
+        session.communityRevision++;
+        setCommunityPosts((prev) => prev.map((p) => p.id === postId ? changedReaction(p, kind, desired) : p));
+      }, async (desired) => {
+        if (!isLiveBackend) return;
+        const client = getBrowserSupabaseClient();
+        if (!client || !authUserId || session !== preferences.current) throw new Error("Session changed");
+        await persistReaction(client, authUserId, postId, kind, desired);
+      });
+    } catch {
+      if (session === preferences.current) showToast("반응을 저장하지 못했어요. 다시 시도해 주세요.");
     }
   };
-
-  const toggleCommunityRepost = (postId: string) => {
-    let nextReposted = false;
-    setCommunityPosts((prev) =>
-      prev.map((p) => {
-        if (p.id !== postId) return p;
-        nextReposted = !p.repostedByMe;
-        const base = p.repostCount ?? 0;
-        return {
-          ...p,
-          repostedByMe: nextReposted,
-          repostCount: nextReposted ? base + 1 : Math.max(0, base - 1),
-        };
-      })
-    );
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        if (nextReposted) {
-          void syncChange("리포스트", supabase
-            .from("community_reposts")
-            .upsert({ post_id: postId, user_id: authUserId }, { ignoreDuplicates: true }));
-        } else {
-          void syncChange("리포스트", supabase
-            .from("community_reposts")
-            .delete()
-            .eq("post_id", postId)
-            .eq("user_id", authUserId));
-        }
-      }
-    }
-  };
+  const toggleCommunityLike = (id: string) => void toggleReaction(id, "like");
+  const toggleCommunityRepost = (id: string) => void toggleReaction(id, "repost");
 
   const toggleSaved = async (key: string) => {
     const removing = saved.includes(key);
@@ -2113,275 +1590,142 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     showToast(removing ? "보관함에서 뺐어요." : "보관함에 저장했어요.");
   };
 
-  const addUserPortfolioPhoto: CosMeetContextValue["addUserPortfolioPhoto"] = (
-    handle,
-    photo
+  const addUserPortfolioPhoto: CosMeetContextValue["addUserPortfolioPhoto"] = async (
+    handle, { id, imageUrl: source, ...details }
   ) => {
-    const photoId =
-      typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `sp-${Date.now()}`;
-
-    setUsers((prev) =>
-      prev.map((u) => {
-        if (u.handle !== handle) return u;
-        return {
-          ...u,
-          showcasePhotos: [
-            {
-              id: photoId,
-              title: photo.title,
-              genre: photo.genre,
-              caption: photo.caption,
-              imageUrl: photo.imageUrl,
-              gradient: "from-rose-500 to-pink-500",
-              createdAt: "방금 전",
-            },
-            ...u.showcasePhotos,
-          ],
-        };
-      })
-    );
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        void (async () => {
-          const uploadedUrl = await uploadMediaImage(
-            photo.imageUrl,
-            "portfolio"
-          );
-          await supabase.from("user_portfolio_photos").insert({
-            id: photoId,
-            user_id: authUserId,
-            title: photo.title,
-            genre: photo.genre,
-            caption: photo.caption,
-            image_url: uploadedUrl,
-          });
-          setUsers((prev) =>
-            prev.map((u) =>
-              u.handle === handle
-                ? {
-                    ...u,
-                    showcasePhotos: u.showcasePhotos.map((item) =>
-                      item.id === photoId
-                        ? { ...item, imageUrl: uploadedUrl }
-                        : item
-                    ),
-                  }
-                : u
-            )
-          );
-        })();
-      }
-    }
-
-    showToast("프로필 포트폴리오에 새 작업물·사진이 등록되었습니다.");
+    if (!currentUser || currentUser.handle !== handle || !source) return false;
+    let imageUrl = source;
+    const saved = await commitInteraction("포트폴리오 등록", async (client, uid) => {
+      const { persistPortfolio } = await import("@/lib/supabase/photo-writes");
+      imageUrl = await uploadMediaImage(source, "portfolio");
+      await persistPortfolio(client, uid, id, { type: "add", details, url: imageUrl });
+    });
+    if (!saved) return false;
+    const photo = { id, ...details, imageUrl, gradient: "from-rose-500 to-pink-500", createdAt: "방금 전" };
+    preferences.current.profileRevision++;
+    setUsers(prev => prev.map(u => u.id !== currentUser.id ? u : {
+      ...u, showcasePhotos: [photo, ...u.showcasePhotos.filter(item => item.id !== id)],
+    }));
+    showToast("포트폴리오에 사진을 올렸어요.");
+    return true;
   };
 
-  const removeUserPortfolioPhoto = (handle: string, photoIndex: number) => {
-    const targetPhotoId = users.find((u) => u.handle === handle)
-      ?.showcasePhotos[photoIndex]?.id;
-
-    setUsers((prev) =>
-      prev.map((u) => {
-        if (u.handle !== handle) return u;
-        return {
-          ...u,
-          showcasePhotos: u.showcasePhotos.filter(
-            (_, idx) => idx !== photoIndex
-          ),
-        };
-      })
-    );
-
-    if (isLiveBackend && authUserId && targetPhotoId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        void syncChange("포트폴리오", supabase
-          .from("user_portfolio_photos")
-          .delete()
-          .eq("id", targetPhotoId)
-          .eq("user_id", authUserId));
-      }
-    }
-
-    showToast("포트폴리오에서 사진이 삭제되었습니다.");
+  const removeUserPortfolioPhoto: CosMeetContextValue["removeUserPortfolioPhoto"] = async (handle, photoIndex) => {
+    if (!currentUser || currentUser.handle !== handle) return false;
+    const photo = currentUser.showcasePhotos.filter(p => p.imageUrl)[photoIndex];
+    if (!photo) return false;
+    const saved = await commitInteraction("포트폴리오 사진 삭제", async (client, uid) => {
+      if (!photo.id) throw new Error("Missing portfolio id");
+      const { persistPortfolio } = await import("@/lib/supabase/photo-writes");
+      await persistPortfolio(client, uid, photo.id, { type: "remove" });
+    });
+    if (!saved) return false;
+    preferences.current.profileRevision++;
+    setUsers(prev => prev.map(u => u.id !== currentUser.id ? u : {
+      ...u, showcasePhotos: u.showcasePhotos.filter(item => photo.id ? item.id !== photo.id : item !== photo),
+    }));
+    showToast("포트폴리오에서 사진을 삭제했어요.");
+    return true;
   };
 
-  const updateUserPortfolioPhoto: CosMeetContextValue["updateUserPortfolioPhoto"] = (
-    handle,
-    photoId,
-    patch
-  ) => {
-    setUsers((prev) =>
-      prev.map((u) => {
-        if (u.handle !== handle) return u;
-        return {
-          ...u,
-          showcasePhotos: u.showcasePhotos.map((item) =>
-            item.id === photoId
-              ? {
-                  ...item,
-                  title: patch.title,
-                  genre: patch.genre,
-                  caption: patch.caption,
-                }
-              : item
-          ),
-        };
-      })
-    );
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        void syncChange("포트폴리오", supabase
-          .from("user_portfolio_photos")
-          .update({
-            title: patch.title,
-            genre: patch.genre,
-            caption: patch.caption,
-          })
-          .eq("id", photoId)
-          .eq("user_id", authUserId));
-      }
-    }
-
-    showToast("포트폴리오 사진 정보가 수정되었습니다.");
+  const updateUserPortfolioPhoto: CosMeetContextValue["updateUserPortfolioPhoto"] = async (handle, id, details) => {
+    if (!currentUser || currentUser.handle !== handle) return false;
+    const saved = await commitInteraction("포트폴리오 정보 수정", async (client, uid) => {
+      const { persistPortfolio } = await import("@/lib/supabase/photo-writes");
+      await persistPortfolio(client, uid, id, { type: "edit", details });
+    });
+    if (!saved) return false;
+    preferences.current.profileRevision++;
+    setUsers(prev => prev.map(u => u.id !== currentUser.id ? u : {
+      ...u, showcasePhotos: u.showcasePhotos.map(item => item.id === id ? { ...item, ...details } : item),
+    }));
+    showToast("포트폴리오 사진 정보를 수정했어요.");
+    return true;
   };
 
-  const pinUserPortfolioPhoto: CosMeetContextValue["pinUserPortfolioPhoto"] = (
-    handle,
-    photoId
-  ) => {
-    let reorderedIds: string[] = [];
-    setUsers((prev) =>
-      prev.map((u) => {
-        if (u.handle !== handle) return u;
-        const target = u.showcasePhotos.find((p) => p.id === photoId);
-        if (!target) return u;
-        const nextList = [
-          target,
-          ...u.showcasePhotos.filter((p) => p.id !== photoId),
-        ];
-        reorderedIds = nextList
-          .map((p) => p.id)
-          .filter((id): id is string => Boolean(id));
-        return { ...u, showcasePhotos: nextList };
-      })
-    );
-
-    if (isLiveBackend && authUserId && reorderedIds.length > 0) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        void Promise.all(
-          reorderedIds.map((id, idx) =>
-            supabase
-              .from("user_portfolio_photos")
-              .update({ sort_order: idx })
-              .eq("id", id)
-              .eq("user_id", authUserId)
-          )
-        );
-      }
-    }
-
-    showToast("대표 포트폴리오 사진으로 맨 앞에 고정했습니다.");
+  const pinUserPortfolioPhoto: CosMeetContextValue["pinUserPortfolioPhoto"] = async (handle, id) => {
+    if (!currentUser || currentUser.handle !== handle) return false;
+    const saved = await commitInteraction("대표 사진 변경", async (client, uid) => {
+      const { persistPortfolio } = await import("@/lib/supabase/photo-writes");
+      await persistPortfolio(client, uid, id, { type: "pin" });
+    });
+    if (!saved) return false;
+    preferences.current.profileRevision++;
+    setUsers(prev => prev.map(u => {
+      if (u.id !== currentUser.id) return u;
+      const photo = u.showcasePhotos.find(item => item.id === id);
+      if (!photo) return u;
+      return { ...u, showcasePhotos: [photo, ...u.showcasePhotos.filter(item => item.id !== id)] };
+    }));
+    showToast("대표 포트폴리오 사진으로 맨 앞에 고정했어요.");
+    return true;
   };
 
-  const deleteCommunityComment = (postId: string, commentId: string) => {
-    if (!currentUser) return;
-    setCommunityPosts((prev) =>
-      prev.map((p) => {
-        if (p.id !== postId) return p;
-        return {
-          ...p,
-          comments: p.comments.filter(
-            (c) =>
-              !(c.id === commentId && c.authorHandle === currentUser.handle)
-          ),
-        };
-      })
-    );
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        void syncChange("댓글", supabase
-          .from("community_comments")
-          .delete()
-          .eq("id", commentId)
-          .eq("author_id", authUserId));
-      }
-    }
-
+  const deleteCommunityComment = async (postId: string, commentId: string) => {
+    const post = communityPosts.find((p) => p.id === postId);
+    if (!currentUser || !post?.comments.some((c) => c.id === commentId && c.authorHandle === currentUser.handle)) return false;
+    const saved = await commitInteraction("댓글 삭제", async (client, uid) => {
+      const { error } = await client.from("community_comments").delete()
+        .eq("id", commentId).eq("post_id", postId).eq("author_id", uid).select("id").single();
+      if (error) throw error;
+    });
+    if (!saved) return false;
+    setCommunityPosts((prev) => prev.map((p) => {
+      if (p.id !== postId || !p.comments.some((c) => c.id === commentId)) return p;
+      return {
+        ...p, comments: p.comments.filter((c) => c.id !== commentId),
+        commentCount: Math.max(0, (p.commentCount ?? p.comments.length) - 1),
+      };
+    }));
     showToast("댓글이 삭제되었습니다.");
+    return true;
   };
 
-  const addCommunityComment = (postId: string, body: string) => {
-    if (!isLoggedIn || !currentUser) {
+  const addCommunityComment = async (postId: string, body: string, id: string) => {
+    if (!currentUser) {
       setLoginModalOpen(true);
-      return;
+      return false;
     }
-    const commentId =
-      typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `c-${Date.now()}`;
-
-    setCommunityPosts((prev) =>
-      prev.map((p) => {
-        if (p.id !== postId) return p;
-        return {
-          ...p,
-          comments: [
-            ...p.comments,
-            {
-              id: commentId,
-              authorHandle: currentUser.handle,
-              body,
-              createdAt: "방금 전",
-            },
-          ],
-        };
-      })
-    );
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        void syncChange("댓글", supabase.from("community_comments").insert({
-          id: commentId,
-          post_id: postId,
-          author_id: authUserId,
-          body,
-        }));
-      }
-    }
+    const text = body.trim();
+    if (!text || remaining(text, COMMENT_LIMIT) < 0) return false;
+    const saved = await commitInteraction("댓글 등록", async (client, uid) => {
+      await insertOnce(client, "community_comments", {
+        id, post_id: postId, author_id: uid, body: text,
+      });
+    });
+    if (!saved) return false;
+    setCommunityPosts((prev) => prev.map((p) => {
+      if (p.id !== postId || p.comments.some((c) => c.id === id)) return p;
+      return {
+        ...p, commentCount: (p.commentCount ?? p.comments.length) + 1,
+        comments: [...p.comments, { id, authorHandle: currentUser.handle, body: text, createdAt: "방금 전" }],
+      };
+    }));
+    return true;
   };
 
-  const bumpUserPromo = (handle: string) => {
+  const bumpUserPromo = async (handle: string) => {
     if (!isLoggedIn) {
       setLoginModalOpen(true);
       return;
     }
+    if (!currentUser || currentUser.handle !== handle) return;
+    const session = preferences.current;
+    if (session.pending.has("promo-bump")) return;
+    session.pending.add("promo-bump");
+    const saved = await commitInteraction("코스친소 끌올", async (client, uid) => {
+      const { data, error } = await client.from("users")
+        .update({ bumped_at: new Date().toISOString() }).eq("id", uid).select("id").single();
+      if (error || data?.id !== uid) throw new Error("Promotion failed");
+    }).finally(() => session.pending.delete("promo-bump"));
+    if (!saved || preferences.current !== session) return;
+    preferences.current.profileRevision++;
     setUsers((prev) => {
       const target = prev.find((u) => u.handle === handle);
       if (!target) return prev;
       const updated = { ...target, bumpedAt: "방금 전 끌올됨" };
       return [updated, ...prev.filter((u) => u.handle !== handle)];
     });
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        void syncChange("코스친소 끌올", supabase
-          .from("users")
-          .update({ bumped_at: new Date().toISOString() })
-          .eq("id", authUserId));
-      }
-    }
 
     showToast("내 계정 홍보(코스친소) 카드가 최상단으로 끌올되었습니다!");
   };
@@ -2405,6 +1749,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
         session.pending.delete("visibility");
       }
     }
+    preferences.current.profileRevision++;
     setUsers((prev) =>
       prev.map((u) => (u.handle === handle ? { ...u, visibility } : u))
     );
@@ -2416,67 +1761,25 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
-  const updateUserAvatar = (handle: string, avatarUrl: string) => {
-    setUsers((prev) =>
-      prev.map((u) => (u.handle === handle ? { ...u, avatarUrl } : u))
-    );
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        void (async () => {
-          const uploadedUrl = await uploadMediaImage(avatarUrl, "avatars");
-          await supabase
-            .from("users")
-            .update({ avatar_url: uploadedUrl })
-            .eq("id", authUserId);
-          setUsers((prev) =>
-            prev.map((u) =>
-              u.handle === handle ? { ...u, avatarUrl: uploadedUrl } : u
-            )
-          );
-        })();
-      }
-    }
-
-    showToast("프로필 사진이 변경되었습니다.");
+  const updateProfileImage = async (handle: string, field: "avatar_url" | "cover_url", source: string | null) => {
+    if (!currentUser || currentUser.handle !== handle) return false;
+    const avatar = field === "avatar_url";
+    let url = source;
+    const saved = await commitInteraction(avatar ? "프로필 사진 변경" : "프로필 커버 변경", async (client, uid) => {
+      const { persistProfileImage } = await import("@/lib/supabase/photo-writes");
+      url = source ? await uploadMediaImage(source, avatar ? "avatars" : "covers") : null;
+      await persistProfileImage(client, uid, field, url);
+    });
+    if (!saved) return false;
+    const patch = avatar ? { avatarUrl: url ?? undefined } : { coverUrl: url ?? undefined };
+    preferences.current.profileRevision++;
+    setUsers(prev => prev.map(u => u.id === currentUser.id ? { ...u, ...patch } : u));
+    showToast(avatar ? "프로필 사진을 변경했어요." : url ? "프로필 커버를 변경했어요." : "프로필 커버를 초기화했어요.");
+    return true;
   };
 
-  const updateUserCover = (handle: string, coverUrl: string | null) => {
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.handle === handle ? { ...u, coverUrl: coverUrl ?? undefined } : u
-      )
-    );
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        void (async () => {
-          const uploadedUrl = coverUrl
-            ? await uploadMediaImage(coverUrl, "covers")
-            : null;
-          await supabase
-            .from("users")
-            .update({ cover_url: uploadedUrl })
-            .eq("id", authUserId);
-          setUsers((prev) =>
-            prev.map((u) =>
-              u.handle === handle
-                ? { ...u, coverUrl: uploadedUrl ?? undefined }
-                : u
-            )
-          );
-        })();
-      }
-    }
-
-    showToast(
-      coverUrl
-        ? "프로필 커버 배너가 변경되었습니다."
-        : "커버 배너가 기본값으로 초기화되었습니다."
-    );
-  };
+  const updateUserAvatar = (handle: string, url: string) => updateProfileImage(handle, "avatar_url", url);
+  const updateUserCover = (handle: string, url: string | null) => updateProfileImage(handle, "cover_url", url);
 
   const openApplicationModal = (target: ApplicationModalTarget) => {
     if (!isLoggedIn) {
@@ -2502,242 +1805,103 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
 
   const closeApplicationModal = () => setApplicationTarget(null);
 
-  const submitApplication = (formSummary: string) => {
-    if (!applicationTarget || !currentUser) return "";
-    if (applicationTarget.contextType === "team" && applicationTarget.schedule && applicationTarget.schedule < koreaDate()) {
-      closeApplicationModal();
-      showToast("일정이 끝난 팀코예요.");
+  const submitApplication = async (formSummary: string, id: string) => {
+    if (!applicationTarget || !currentUser || !formSummary.trim()) return "";
+    if (remaining(formSummary, MESSAGE_LIMIT) < 0) {
+      showToast("지원서 전체를 2,000자 이내로 줄여 주세요.");
       return "";
     }
-    const existing = chatRooms.find(
-      (r) =>
-        r.partnerHandle === applicationTarget.partnerHandle &&
-        r.contextLink === applicationTarget.contextLink &&
-        r.contextTitle === applicationTarget.contextTitle
+    const target = applicationTarget;
+    if (target.contextType === "team") {
+      const team = teamPosts.find((post) => "/team/" + post.id === target.contextLink);
+      if (!team || team.authorHandle !== target.partnerHandle || team.targetDate < koreaDate()) {
+        showToast("일정이 끝났거나 찾을 수 없는 팀코예요.");
+        return "";
+      }
+      if (currentUser.onboardingCompleted === false || !canApplyToTeam(team.ageLimit, currentUser.ageGroup, currentUser.onboardingCompleted)) {
+        showToast("프로필 설정과 팀코 지원 연령 조건을 확인해 주세요.");
+        return "";
+      }
+    }
+    const partner = getUserByHandle(target.partnerHandle);
+    if (isBlocked(target.partnerHandle) || target.partnerHandle === currentUser.handle || (isLiveBackend && !partner)) {
+      showToast("지금은 이 상대에게 문의할 수 없어요.");
+      return "";
+    }
+    const existing = chatRooms.find((room) =>
+      room.partnerHandle === target.partnerHandle && room.contextType === target.contextType &&
+      room.contextLink === target.contextLink && room.contextTitle === target.contextTitle
     );
-    const nowLabel = new Date().toLocaleTimeString("ko-KR", {
-      hour: "2-digit",
-      minute: "2-digit",
+    let roomId = existing?.id ?? "room-" + id;
+    let sentAt = new Date().toISOString();
+    const saved = await commitInteraction("지원·의뢰서 전송", async (client) => {
+      if (!partner) throw new Error("Recipient missing");
+      const receipt = await sendApplication(client, id, partner.id, formSummary, target);
+      roomId = receipt.roomId;
+      sentAt = receipt.sentAt;
     });
-
-    if (existing) {
-      const msgId =
-        typeof crypto !== "undefined" && "randomUUID" in crypto
-          ? crypto.randomUUID()
-          : `m-${Date.now()}`;
-
-      setChatRooms((prev) =>
-        prev.map((r) =>
-          r.id === existing.id
-            ? {
-                ...r,
-                messages: [
-                  ...r.messages,
-                  {
-                    id: msgId,
-                    senderHandle: currentUser.handle,
-                    body: formSummary,
-                    isApplicationForm: true,
-                    createdAt: nowLabel,
-                  },
-                ],
-              }
-            : r
-        )
-      );
-
-      if (isLiveBackend && authUserId) {
-        const supabase = getBrowserSupabaseClient();
-        if (supabase) {
-          void syncChange("지원서 전송", supabase.from("chat_messages").insert({
-            id: msgId,
-            room_id: existing.id,
-            sender_id: authUserId,
-            body: formSummary,
-            is_application_form: true,
-          }));
-        }
-      }
-
-      setApplicationTarget(null);
-      showToast(
-        isLiveBackend
-          ? "1:1 채팅방으로 지원·의뢰서를 전송했습니다."
-          : "이 탭의 채팅방에 지원·의뢰서를 추가했어요."
-      );
-      return existing.id;
-    }
-
-    const newRoomId =
-      typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `room-${Date.now()}`;
-    const firstMsgId =
-      typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `m-${Date.now()}`;
-
-    const newRoom: ChatRoom = {
-      id: newRoomId,
-      contextType: applicationTarget.contextType,
-      contextTitle: applicationTarget.contextTitle,
-      contextLink: applicationTarget.contextLink,
-      partnerHandle: applicationTarget.partnerHandle,
-      openChatUrl: sanitizeExternalUrl(applicationTarget.openChatUrl),
-      matchConfirmed: false,
-      reviewedByMe: false,
-      messages: [
-        {
-          id: firstMsgId,
-          senderHandle: currentUser.handle,
-          body: formSummary,
-          isApplicationForm: true,
-          createdAt: nowLabel,
-        },
-      ],
-    };
-    setChatRooms((prev) => [newRoom, ...prev]);
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      const partner = getUserByHandle(applicationTarget.partnerHandle);
-      if (supabase && partner) {
-        void (async () => {
-          const { error: roomErr } = await supabase.from("chat_rooms").insert({
-            id: newRoomId,
-            context_type: newRoom.contextType,
-            context_title: newRoom.contextTitle,
-            context_link: newRoom.contextLink,
-            open_chat_url: newRoom.openChatUrl ?? null,
-            participant_a: authUserId,
-            participant_b: partner.id,
-          });
-          if (!roomErr) {
-            await supabase.from("chat_messages").insert({
-              id: firstMsgId,
-              room_id: newRoomId,
-              sender_id: authUserId,
-              body: formSummary,
-              is_application_form: true,
-            });
-          }
-        })();
-      }
-    }
-
+    if (!saved) return "";
+    const message = chatMessage(id, currentUser.handle, formSummary, sentAt, undefined, true);
+    setChatRooms((prev) => addMessage(prev, roomId, message, {
+      id: roomId, contextType: target.contextType, contextTitle: target.contextTitle,
+      contextLink: target.contextLink, partnerHandle: target.partnerHandle,
+      openChatUrl: sanitizeExternalUrl(target.openChatUrl), matchConfirmed: false,
+      reviewedByMe: false, messages: [], hasEarlier: isLiveBackend,
+    }));
     setApplicationTarget(null);
-    showToast(
-      isLiveBackend
-        ? "새 1:1 채팅방이 열리고 지원·의뢰서가 전송되었습니다."
-        : "새 체험 채팅방에 지원·의뢰서를 추가했어요."
-    );
-    return newRoomId;
+    showToast(isLiveBackend ? "지원·의뢰서를 전송했습니다." : "이 탭의 채팅방에 지원·의뢰서를 추가했어요.");
+    return roomId;
   };
 
-  const sendChatMessage = (
-    roomId: string,
-    body: string,
-    imageUrl?: string
-  ) => {
+  const sendChatMessage = async (roomId: string, body: string, id: string, imageUrl?: string) => {
     const trimmed = body.trim();
-    if (!currentUser || (!trimmed && !imageUrl)) return;
-    const msgId =
-      typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `m-${Date.now()}`;
-    const nowLabel = new Date().toLocaleTimeString("ko-KR", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-
-    setChatRooms((prev) =>
-      prev.map((r) =>
-        r.id === roomId
-          ? {
-              ...r,
-              messages: [
-                ...r.messages,
-                {
-                  id: msgId,
-                  senderHandle: currentUser.handle,
-                  body: trimmed,
-                  imageUrl,
-                  createdAt: nowLabel,
-                },
-              ],
-            }
-          : r
-      )
-    );
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        void (async () => {
-          const uploadedImg = imageUrl
-            ? await uploadMediaImage(imageUrl, "chat")
-            : null;
-          const { error } = await supabase.from("chat_messages").insert({
-            id: msgId,
-            room_id: roomId,
-            sender_id: authUserId,
-            body: trimmed,
-            image_url: uploadedImg,
-            is_application_form: false,
-          });
-          if (error) {
-            showToast("메시지 전송에 실패했습니다. 잠시 후 다시 시도해 주세요.");
-            return;
-          }
-          if (uploadedImg && uploadedImg !== imageUrl) {
-            setChatRooms((prev) =>
-              prev.map((r) =>
-                r.id === roomId
-                  ? {
-                      ...r,
-                      messages: r.messages.map((m) =>
-                        m.id === msgId ? { ...m, imageUrl: uploadedImg } : m
-                      ),
-                    }
-                  : r
-              )
-            );
-          }
-        })();
-      }
-    }
-  };
-
-  const confirmChatMatch = (roomId: string) => {
-    setChatRooms((prev) =>
-      prev.map((r) => (r.id === roomId ? { ...r, matchConfirmed: true } : r))
-    );
-
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        void syncChange("매칭 확정", supabase
-          .from("chat_rooms")
-          .update({ match_confirmed: true })
-          .eq("id", roomId));
-      }
-    }
-
-    showToast(
-      "매칭이 확정되었습니다! 일정 완료 후 매너 키워드 후기를 남길 수 있어요."
-    );
-  };
-
-  const submitMannerReview = (roomId: string, keywords: string[]) => {
     const room = chatRooms.find((r) => r.id === roomId);
-    if (!room?.matchConfirmed || room.reviewedByMe || keywords.length === 0) {
-      return;
-    }
+    if (!currentUser || !room || isBlocked(room.partnerHandle) || (!trimmed && !imageUrl)) return false;
+    if (remaining(trimmed, MESSAGE_LIMIT) < 0) return false;
+    let sentAt = new Date().toISOString();
+    let uploaded = imageUrl;
+    const saved = await commitInteraction("메시지 전송", async (client, uid) => {
+      uploaded = imageUrl ? await uploadMediaImage(imageUrl, "chat") : undefined;
+      if (imageUrl && (!uploaded || uploaded.startsWith("data:"))) throw new Error("Upload failed");
+      const receipt = await insertOnce(client, "chat_messages", {
+        id, room_id: roomId, sender_id: uid, body: trimmed, image_url: uploaded ?? null, is_application_form: false,
+      });
+      sentAt = receipt.created_at ?? sentAt;
+      uploaded = receipt.image_url ?? uploaded;
+    });
+    if (!saved) return false;
+    const message = chatMessage(id, currentUser.handle, trimmed, sentAt, uploaded);
+    setChatRooms((prev) => addMessage(prev, roomId, message));
+    return true;
+  };
 
-    setChatRooms((prev) =>
-      prev.map((r) => (r.id === roomId ? { ...r, reviewedByMe: true } : r))
-    );
+  const confirmChatMatch = async (roomId: string) => {
+    const saved = await commitInteraction("매칭 확정", async (client) => {
+      const { error } = await client.from("chat_rooms").update({ match_confirmed: true })
+        .eq("id", roomId).select("id").single();
+      if (error) throw error;
+    });
+    if (!saved) return false;
+    setChatRooms((prev) => prev.map((r) => r.id === roomId ? { ...r, matchConfirmed: true } : r));
+    showToast("매칭이 확정되었습니다! 일정 완료 후 매너 키워드 후기를 남길 수 있어요.");
+    return true;
+  };
 
+  const submitMannerReview = async (roomId: string, keywords: string[]) => {
+    const room = chatRooms.find((r) => r.id === roomId);
+    if (!room?.matchConfirmed || room.reviewedByMe || keywords.length === 0) return false;
+    const saved = await commitInteraction("매너 후기 등록", async (client, uid) => {
+      const reviewee = getUserByHandle(room.partnerHandle);
+      if (!reviewee) throw new Error("Recipient missing");
+      const { error } = await client.from("manner_reviews").insert({
+        room_id: roomId, reviewer_id: uid, reviewee_id: reviewee.id, keywords,
+      });
+      if (error) throw error;
+    });
+    if (!saved) return false;
+    setChatRooms((prev) => prev.map((r) => r.id === roomId ? { ...r, reviewedByMe: true } : r));
+
+    preferences.current.profileRevision++;
     setUsers((prev) =>
       prev.map((u) => {
         if (u.handle !== room.partnerHandle) return u;
@@ -2759,22 +1923,8 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       })
     );
 
-    if (isLiveBackend && authUserId) {
-      const supabase = getBrowserSupabaseClient();
-      const reviewee = getUserByHandle(room.partnerHandle);
-      if (supabase && reviewee) {
-        void syncChange("매너 평가", supabase.from("manner_reviews").insert({
-          room_id: roomId,
-          reviewer_id: authUserId,
-          reviewee_id: reviewee.id,
-          keywords,
-        }));
-      }
-    }
-
-    showToast(
-      `@${room.partnerHandle}님에게 매너 후기가 반영되어 매너온도가 상승했습니다!`
-    );
+    showToast(`@${room.partnerHandle}님에게 매너 후기가 반영되었습니다.`);
+    return true;
   };
 
   return (
@@ -2795,8 +1945,13 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
         events,
         isSyncingEvents,
         eventsSyncedAt,
+        eventsSources,
         syncOfficialEvents,
-        users,
+        users: users.filter(user => user.onboardingCompleted !== false),
+        unavailable,
+        retrySnapshot: () => setReload(n => n + 1),
+        loadComments,
+        loadChatMessages,
         teamPosts: active,
         endedTeamPosts: ended,
         proProfiles,

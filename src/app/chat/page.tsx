@@ -14,6 +14,10 @@ import {
   X,
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
+import { useDraftSubmit } from "@/context/useDraftSubmit";
+import { MESSAGE_LIMIT, remaining } from "@/lib/conversations";
+import { IMAGE_ACCEPT, imageFileError } from "@/lib/media-limits";
+import { Modal } from "@/components/Modal";
 import { MANNER_KEYWORD_OPTIONS } from "@/lib/types";
 import {
   MannerTempPill,
@@ -36,6 +40,7 @@ function ChatRoomInner() {
     chatRooms,
     getUserByHandle,
     sendChatMessage,
+    loadChatMessages,
     confirmChatMatch,
     submitMannerReview,
     showToast,
@@ -49,8 +54,12 @@ function ChatRoomInner() {
   const [reviewRoom, setReviewRoom] = useState<string | null>(null);
   const messageList = useRef<HTMLDivElement>(null);
   const chatImageRef = useRef<HTMLInputElement>(null);
+  const sending = useDraftSubmit();
+  const [readingPhoto, setReadingPhoto] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [pinnedRoom, setPinnedRoom] = useState<string | null>(null);
   const activeRoom =
-    visibleRooms.find((r) => r.id === initialRoomParam) ?? visibleRooms[0];
+    visibleRooms.find((r) => r.id === (initialRoomParam ?? pinnedRoom)) ?? visibleRooms[0];
   const inThread = Boolean(initialRoomParam && activeRoom?.id === initialRoomParam);
   const pendingImage = attachments[activeRoom?.id];
   function setPendingImage(value: string | null) {
@@ -77,24 +86,43 @@ function ChatRoomInner() {
   }, [inThread, isLoggedIn, currentUser?.id]);
 
   const messageInput = drafts[activeRoom?.id] ?? "";
+  const left = remaining(messageInput, MESSAGE_LIMIT);
   function setMessageInput(value: string) {
     if (!activeRoom) return;
+    if (!initialRoomParam) setPinnedRoom(activeRoom.id);
     setDrafts((prev) => ({ ...prev, [activeRoom.id]: value }));
   }
+  const openThread = React.useEffectEvent((roomId: string) => void loadChatMessages(roomId, true));
   useEffect(() => {
+    if (activeRoom?.id && isLoggedIn && (inThread || window.matchMedia("(min-width: 1024px)").matches)) {
+      openThread(activeRoom.id);
+    }
+  }, [activeRoom?.id, isLoggedIn, inThread]);
+  const olderAnchor = useRef<{ id: string; height: number; first?: string } | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  React.useLayoutEffect(() => {
     const list = messageList.current;
-    if (list) list.scrollTop = list.scrollHeight;
-  }, [activeRoom?.id, activeRoom?.messages.length, isLoggedIn, inThread, currentUser?.id]);
+    if (!list || !activeRoom) return;
+    const anchor = olderAnchor.current;
+    if (anchor?.id === activeRoom.id && !loadingOlder) {
+      if (anchor.first !== activeRoom.messages[0]?.id) list.scrollTop += list.scrollHeight - anchor.height;
+      olderAnchor.current = null;
+    } else if (!anchor || anchor.id !== activeRoom.id) {
+      list.scrollTop = list.scrollHeight;
+    }
+  }, [activeRoom, loadingOlder, inThread]);
 
   const handleAttachChatImage = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      showToast("채팅 이미지는 5MB 이하만 첨부할 수 있습니다.");
-      return;
-    }
+    const error = imageFileError(file);
+    if (error) return showToast(error);
+    if (!initialRoomParam && activeRoom) setPinnedRoom(activeRoom.id);
+    setReadingPhoto(true);
     const reader = new FileReader();
+    reader.onerror = () => showToast("사진을 읽지 못했어요. 파일을 다시 선택해 주세요.");
+    reader.onloadend = () => setReadingPhoto(false);
     reader.onload = () => {
       if (typeof reader.result === "string") {
         setPendingImage(reader.result);
@@ -125,11 +153,13 @@ function ChatRoomInner() {
     );
   };
 
-  const handleReviewSubmit = (e: React.FormEvent) => {
+  const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeRoom || selectedKeywords.length === 0) return;
-    submitMannerReview(activeRoom.id, selectedKeywords);
-    setReviewRoom(null);
+    if (!activeRoom || !selectedKeywords.length || reviewing) return;
+    setReviewing(true);
+    const saved = await submitMannerReview(activeRoom.id, selectedKeywords);
+    setReviewing(false);
+    if (saved) setReviewRoom(null);
   };
 
   return (
@@ -295,6 +325,20 @@ function ChatRoomInner() {
             )}
 
             <div ref={messageList} role="log" aria-label="대화 내용" className="flex-1 p-5 space-y-3.5 overflow-y-auto max-h-[460px]">
+              {activeRoom.hasEarlier && (
+                <button type="button" disabled={loadingOlder}
+                  className="block mx-auto text-sm underline text-[var(--sub)]"
+                  onClick={async () => {
+                    const list = messageList.current;
+                    if (!list) return;
+                    olderAnchor.current = { id: activeRoom.id, height: list.scrollHeight, first: activeRoom.messages[0]?.id };
+                    setLoadingOlder(true);
+                    await loadChatMessages(activeRoom.id);
+                    setLoadingOlder(false);
+                  }}>
+                  {loadingOlder ? "불러오는 중…" : "이전 메시지 보기"}
+                </button>
+              )}
               {activeRoom.messages.map((msg) => {
                 const isMe = msg.senderHandle === currentUser.handle;
                 return (
@@ -327,12 +371,13 @@ function ChatRoomInner() {
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={msg.imageUrl}
+                            loading="lazy"
                             alt="채팅 첨부 사진"
                             className="max-h-64 max-w-full object-contain rounded-xl"
                           />
                         </button>
                       )}
-                      {msg.body && <div>{msg.body}</div>}
+                      {msg.body && <div className="whitespace-pre-wrap break-words">{msg.body}</div>}
                     </div>
                     <span className="tnum text-[11px] text-[var(--muted)] mt-1 px-1">
                       {msg.createdAt}
@@ -354,6 +399,7 @@ function ChatRoomInner() {
                   <button
                     type="button"
                     onClick={() => setPendingImage(null)}
+                    disabled={sending.busy}
                     aria-label="첨부 취소"
                     className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-black/80 text-white flex items-center justify-center"
                   >
@@ -367,14 +413,14 @@ function ChatRoomInner() {
             )}
 
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                if (!messageInput.trim() && !pendingImage) return;
-                sendChatMessage(
-                  activeRoom.id,
-                  messageInput,
-                  pendingImage ?? undefined
+                if (readingPhoto || left < 0 || (!messageInput.trim() && !pendingImage)) return;
+                const saved = await sending.submit(
+                  [currentUser.id, activeRoom.id, messageInput, pendingImage],
+                  (id) => sendChatMessage(activeRoom.id, messageInput, id, pendingImage)
                 );
+                if (!saved) return;
                 setMessageInput("");
                 setPendingImage(null);
               }}
@@ -383,34 +429,47 @@ function ChatRoomInner() {
               <input
                 ref={chatImageRef}
                 type="file"
-                accept="image/*"
+                accept={IMAGE_ACCEPT}
                 onChange={handleAttachChatImage}
                 className="hidden"
               />
               <button
                 type="button"
                 onClick={() => chatImageRef.current?.click()}
+                disabled={readingPhoto || sending.busy}
                 aria-label="사진 첨부"
                 title="참고 이미지 첨부 (최대 5MB)"
                 className="p-2.5 rounded-xl border border-[var(--line-strong)] hover:bg-[var(--quiet)] text-[var(--sub)] hover:text-[var(--accent)] transition-colors shrink-0"
               >
                 <ImagePlus className="w-4 h-4" />
               </button>
-              <input
-                type="text"
+              <div className="flex-1 min-w-0">
+              <textarea
+                rows={1}
+                disabled={sending.busy}
                 value={messageInput}
                 onChange={(e) => setMessageInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    e.currentTarget.form?.requestSubmit();
+                  }
+                }}
                 placeholder="메시지 입력" aria-label="메시지 입력"
-                className="flex-1 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-2.5 text-sm focus:outline-none focus:border-[var(--ink)]"
+                className="block w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-2.5 text-sm"
               />
+              {messageInput && <p className="text-right text-xs text-[var(--sub)]" role={left < 0 ? "alert" : undefined}>
+                {left < 0 ? -left + "자 초과" : left + "자 남음"}
+              </p>}
+              </div>
               <button
                 type="submit"
                 aria-label="메시지 전송"
-                disabled={!messageInput.trim() && !pendingImage}
+                disabled={readingPhoto || sending.busy || left < 0 || (!messageInput.trim() && !pendingImage)}
                 className="px-4 py-2.5 rounded-xl bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white disabled:opacity-40 text-sm font-semibold inline-flex items-center gap-1.5 transition-colors"
               >
                 <Send className="w-4 h-4" />
-                <span>전송</span>
+                <span>{sending.busy ? "전송 중…" : "전송"}</span>
               </button>
             </form>
           </>
@@ -419,7 +478,8 @@ function ChatRoomInner() {
 
       {/* Keyword Manner Review Modal */}
       {activeRoom && reviewRoom === activeRoom.id && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+        <Modal label="매너 후기" onClose={() => !reviewing && setReviewRoom(null)}
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-7 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-[var(--ink)]">
@@ -427,6 +487,8 @@ function ChatRoomInner() {
               </h3>
               <button
                 onClick={() => setReviewRoom(null)}
+                aria-label="매너 후기 닫기"
+                disabled={reviewing}
                 className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)]"
               >
                 <X className="w-5 h-5" />
@@ -461,13 +523,14 @@ function ChatRoomInner() {
                 <button
                   type="button"
                   onClick={() => setReviewRoom(null)}
+                  disabled={reviewing}
                   className="px-4 py-2.5 rounded-xl border border-[var(--line-strong)] text-sm font-semibold"
                 >
                   닫기
                 </button>
                 <button
                   type="submit"
-                  disabled={selectedKeywords.length === 0}
+                  disabled={reviewing || selectedKeywords.length === 0}
                   className="tnum px-5 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-semibold disabled:opacity-40"
                 >
                   후기 등록 (+{(selectedKeywords.length * 0.2).toFixed(1)}°C)
@@ -475,7 +538,7 @@ function ChatRoomInner() {
               </div>
             </form>
           </div>
-        </div>
+        </Modal>
       )}
       {lightboxItem && (
         <ImageLightbox
@@ -490,6 +553,7 @@ function ChatRoomInner() {
 }
 
 export default function ChatPage() {
+  const { currentUser } = useCosMeet();
   return (
     <Suspense
       fallback={
@@ -498,7 +562,7 @@ export default function ChatPage() {
         </div>
       }
     >
-      <ChatRoomInner />
+      <ChatRoomInner key={currentUser?.id ?? "guest"} />
     </Suspense>
   );
 }

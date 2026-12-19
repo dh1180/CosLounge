@@ -2,7 +2,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { NextRequest } from "next/server";
-import { upcoming } from "@/lib/events-data";
+import { officialSchedule } from "@/lib/official-schedule";
+import { shareImageCacheControl } from "@/lib/share-metadata";
 import {
   getPublicTeamPostForSeo,
   getPublicUserForSeo,
@@ -18,7 +19,6 @@ interface OgCardContent {
   subtitle: string;
   pills: string[];
   footerLeft: string;
-  isPrivate?: boolean;
 }
 
 async function buildCardContent(req: NextRequest): Promise<OgCardContent | null> {
@@ -26,7 +26,7 @@ async function buildCardContent(req: NextRequest): Promise<OgCardContent | null>
   const type = searchParams.get("type") || "default";
 
   if (type === "events") {
-    const events = upcoming();
+    const { events } = await officialSchedule();
     const topEvents = events.slice(0, 4).map(
       (ev) => `${ev.shortName} (${ev.dateLabel.split(" ")[0]})`
     );
@@ -34,9 +34,9 @@ async function buildCardContent(req: NextRequest): Promise<OgCardContent | null>
       badge: "공식 행사 일정",
       title: "국내 코스프레 공식 행사 캘린더",
       subtitle:
-        "서울코믹월드·일러스타 페스·부산코믹월드·디쿠·플레이엑스포·AGF 일정과 행사별 팀코·작업자 현황을 한눈에 확인하세요.",
+        "코믹월드·일러스타 페스 등 국내 코스프레 행사 일정과 행사별 팀코·작업자 정보를 확인하세요.",
       pills: topEvents,
-      footerLeft: `총 ${events.length}개 공식 행사 연동 · 소품 규격 · 팀코 매칭`,
+      footerLeft: `진행 중이거나 예정된 행사 ${events.length}개 · 행사별 팀코 찾기`,
     };
   }
 
@@ -44,31 +44,18 @@ async function buildCardContent(req: NextRequest): Promise<OgCardContent | null>
     const id = searchParams.get("id");
     if (id) {
       const post = await getPublicTeamPostForSeo(id);
-      if (post && post.visibility === "members_only") {
-        return {
-          badge: "회원 전용 팀코",
-          title: "회원 전용 팀코 모집글",
-          subtitle:
-            "로그인한 코스라운지 회원에게만 상세 내용과 캐릭터 모집표가 공개되는 비공개 팀코 모집글입니다.",
-          pills: ["회원 전용 보호", "팀코 구인", "코스라운지"],
-          footerLeft: "코스라운지에서 로그인 후 확인하세요",
-          isPrivate: true,
-        };
-      }
-      if (post && post.visibility === "public") {
-        const openSlots = post.slots.filter((s) => s.status === "open");
-        const pills =
-          openSlots.length > 0
-            ? openSlots.slice(0, 4).map((s) => `공석 · ${s.characterName}`)
-            : ["모집 마감", post.genre];
-        return {
-          badge: `${post.genre} 팀코 모집`,
-          title: post.title,
-          subtitle: post.description.slice(0, 110),
-          pills,
-          footerLeft: `${post.targetDate} · ${post.region} · 공석 ${openSlots.length}/${post.slots.length}`,
-        };
-      }
+      if (!post || post.visibility !== "public") return null;
+      const openSlots = post.slots.filter((s) => s.status === "open");
+      const pills = openSlots.length
+        ? openSlots.slice(0, 4).map((s) => `공석 · ${s.characterName}`)
+        : ["모집 마감", post.genre];
+      return {
+        badge: `${post.genre} 팀코 모집`,
+        title: post.title,
+        subtitle: post.description.slice(0, 110),
+        pills,
+        footerLeft: `${post.targetDate} · ${post.region} · 공석 ${openSlots.length}/${post.slots.length}`,
+      };
     }
 
     return {
@@ -136,18 +123,6 @@ async function buildCardContent(req: NextRequest): Promise<OgCardContent | null>
     const cleanHandle = rawHandle.replace(/^@/, "");
     const user = await getPublicUserForSeo(cleanHandle);
 
-    if (user && user.visibility === "members_only") {
-      return {
-        badge: "회원 전용 프로필",
-        title: "회원 전용 코스라운지 프로필",
-        subtitle:
-          "로그인한 코스라운지 회원에게만 공개되는 코스어·작업자 프로필입니다.",
-        pills: ["회원 전용 보호", "프라이버시 설정"],
-        footerLeft: "코스라운지에서 로그인 후 확인하세요",
-        isPrivate: true,
-      };
-    }
-
     if (user && user.visibility === "public") {
       const roles = user.roles.map((r) => ROLE_LABEL_MAP[r]).join(" · ");
       return {
@@ -199,6 +174,7 @@ async function loadKoreanFont(
 }
 
 export async function GET(req: NextRequest) {
+  const cacheControl = shareImageCacheControl(req.nextUrl.searchParams);
   const card = await buildCardContent(req);
   if (!card) {
     // Keep the original shared image URL working for previously cached metadata.
@@ -206,7 +182,7 @@ export async function GET(req: NextRequest) {
     return new Response(new Uint8Array(image), {
       headers: {
         "Content-Type": "image/jpeg",
-        "Cache-Control": "public, max-age=3600, s-maxage=86400",
+        "Cache-Control": cacheControl,
       },
     });
   }
@@ -486,9 +462,7 @@ export async function GET(req: NextRequest) {
       height: 630,
       fonts: fonts.length > 0 ? fonts : undefined,
       headers: {
-        "Cache-Control": card.isPrivate
-          ? "private, no-store"
-          : "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
+        "Cache-Control": cacheControl,
       },
     }
   );
