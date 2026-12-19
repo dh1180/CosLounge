@@ -5,6 +5,8 @@ import { buildBreadcrumbJsonLd, buildProfileJsonLd } from "@/lib/seo";
 import { getPublicUserForSeo } from "@/lib/supabase/server-queries";
 import { ROLE_LABEL_MAP } from "@/lib/types";
 
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({
   params,
 }: {
@@ -14,25 +16,10 @@ export async function generateMetadata({
   const cleanHandle = handle.replace(/^@/, "");
   const user = await getPublicUserForSeo(cleanHandle);
 
-  if (!user) {
+  if (!user || user.visibility !== "public") {
     return {
-      title: `@${cleanHandle} 프로필`,
+      title: "코스라운지 프로필",
       description: "코스라운지 코스어 · 작업자 프로필 페이지입니다.",
-      robots: {
-        index: false,
-        follow: false,
-      },
-    };
-  }
-
-  if (user.visibility === "members_only") {
-    return {
-      title: "회원 전용 프로필",
-      description:
-        "로그인한 코스라운지 회원에게만 공개되는 비공개 코스어·작업자 프로필입니다.",
-      alternates: {
-        canonical: `/@${user.handle}`,
-      },
       robots: {
         index: false,
         follow: false,
@@ -49,7 +36,7 @@ export async function generateMetadata({
     );
   const ogImageUrl = `/api/og?type=profile&handle=${encodeURIComponent(
     user.handle
-  )}`;
+  )}&v=${encodeURIComponent(user.bumpedAt || "2")}`;
 
   return {
     title,

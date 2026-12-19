@@ -8,7 +8,7 @@ export const SITE_URL = (
 
 export const SITE_NAME = "코스라운지 (CosLounge)";
 export const SITE_SHORT_NAME = "코스라운지";
-export const DEFAULT_SHARE_IMAGE = "/brand/coslounge-duo.jpg";
+export { DEFAULT_SHARE_IMAGE } from "./share-metadata";
 export const DEFAULT_TITLE =
   "코스라운지 | 코스프레 행사 일정·팀코 모집·작업자 찾기";
 export const DEFAULT_DESCRIPTION =

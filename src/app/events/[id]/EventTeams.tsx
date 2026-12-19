@@ -7,10 +7,10 @@ import { findTeamLinks } from "@/lib/x-teams";
 import type { CosEvent } from "@/lib/types";
 
 export function EventTeams({ event }: { event: CosEvent }) {
-  const { teamPosts, events } = useCosMeet();
+  const { teamPosts, events, isBlocked, isLoggedIn } = useCosMeet();
   const current = events.find(item => item.id === event.id) ?? event;
   const links = findTeamLinks([current], {
     eventFilter: event.id, purposeFilter: "event", searchQuery: "", onlyOpenSlots: false,
-  }, koreaDate(), teamPosts.filter(post => post.visibility === "public").map(post => post.description));
+  }, koreaDate(), teamPosts.filter(post => (isLoggedIn || post.visibility === "public") && !isBlocked(post.authorHandle)));
   return <XTeamLinks external={links} list={false} />;
 }

@@ -25,6 +25,7 @@ export interface MannerBadgeCount {
 }
 
 export interface CosUser {
+  onboardingCompleted?: boolean;
   id: string;
   handle: string;
   nickname: string;
@@ -58,6 +59,7 @@ export interface CosUser {
 }
 
 export interface CosEvent {
+  verifiedAt?: string;
   fromSnapshot?: boolean;
   id: string;
   title: string;
@@ -85,6 +87,7 @@ export interface TeamSlot {
 }
 
 export interface TeamPost {
+  sourceXId?: string;
   id: string;
   authorHandle: string;
   eventId?: string;
@@ -110,6 +113,8 @@ export interface PriceItem {
 }
 
 export interface ProProfile {
+  shopName?: string;
+  paused?: boolean;
   createdBy?: string;
   id: string;
   userHandle: string;
@@ -149,6 +154,7 @@ export interface ClientRequest {
 }
 
 export interface CommunityComment {
+  sentAt?: string;
   id: string;
   authorHandle: string;
   body: string;
@@ -156,6 +162,8 @@ export interface CommunityComment {
 }
 
 export interface CommunityPost {
+  hasMoreComments?: boolean;
+  commentCount?: number;
   id: string;
   authorHandle: string;
   board: CommunityBoardType;
@@ -177,6 +185,7 @@ export interface CommunityPost {
 }
 
 export interface ChatMessage {
+  sentAt?: string;
   id: string;
   senderHandle: string;
   body: string;
@@ -186,6 +195,8 @@ export interface ChatMessage {
 }
 
 export interface ChatRoom {
+  lastMessageAt?: string;
+  hasEarlier?: boolean;
   id: string;
   contextType: "team" | "pro" | "request" | "promo";
   contextTitle: string;

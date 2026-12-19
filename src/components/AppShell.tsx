@@ -1,6 +1,8 @@
 "use client";
 
 import { mascotImage } from "@/lib/mascots";
+import { useDraftSubmit } from "@/context/useDraftSubmit";
+import { MESSAGE_LIMIT, remaining } from "@/lib/conversations";
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -25,6 +27,7 @@ import {
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { UserAvatar } from "@/components/UserBadges";
+import { Modal } from "@/components/Modal";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -34,6 +37,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   React.useEffect(closeMenu, [pathname]);
   const {
     backendMode,
+    unavailable,
+    retrySnapshot,
     isLoggedIn,
     currentUser,
     loginWithProvider,
@@ -53,21 +58,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const visibleChatCount = isLoggedIn ? chatRooms.filter(room => !isBlocked(room.partnerHandle)).length : 0;
 
-  const handleApplicationSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!applicationTarget) return;
-    const data = new FormData(e.currentTarget);
+  const application = useDraftSubmit();
+  const [applicationLeft, setApplicationLeft] = React.useState<number | null>(null);
+  const [applicationFailed, setApplicationFailed] = React.useState(false);
+  const dismissApplication = () => {
+    if (application.busy) return;
+    setApplicationLeft(null);
+    setApplicationFailed(false);
+    closeApplicationModal();
+  };
+  const applicationSummary = (form: HTMLFormElement) => {
+    if (!applicationTarget) return "";
+    const data = new FormData(form);
     const chosenOption = String(data.get("option") ?? "").trim();
     const scheduleInput = String(data.get("schedule") ?? "").trim();
     const noteInput = String(data.get("note") ?? "").trim();
-    if (!chosenOption || !scheduleInput) return;
-    const summary = `[간편 지원·의뢰서]\n• 대상: ${applicationTarget.contextTitle}\n• 지원 캐릭터/옵션: ${chosenOption}\n• 희망 일정: ${scheduleInput}\n• 메모: ${
+    return `[간편 지원·의뢰서]\n• 대상: ${applicationTarget.contextTitle}\n• 지원 캐릭터/옵션: ${chosenOption}\n• 희망 일정: ${scheduleInput}\n• 메모: ${
       noteInput.trim() || "안녕하세요! 조건 확인 후 조율 희망합니다."
     }`;
-    const roomId = submitApplication(summary);
-    if (roomId) {
-      router.push(`/chat?room=${roomId}`);
-    }
+  };
+  const handleApplicationSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const summary = applicationSummary(e.currentTarget);
+    if (!summary || remaining(summary, MESSAGE_LIMIT) < 0) return;
+    setApplicationFailed(false);
+    await application.submit([currentUser?.id, applicationTarget, summary], async (id) => {
+      const roomId = await submitApplication(summary, id);
+      if (!roomId) {
+        setApplicationFailed(true);
+        return false;
+      }
+      setApplicationLeft(null);
+      router.push("/chat?room=" + encodeURIComponent(roomId));
+      return true;
+    });
   };
 
   const primaryNav = [
@@ -236,6 +260,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <main className="site-main">
+        {unavailable.length > 0 && (
+          <p role="alert" className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
+            {[...new Set(unavailable.map(key => ({
+              users: "프로필", reviews: "후기", teams: "팀코", pros: "작업자", requests: "의뢰",
+              community: "게시글", likes: "좋아요", reposts: "재게시", saved: "보관함", chat: "채팅", blocks: "차단 목록",
+            } as Record<string, string>)[key] ?? "일부 자료"))].join(" · ")} 정보를 불러오지 못했어요.{" "}
+            <button type="button" className="font-semibold underline" onClick={retrySnapshot}>다시 시도</button>
+          </p>
+        )}
         {storageFailed && (
           <p role="alert" className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
             브라우저 저장 공간이 부족하거나 차단돼 일부 변경 사항이 새로고침 후 사라질 수 있어요.
@@ -348,15 +381,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Social Login Modal */}
       {isLoginModalOpen && (
-        <div
+        <Modal
+          label={backendMode === "supabase" ? "코스라운지 로그인" : "코스라운지 체험 로그인"}
           className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4"
-          onClick={() => setLoginModalOpen(false)}
+          onClose={() => setLoginModalOpen(false)}
         >
           <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="login-modal-title"
-            onClick={(e) => e.stopPropagation()}
             className="login-panel w-full max-w-md rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-7 shadow-2xl"
           >
             <Image className="login-art" src={mascotImage("together")} width={1216} height={832} alt="" />
@@ -427,12 +457,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               에 동의하게 됩니다.
             </p>
           </div>
-        </div>
+        </Modal>
       )}
 
       {applicationTarget && (
         <dialog className="application-dialog" aria-labelledby="inquiry-title"
-          ref={openDialog} onCancel={closeApplicationModal}>
+          ref={openDialog} onCancel={(e) => { e.preventDefault(); dismissApplication(); }}>
           <div className="w-full max-w-lg rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-7 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -444,7 +474,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </p>
               </div>
               <button
-                onClick={closeApplicationModal}
+                disabled={application.busy}
+                onClick={dismissApplication}
                 aria-label="닫기"
                 className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)]"
               >
@@ -457,7 +488,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 ? "입력한 내용은 상대방과의 1:1 채팅방으로 즉시 전송됩니다."
                 : "체험용 채팅으로 현재 탭에만 저장돼요. 상대방에게 실제로 전송되지 않습니다."}
             </p>
-            <form onSubmit={handleApplicationSubmit} className="mt-5 space-y-4">
+            <form onSubmit={handleApplicationSubmit} className="mt-5"
+              onInput={(e) => {
+                setApplicationLeft(remaining(applicationSummary(e.currentTarget), MESSAGE_LIMIT));
+                setApplicationFailed(false);
+              }}>
+              <fieldset disabled={application.busy} className="space-y-4">
               <div>
                 <label htmlFor="option" className="block text-sm font-semibold text-[var(--ink)] mb-1.5">
                   지원 캐릭터 또는 희망 작업 옵션
@@ -498,6 +534,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 />
               </div>
 
+              {applicationLeft !== null && <p className="text-right text-xs text-[var(--sub)]">
+                지원서 전체 기준 {applicationLeft < 0 ? -applicationLeft + "자 초과" : applicationLeft + "자 남음"}
+              </p>}
+              {applicationFailed && <p className="text-sm text-red-600" role="alert">
+                {toast ?? "전송을 확인할 수 없어요. 내용을 확인하고 다시 시도해 주세요."}
+              </p>}
               {applicationTarget.openChatUrl && (
                 <div className="rounded-xl bg-[var(--quiet)] px-4 py-3 flex items-center justify-between gap-2 text-sm">
                   <span className="text-[var(--sub)]">
@@ -517,19 +559,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="flex items-center justify-end gap-2.5 pt-2">
                 <button
                   type="button"
-                  onClick={closeApplicationModal}
+                  onClick={dismissApplication}
                   className="px-4 py-2.5 rounded-xl border border-[var(--line-strong)] text-sm font-semibold"
                 >
                   취소
                 </button>
                 <button
                   type="submit"
+                  disabled={applicationLeft !== null && applicationLeft < 0}
                   className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-semibold"
                 >
                   <Send className="w-4 h-4" />
-                  {backendMode === "supabase" ? "문의 전송하기" : "채팅방에 추가"}
+                  {application.busy ? "전송 중…" : backendMode === "supabase" ? "문의 전송하기" : "채팅방에 추가"}
                 </button>
               </div>
+              </fieldset>
             </form>
           </div>
         </dialog>

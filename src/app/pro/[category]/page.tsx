@@ -1,5 +1,7 @@
 "use client";
 
+import { Modal } from "@/components/Modal";
+
 import { proCover } from "@/lib/mascots";
 import { BoardHeading } from "@/components/BoardHeading";
 import { SaveButton } from "@/components/SaveButton";
@@ -7,7 +9,8 @@ import { SaveButton } from "@/components/SaveButton";
 import React, { Suspense, use, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { eventWorkers, eventWorkerHref } from "@/lib/event-listings";
 import {
   Calendar,
   Camera,
@@ -48,7 +51,9 @@ const ALL_PRO_KEYS: { key: ProCategory; icon: React.ReactNode }[] = [
 
 function ProCategoryInner({ category }: { category: string }) {
   const searchParams = useSearchParams();
-  const initialEvent = searchParams.get("event") || "all";
+  const router = useRouter();
+  const eventFilter = searchParams.get("event") || "all";
+  const allCategories = eventFilter !== "all" && searchParams.get("all") === "1";
 
   const validCategory: ProCategory =
     category === "photo" || category === "wig" || category === "craft"
@@ -72,14 +77,21 @@ function ProCategoryInner({ category }: { category: string }) {
     deleteClientRequest,
   } = useCosMeet();
 
-  const [subTab, setSubTab] = useState<"catalog" | "requests">("catalog");
-  const [eventFilter, setEventFilter] = useState<string>(initialEvent);
+  const [activeTab, setSubTab] = useState<"catalog" | "requests">("catalog");
+  const subTab = allCategories ? "catalog" : activeTab;
+  const setEventFilter = (id: string) => {
+    const href = id === "all" ? `/pro/${validCategory}` : allCategories
+      ? eventWorkerHref(id) : `/pro/${validCategory}?event=${encodeURIComponent(id)}`;
+    router.replace(href, { scroll: false });
+  };
   const [editingPro, setEditingPro] = useState<ProProfile | null>(null);
   const [editingRequest, setEditingRequest] = useState<ClientRequest | null>(
     null
   );
 
   const [reqModalOpen, setReqModalOpen] = useState(false);
+  const [reqSaving, setReqSaving] = useState(false);
+  const [reqError, setReqError] = useState("");
   const [reqTitle, setReqTitle] = useState("");
   const [reqGenreChar, setReqGenreChar] = useState("");
   const { eventId: reqEventId, event, selectEvent, date: reqDate, setDate: setReqDate,
@@ -87,14 +99,12 @@ function ProCategoryInner({ category }: { category: string }) {
   const [reqBudget, setReqBudget] = useState("50,000원 내외");
   const [reqDesc, setReqDesc] = useState("");
 
-  const categoryPros = proProfiles.filter((p) => {
-    if (isBlocked(p.userHandle)) return false;
-    if (p.category !== validCategory) return false;
-    if (eventFilter !== "all" && !p.availableEventIds.includes(eventFilter)) {
-      return false;
-    }
-    return true;
-  });
+  const categoryPros = eventFilter === "all"
+    ? proProfiles.filter(p => p.category === validCategory && !isBlocked(p.userHandle) &&
+        (!p.paused || currentUser?.handle === (p.createdBy ?? p.userHandle)))
+    : eventWorkers(eventFilter, proProfiles, isLoggedIn, isBlocked)
+        .filter(p => allCategories || p.category === validCategory);
+  const workerCount = new Set(categoryPros.map(p => p.userHandle.toLowerCase())).size;
 
   const categoryRequests = clientRequests.filter((r) => {
     if (isBlocked(r.authorHandle)) return false;
@@ -104,6 +114,7 @@ function ProCategoryInner({ category }: { category: string }) {
   });
 
   const openEditRequestModal = (req: ClientRequest) => {
+    setReqError("");
     setEditingRequest(req);
     setReqTitle(req.title);
     setReqGenreChar(req.genreCharacter);
@@ -115,44 +126,65 @@ function ProCategoryInner({ category }: { category: string }) {
     setReqModalOpen(true);
   };
 
-  const handleCreateRequest = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (editingRequest) {
-      updateClientRequest(editingRequest.id, {
-        eventId: reqEventId === "none" ? undefined : reqEventId,
-        title: reqTitle.trim(),
-        genreCharacter: reqGenreChar.trim(),
-        targetDate: reqDate,
-        region: reqRegion.trim(),
-        budgetText: reqBudget.trim(),
-        description: reqDesc.trim(),
-      });
-    } else {
-      createClientRequest({
-        category: validCategory,
-        eventId: reqEventId === "none" ? undefined : reqEventId,
-        title: reqTitle.trim(),
-        genreCharacter: reqGenreChar.trim(),
-        targetDate: reqDate,
-        region: reqRegion.trim(),
-        budgetText: reqBudget.trim(),
-        description: reqDesc.trim(),
-      });
-    }
+  const closeRequestModal = () => {
+    if (reqSaving) return;
     setReqModalOpen(false);
     setEditingRequest(null);
     selectEvent("none");
+    setReqDate("");
+    setReqRegion("");
+    setReqBudget("50,000원 내외");
     setReqTitle("");
     setReqGenreChar("");
     setReqDesc("");
+    setReqError("");
+  };
+
+  const saveRequest = async (write: () => Promise<boolean>) => {
+    if (reqSaving) return false;
+    setReqSaving(true);
+    try {
+      return await write();
+    } finally {
+      setReqSaving(false);
+    }
+  };
+
+  const handleCreateRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (reqSaving) return;
+    const fields = {
+      eventId: reqEventId === "none" ? undefined : reqEventId,
+      title: reqTitle.trim(),
+      genreCharacter: reqGenreChar.trim(),
+      targetDate: reqDate,
+      region: reqRegion.trim(),
+      budgetText: reqBudget.trim(),
+      description: reqDesc.trim(),
+    };
+    if (!fields.title || !fields.genreCharacter || !fields.region || !fields.budgetText || !fields.description) {
+      setReqError("빈 항목을 채워 주세요.");
+      return;
+    }
+    setReqError("");
+    const saved = await saveRequest(() => editingRequest
+      ? updateClientRequest(editingRequest.id, fields)
+      : createClientRequest({ category: validCategory, ...fields }));
+    if (saved) closeRequestModal();
+    else setReqError("구인글을 저장하지 못했어요. 다시 시도해 주세요.");
   };
 
   return (
     <div className="pro-board space-y-6">
       <nav className="pro-nav" aria-label="작업 분야">
+        {eventFilter !== "all" && (
+          <Link className="col-span-full" href={eventWorkerHref(eventFilter)} aria-current={allCategories ? "page" : undefined}>
+            전체 분야
+          </Link>
+        )}
         {ALL_PRO_KEYS.map(({ key, icon }) => (
           <Link key={key} href={`/pro/${key}${eventFilter === "all" ? "" : "?event=" + encodeURIComponent(eventFilter)}`}
-            aria-current={key === validCategory ? "page" : undefined}>
+            aria-current={!allCategories && key === validCategory ? "page" : undefined}>
             {icon} {key === "craft" ? "의상·소품" : PRO_CATEGORY_META[key].shortLabel}
           </Link>
         ))}
@@ -164,12 +196,14 @@ function ProCategoryInner({ category }: { category: string }) {
         <BoardHeading art={validCategory}>
           <Link className="pro-signup" href="/partner">작업자 등록</Link>
           <h1 className="page-heading">
-            {meta.label}
+            {allCategories ? "행사 등록 작업자" : meta.label}
           </h1>
-          <p className="text-sm text-[var(--sub)] mt-1">{meta.description}</p>
+          <p className="text-sm text-[var(--sub)] mt-1">{allCategories
+            ? "선택한 행사에 예약 가능 일정을 등록한 회원만 보여요. 실제 예약 가능 여부는 작업자에게 확인해 주세요."
+            : meta.description}</p>
         </BoardHeading>
 
-        <div className="inline-flex rounded-xl bg-[var(--quiet)] p-1 self-start md:self-auto shrink-0">
+        {!allCategories && <div className="inline-flex rounded-xl bg-[var(--quiet)] p-1 self-start md:self-auto shrink-0">
           <button
             type="button"
             onClick={() => setSubTab("catalog")}
@@ -192,7 +226,7 @@ function ProCategoryInner({ category }: { category: string }) {
           >
             구인글 ({categoryRequests.length})
           </button>
-        </div>
+        </div>}
       </div>
 
       {/* Event Schedule Filter */}
@@ -228,6 +262,7 @@ function ProCategoryInner({ category }: { category: string }) {
         {subTab === "requests" && (
           <button
             type="button"
+            disabled={reqSaving}
             onClick={() => {
               if (!isLoggedIn) {
                 setLoginModalOpen(true);
@@ -250,7 +285,7 @@ function ProCategoryInner({ category }: { category: string }) {
         <div className="space-y-5">
           {categoryPros.length > 0 && (
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-bold">코스라운지 작업자 ({categoryPros.length})</h2>
+              <h2 className="font-bold">코스라운지 작업자 {workerCount}명{workerCount !== categoryPros.length && ` · 프로필 ${categoryPros.length}개`}</h2>
               {eventFilter === "all" && (
                 <a href="#x-directory" className="text-sm font-semibold text-[var(--accent)]">
                   외부 작업자 보기 ↓
@@ -260,11 +295,12 @@ function ProCategoryInner({ category }: { category: string }) {
           )}
           {categoryPros.length === 0 && eventFilter !== "all" && (
             <div className="cm-panel p-6 text-center text-sm text-[var(--sub)]">
-              선택한 행사 일정에 등록된 {meta.shortLabel} 프로필이 없습니다.
+              선택한 행사 일정에 등록된 {allCategories ? "작업자" : meta.shortLabel} 프로필이 없습니다.
             </div>
           )}
           {categoryPros.map((pro) => {
               const owner = getUserByHandle(pro.userHandle);
+              const proMeta = PRO_CATEGORY_META[pro.category];
               const isLocked = pro.visibility === "members_only" && !isLoggedIn;
 
               if (isLocked) {
@@ -296,7 +332,7 @@ function ProCategoryInner({ category }: { category: string }) {
                         <SaveButton item={"pro:" + pro.id} title={pro.title} compact />
                         <div className="absolute top-3.5 left-3.5 flex items-center gap-1.5">
                           <span className="px-2.5 py-1 rounded-md bg-[var(--surface)]/95 backdrop-blur-xs text-xs font-bold text-[var(--ink)] shadow-xs">
-                            {meta.shortLabel}
+                            {proMeta.shortLabel}
                           </span>
                           {pro.isBoosted && (
                             <span className="px-2.5 py-1 rounded-md bg-[var(--accent)] text-white text-xs font-bold">
@@ -310,7 +346,7 @@ function ProCategoryInner({ category }: { category: string }) {
                         <div className="flex items-start gap-2">
                           <Calendar className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
                           <span className="text-[var(--ink)] font-semibold">
-                            {pro.availableDatesLabel}
+                            {pro.paused ? "휴식 중 · 본인만 볼 수 있어요" : pro.availableDatesLabel}
                           </span>
                         </div>
                         <div className="flex items-start gap-2 text-[var(--sub)]">
@@ -378,13 +414,13 @@ function ProCategoryInner({ category }: { category: string }) {
                                 <span className="tnum font-bold text-sm text-[var(--ink)]">
                                   {item.price}
                                 </span>
-                                {!canEdit && <button
+                                {!canEdit && !pro.paused && <button
                                   type="button"
                                   onClick={() =>
                                     openApplicationModal({
                                       contextType: "pro",
-                                      contextTitle: `[${meta.shortLabel} 의뢰] ${pro.title}`,
-                                      contextLink: `/pro/${validCategory}#${pro.id}`,
+                                      contextTitle: `[${proMeta.shortLabel} 의뢰] ${pro.title}`,
+                                      contextLink: `/pro/${pro.category}#${pro.id}`,
                                       schedule: events.find(e => e.id === eventFilter)?.shortName,
                                       partnerHandle: pro.userHandle,
                                       presetRoleOrOption: `${item.name} (${item.price})`,
@@ -402,9 +438,9 @@ function ProCategoryInner({ category }: { category: string }) {
                       </div>
 
                       <div className="pt-4 border-t border-[var(--line)] flex items-center justify-between flex-wrap gap-3">
-                        {owner && (
-                          <UserInlineCard user={owner} showAge={false} />
-                        )}
+                        {owner ? (
+                          <UserInlineCard user={pro.shopName ? { ...owner, nickname: pro.shopName } : owner} showAge={false} />
+                        ) : pro.shopName && <span className="font-semibold text-sm">{pro.shopName}</span>}
                         <div className="flex items-center gap-3">
                           {canEdit && (
                           <button
@@ -436,7 +472,7 @@ function ProCategoryInner({ category }: { category: string }) {
           ) : (
             <button type="button" onClick={() => setEventFilter("all")}
               className="w-full rounded-xl bg-[var(--wash)] p-3 text-sm font-semibold text-[var(--accent)]">
-              행사 필터 해제하고 외부 작업자도 보기
+              행사 필터 해제하고 {meta.shortLabel} 외부 작업자도 보기
             </button>
           )}
         </div>
@@ -511,14 +547,12 @@ function ProCategoryInner({ category }: { category: string }) {
                     {author && <UserInlineCard user={author} />}
 
                     {isMine ? (
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <fieldset disabled={reqSaving} className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
-                          onClick={() =>
-                            updateClientRequest(req.id, {
-                              status: isClosed ? "open" : "closed",
-                            })
-                          }
+                          onClick={() => saveRequest(() => updateClientRequest(req.id, {
+                            status: isClosed ? "open" : "closed",
+                          }))}
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--line)] hover:bg-[var(--quiet)] text-xs font-semibold text-[var(--ink)]"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent)]" />
@@ -534,11 +568,11 @@ function ProCategoryInner({ category }: { category: string }) {
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
+                          onClick={async () => {
                             if (
                               window.confirm("이 구인글을 삭제하시겠습니까?")
                             ) {
-                              deleteClientRequest(req.id);
+                              await saveRequest(() => deleteClientRequest(req.id));
                             }
                           }}
                           className="p-1.5 rounded-lg border border-[var(--line)] hover:border-[var(--accent)] text-[var(--sub)] hover:text-[var(--accent)]"
@@ -546,7 +580,7 @@ function ProCategoryInner({ category }: { category: string }) {
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
-                      </div>
+                      </fieldset>
                     ) : (
                       <div className="flex items-center gap-2 shrink-0">
                         <ReportButton
@@ -587,8 +621,10 @@ function ProCategoryInner({ category }: { category: string }) {
 
       {/* New Client Request Modal */}
       {reqModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-7 shadow-2xl">
+        <Modal label={editingRequest ? "구인글 수정" : "구인글 등록"} closeOnBackdrop={false}
+          onClose={closeRequestModal}
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+          <div className="w-full max-w-lg max-h-[91dvh] overflow-y-auto rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-7 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="text-xl font-bold text-[var(--ink)]">
                 {editingRequest
@@ -596,17 +632,17 @@ function ProCategoryInner({ category }: { category: string }) {
                   : `${meta.shortLabel} 구인글 등록`}
               </h3>
               <button
-                onClick={() => {
-                  setReqModalOpen(false);
-                  setEditingRequest(null);
-                }}
+                disabled={reqSaving}
+                onClick={closeRequestModal}
+                aria-label="구인글 작성 닫기"
                 className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)]"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateRequest} className="mt-5 space-y-4">
+            <form onSubmit={handleCreateRequest} aria-busy={reqSaving}>
+              <fieldset disabled={reqSaving} className="min-w-0 mt-5 space-y-4">
               <div>
                 <label className="block text-sm font-semibold mb-1.5">
                   제목
@@ -707,10 +743,11 @@ function ProCategoryInner({ category }: { category: string }) {
                 />
               </div>
 
+              {reqError && <p role="alert" className="text-sm text-[var(--accent)]">{reqError}</p>}
               <div className="flex justify-end gap-2.5 pt-2">
                 <button
                   type="button"
-                  onClick={() => setReqModalOpen(false)}
+                  onClick={closeRequestModal}
                   className="px-4 py-2.5 rounded-xl border border-[var(--line-strong)] text-sm font-semibold"
                 >
                   취소
@@ -719,12 +756,13 @@ function ProCategoryInner({ category }: { category: string }) {
                   type="submit"
                   className="px-5 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-semibold"
                 >
-                  {editingRequest ? "수정 저장" : "등록하기"}
+                  {reqSaving ? "저장 중..." : editingRequest ? "수정 저장" : "등록하기"}
                 </button>
               </div>
+              </fieldset>
             </form>
           </div>
-        </div>
+        </Modal>
       )}
       {editingPro && (
         <EditProProfileModal

@@ -32,7 +32,7 @@ test("standalone shoots expire after their day and reappear if rescheduled", () 
 });
 
 test("preserves same month, same day and different venues", () => {
-  assert.deepEqual(schedule.map(e => e.id), ["ev-cw-341", "ev-cw-342", "ev-illustar-15", "ev-cw-343", "ev-cw-344"]);
+  assert.deepEqual(schedule.map(e => e.id), ["ev-cw-341", "ev-cw-342", "ev-illustar-15", "ev-cw-343", "ev-cw-344", "ev-cw-345"]);
   assert.equal(schedule[0].dateLabel, "01.09(토) ~ 01.10(일)");
   assert.equal(schedule[3].venue, "부산 벡스코");
 });
@@ -49,9 +49,10 @@ test("ignore deadlines, impossible dates, unrelated scripts and duplicates", () 
 
 test("last day remains visible through midnight in Seoul", () => {
   const date = time => koreaDate(new Date("2027-01-10T" + time + "Z"));
-  assert.equal(upcoming([], date("14:59:59")).length, 5);
-  assert.equal(upcoming([], date("15:00:00")).length, 4);
-  assert.deepEqual(upcoming([], "2027-03-22"), []);
+  assert.equal(upcoming([], date("14:59:59")).length, 6);
+  assert.equal(upcoming([], date("15:00:00")).length, 5);
+  assert.deepEqual(upcoming([], "2027-03-22").map(event => event.id), ["ev-cw-345"]);
+  assert.deepEqual(upcoming([], "2027-04-26"), []);
 });
 
 test("recruitment import resolves the right edition and day", () => {

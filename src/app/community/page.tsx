@@ -20,6 +20,9 @@ import {
   X,
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
+import { useDraftSubmit } from "@/context/useDraftSubmit";
+import { COMMENT_LIMIT, communityHref, remaining, threadView } from "@/lib/conversations";
+import { IMAGE_ACCEPT, imageFileError } from "@/lib/media-limits";
 import { CommunityBoardType, ROLE_LABEL_MAP, VisibilityMode } from "@/lib/types";
 import {
   MembersOnlyLockCard,
@@ -73,6 +76,11 @@ function usePostField(value: string, postId?: string | null) {
 }
 
 export default function CommunityPage() {
+  const { currentUser } = useCosMeet();
+  return <CommunityFeed key={currentUser?.id ?? "guest"} />;
+}
+
+function CommunityFeed() {
   const [writing, setWriting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -92,6 +100,7 @@ export default function CommunityPage() {
     saved,
     toggleSaved,
     addCommunityComment,
+    loadComments,
     deleteCommunityComment,
     showToast,
   } = useCosMeet();
@@ -116,6 +125,26 @@ export default function CommunityPage() {
   const [composerVisibility, setComposerVisibility] =
     useState<VisibilityMode>("public");
   const [attachedImages, setAttachedImages] = useState<string[]>([]);
+  const [readingFiles, setReadingFiles] = useState(false);
+  const publishing = useDraftSubmit();
+  const replying = useDraftSubmit();
+  const [savingEdit, setSavingEdit] = useState(false);
+  const findThread = React.useEffectEvent((id: string) => loadComments(id));
+  React.useEffect(() => {
+    if (openThreadId) void findThread(openThreadId);
+  }, [openThreadId]);
+
+  // Browser fragment navigation may run before the authenticated feed loads.
+  const scrolled = useRef("");
+  React.useEffect(() => {
+    const hash = window.location.hash;
+    if (!hash || scrolled.current === hash) return;
+    const target = document.getElementById(hash.slice(1));
+    if (target) {
+      target.scrollIntoView({ block: "center" });
+      scrolled.current = hash;
+    }
+  }, [communityPosts]);
 
   // Lightbox state
   const [lightboxItems, setLightboxItems] = useState<LightboxItem[]>([]);
@@ -162,26 +191,31 @@ export default function CommunityPage() {
     });
   }
 
-  const handleAttachFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAttachFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []).slice(
       0,
       4 - attachedImages.length
     );
-    files.forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === "string") {
-          setAttachedImages((prev) =>
-            prev.length < 4 ? [...prev, reader.result as string] : prev
-          );
-        }
-      };
-      reader.readAsDataURL(file);
-    });
     e.target.value = "";
+    const error = files.map(imageFileError).find(Boolean);
+    if (error) return showToast(error);
+    setReadingFiles(true);
+    try {
+      const images = await Promise.all(files.map((file) => new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject();
+        reader.onerror = reader.onabort = () => reject();
+        reader.readAsDataURL(file);
+      })));
+      setAttachedImages((prev) => [...prev, ...images].slice(0, 4));
+    } catch {
+      showToast("사진을 읽을 수 없어요. 파일을 다시 선택해 주세요.");
+    } finally {
+      setReadingFiles(false);
+    }
   };
 
-  const handlePublish = (e: React.FormEvent) => {
+  const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isLoggedIn) {
       setLoginModalOpen(true);
@@ -190,13 +224,16 @@ export default function CommunityPage() {
     const draft = communityDraft(composerText);
     if (!draft.content && attachedImages.length === 0) return;
 
-    createCommunityPost({
-      board: attachedImages.length > 0 ? "gallery" : composerBoard,
-      ...draft,
-      imageUrls: attachedImages,
-      visibility: composerVisibility,
-    });
-
+    if (readingFiles) return;
+    const success = await publishing.submit(
+      [currentUser?.id, composerText, composerBoard, composerVisibility, attachedImages],
+      (id) => createCommunityPost({
+        id, board: composerBoard, ...draft, imageUrls: attachedImages, visibility: composerVisibility,
+      })
+    );
+    if (!success) return;
+    setBoardFilter((board) => board === "all" ? board : composerBoard);
+    setActiveTag(null);
     setWriting(false);
     setComposerText("");
     setAttachedImages([]);
@@ -240,7 +277,10 @@ export default function CommunityPage() {
                 <button
                   key={tab.key}
                   type="button"
-                  onClick={() => setBoardFilter(tab.key)}
+                  onClick={() => {
+                    setBoardFilter(tab.key);
+                    if (tab.key !== "all" && !composerText && !attachedImages.length) setComposerBoard(tab.key);
+                  }}
                   aria-pressed={active}
                   className={`py-4 text-[15px] border-b-2 transition-colors shrink-0 ${
                     active
@@ -293,7 +333,7 @@ export default function CommunityPage() {
             size="md"
           />
 
-          <div className="flex-1 min-w-0">
+          <fieldset className="flex-1 min-w-0" disabled={publishing.busy} aria-busy={publishing.busy}>
             <textarea
               ref={composer}
               aria-label="새 게시글"
@@ -346,7 +386,7 @@ export default function CommunityPage() {
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*"
+                  accept={IMAGE_ACCEPT}
                   multiple
                   onChange={handleAttachFiles}
                   className="hidden"
@@ -354,7 +394,7 @@ export default function CommunityPage() {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  disabled={attachedImages.length >= 4}
+                  disabled={readingFiles || attachedImages.length >= 4}
                   title="사진 첨부 (최대 4장)"
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-[var(--wash)] text-[var(--accent)] text-xs font-semibold disabled:opacity-40 transition-colors"
                 >
@@ -398,13 +438,13 @@ export default function CommunityPage() {
 
               <button
                 type="submit"
-                disabled={!composerText.trim() && attachedImages.length === 0}
+                disabled={readingFiles || (!composerText.trim() && attachedImages.length === 0)}
                 className="px-4 py-1.5 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-40 text-white text-[13px] font-bold transition-colors"
               >
-                게시하기
+                {publishing.busy ? "저장 중…" : readingFiles ? "사진 준비 중…" : "게시하기"}
               </button>
             </div>
-          </div>
+          </fieldset>
         </form>
 
         {/* Continuous Timeline Feed */}
@@ -422,6 +462,9 @@ export default function CommunityPage() {
               const author = getUserByHandle(post.authorHandle);
               const isLocked = post.visibility === "members_only" && !isLoggedIn;
               const isThreadOpen = openThreadId === post.id;
+              const thread = threadView(post, isBlocked);
+              const reply = replyDrafts[post.id] ?? "";
+              const replyLeft = remaining(reply, COMMENT_LIMIT);
               const mediaList =
                 post.imageUrls && post.imageUrls.length > 0
                   ? post.imageUrls
@@ -486,6 +529,8 @@ export default function CommunityPage() {
                                   setEditVisibility(post.visibility);
                                 }}
                                 title="게시글 수정"
+                                aria-label="게시글 수정"
+                                disabled={savingEdit}
                                 className="p-1 rounded-md text-[var(--muted)] hover:text-[var(--ink)]"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
@@ -500,6 +545,8 @@ export default function CommunityPage() {
                                   }
                                 }}
                                 title="게시글 삭제"
+                                aria-label="게시글 삭제"
+                                disabled={savingEdit}
                                 className="p-1 rounded-md text-[var(--muted)] hover:text-[var(--accent)]"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -519,19 +566,22 @@ export default function CommunityPage() {
                       {/* Post Body or Inline Edit Form */}
                       {editingPostId === post.id ? (
                         <form
-                          onSubmit={(e) => {
+                          onSubmit={async (e) => {
                             e.preventDefault();
                             const draft = communityDraft(editContent);
-                            if (!draft.content && !mediaList.length) return;
-                            updateCommunityPost(post.id, {
+                            if (savingEdit || (!draft.content && !mediaList.length)) return;
+                            setSavingEdit(true);
+                            const saved = await updateCommunityPost(post.id, {
                               board: editBoard,
                               ...draft,
                               visibility: editVisibility,
                             });
-                            setEditingPostId(null);
+                            setSavingEdit(false);
+                            if (saved) setEditingPostId(null);
                           }}
                           className="mt-2 space-y-2.5 rounded-xl bg-[var(--quiet)] p-3 border border-[var(--line)]"
                         >
+                          <fieldset disabled={savingEdit} className="space-y-2.5">
                           <textarea
                             ref={editor}
                             aria-label="게시글 내용 수정"
@@ -543,6 +593,7 @@ export default function CommunityPage() {
                           <div className="flex items-center justify-between gap-2 flex-wrap">
                             <div className="flex items-center gap-1.5">
                               <select
+                                aria-label="게시판 수정"
                                 value={editBoard}
                                 onChange={(e) =>
                                   setEditBoard(
@@ -557,6 +608,7 @@ export default function CommunityPage() {
                                 <option value="free">자유</option>
                               </select>
                               <select
+                                aria-label="공개 범위 수정"
                                 value={editVisibility}
                                 onChange={(e) =>
                                   setEditVisibility(
@@ -586,6 +638,7 @@ export default function CommunityPage() {
                               </button>
                             </div>
                           </div>
+                          </fieldset>
                         </form>
                       ) : (
                         <div className="mt-1.5 space-y-1 empty:hidden">
@@ -647,6 +700,7 @@ export default function CommunityPage() {
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
                                 src={imgUrl}
+                                loading="lazy"
                                 alt={`${post.title} 사진 ${idx + 1}`}
                                 className={
                                   mediaList.length === 1
@@ -672,7 +726,7 @@ export default function CommunityPage() {
                           }`}
                         >
                           <MessageCircle className="w-4 h-4" />
-                          <span>{post.comments.length}</span>
+                          <span>{thread.count}</span>
                         </button>
 
                         <button
@@ -722,7 +776,7 @@ export default function CommunityPage() {
                         <button
                           type="button"
                           onClick={async () => {
-                            const url = `${window.location.origin}/community#${post.id}`;
+                            const url = window.location.origin + communityHref(post);
                             try {
                               await navigator.clipboard.writeText(url);
                               showToast("포스트 링크가 클립보드에 복사되었습니다.");
@@ -740,9 +794,7 @@ export default function CommunityPage() {
                       {/* Inline Threaded Replies */}
                       {isThreadOpen && (
                         <div className="mt-3.5 pt-3 border-t border-[var(--line)] space-y-3">
-                          {post.comments
-                            .filter((c) => !isBlocked(c.authorHandle))
-                            .map((c) => {
+                          {thread.comments.map((c) => {
                               const cUser = getUserByHandle(c.authorHandle);
                               const isMyComment =
                                 currentUser?.handle === c.authorHandle;
@@ -776,13 +828,14 @@ export default function CommunityPage() {
                                             deleteCommunityComment(post.id, c.id)
                                           }
                                           title="댓글 삭제"
+                                          aria-label="댓글 삭제"
                                           className="p-1 text-[var(--muted)] hover:text-[var(--accent)] shrink-0"
                                         >
                                           <Trash2 className="w-3 h-3" />
                                         </button>
                                       )}
                                     </div>
-                                    <p className="text-[var(--ink)] mt-0.5 leading-relaxed">
+                                    <p className="text-[var(--ink)] mt-0.5 leading-relaxed whitespace-pre-wrap break-words">
                                       <MentionText text={c.body} />
                                     </p>
                                   </div>
@@ -790,22 +843,31 @@ export default function CommunityPage() {
                               );
                             })}
 
+                          {post.hasMoreComments && (
+                            <div className="text-xs text-[var(--sub)]">
+                              전체 댓글 수에는 차단한 계정의 댓글도 포함될 수 있어요.{" "}
+                              <button type="button" className="underline" onClick={() => void loadComments(post.id)}>
+                                댓글 더 보기
+                              </button>
+                            </div>
+                          )}
+                          {!isLoggedIn ? (
+                            <button type="button" onClick={() => setLoginModalOpen(true)}
+                              className="text-sm text-[var(--accent)]">로그인하고 답글 쓰기</button>
+                          ) : (
                           <form
-                            onSubmit={(e) => {
+                            onSubmit={async (e) => {
                               e.preventDefault();
-                              const draft = replyDrafts[post.id] || "";
-                              if (!draft.trim()) return;
-                              addCommunityComment(post.id, draft.trim());
-                              setReplyDrafts((prev) => ({
-                                ...prev,
-                                [post.id]: "",
-                              }));
+                              if (!reply.trim() || replyLeft < 0) return;
+                              const saved = await replying.submit([currentUser?.id, post.id, reply],
+                                (id) => addCommunityComment(post.id, reply, id));
+                              if (saved) setReplyDrafts((prev) => ({ ...prev, [post.id]: "" }));
                             }}
-                            className="flex items-center gap-2 pt-1"
+                            className="flex flex-wrap items-center gap-2 pt-1"
                           >
-                            <input
-                              type="text"
-                              value={replyDrafts[post.id] || ""}
+                            <textarea
+                              rows={2} aria-label="답글" disabled={replying.busy}
+                              value={reply}
                               onChange={(e) =>
                                 setReplyDrafts((prev) => ({
                                   ...prev,
@@ -813,16 +875,21 @@ export default function CommunityPage() {
                                 }))
                               }
                               placeholder="답글 게시하기"
-                              className="flex-1 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-1.5 text-sm focus:outline-none focus:border-[var(--ink)]"
+                              className="flex-1 min-w-0 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-1.5 text-sm"
                             />
                             <button
                               type="submit"
-                              className="px-3.5 py-1.5 rounded-full bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-xs font-semibold inline-flex items-center gap-1 transition-colors"
+                              disabled={replying.busy || !reply.trim() || replyLeft < 0}
+                              className="px-3.5 py-1.5 rounded-full bg-[var(--ink)] text-[var(--surface)] hover:bg-[var(--accent)] hover:text-white text-xs font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-40"
                             >
                               <Send className="w-3 h-3" />
-                              답글
+                              {replying.busy ? "등록 중" : "답글"}
                             </button>
+                            <p className="w-full text-right text-xs text-[var(--sub)]" role={replyLeft < 0 ? "alert" : undefined}>
+                              {replyLeft < 0 ? -replyLeft + "자 초과" : replyLeft + "자 남음"}
+                            </p>
                           </form>
+                          )}
                         </div>
                       )}
                     </div>

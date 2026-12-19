@@ -5,6 +5,7 @@ export function eventLocation(venue: string) {
   if (/킨텍스|kintex/i.test(venue)) return { addressRegion: "경기도", addressLocality: "고양시 일산서구" };
   if (venue.includes("수원메쎄")) return { addressRegion: "경기도", addressLocality: "수원시 권선구", streetAddress: "세화로134번길 37" };
   if (venue.includes("벡스코")) return { addressRegion: "부산광역시", addressLocality: "해운대구" };
+  if (/오스코|osco/i.test(venue)) return { addressRegion: "충청북도", addressLocality: "청주시" };
   return {};
 }
 

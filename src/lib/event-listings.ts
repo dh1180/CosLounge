@@ -14,6 +14,20 @@ export function eventRecruitment(id: string, members: ReturnType<typeof eventLis
   };
 }
 
+export function eventWorkers(
+  id: string,
+  profiles: ProProfile[],
+  isLoggedIn: boolean,
+  isBlocked: (handle: string) => boolean
+) {
+  return profiles.filter(pro =>
+    !pro.paused && pro.availableEventIds.includes(id) && !isBlocked(pro.userHandle) &&
+    (isLoggedIn || pro.visibility !== "members_only")
+  );
+}
+
+export const eventWorkerHref = (id: string) => `/pro/makeup?event=${encodeURIComponent(id)}&all=1`;
+
 export function eventListings(
   id: string,
   teams: TeamPost[],
@@ -30,13 +44,10 @@ export function eventListings(
     if (openings) teamCount++;
     openTeamSlots += openings;
   }
-  const pros = profiles.filter(pro =>
-    pro.availableEventIds.includes(id) && !isBlocked(pro.userHandle) &&
-    (isLoggedIn || pro.visibility !== "members_only")
-  );
+  const pros = eventWorkers(id, profiles, isLoggedIn, isBlocked);
   return {
     teamCount, openTeamSlots,
     proCount: new Set(pros.map(pro => pro.userHandle.toLowerCase())).size,
-    category: pros[0]?.category ?? "makeup",
+    proHref: eventWorkerHref(id),
   };
 }

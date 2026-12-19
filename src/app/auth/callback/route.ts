@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { syncVerifiedXIdentity } from "@/lib/supabase/x-identity";
-import { resolvePublicOrigin, sanitizeRedirectPath } from "@/lib/security";
+import { resolvePublicOrigin, resolveSignInDestination, sanitizeRedirectPath } from "@/lib/security";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
@@ -30,27 +30,18 @@ export async function GET(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (user) {
-    // Sync verified X identity (both on fresh X login and after linkIdentity)
-    await syncVerifiedXIdentity(supabase, user);
-
-    const { data: profile } = await supabase
-      .from("users")
-      .select("onboarding_completed")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (!profile || profile.onboarding_completed === false) {
-      const target =
-        nextPath !== "/" && nextPath !== "/onboarding" ? `?next=${encodeURIComponent(nextPath)}` : "";
-      return NextResponse.redirect(`${origin}/onboarding${target}`);
-    }
+  if (!user) {
+    return NextResponse.redirect(`${origin}/login?auth_error=exchange_failed`);
   }
 
+  const result = await syncVerifiedXIdentity(supabase, user).catch(() => ({ verified: false }));
+  const next = new URL(`${origin}${nextPath}`);
   if (linked === "x") {
-    const sep = nextPath.includes("?") ? "&" : "?";
-    return NextResponse.redirect(`${origin}${nextPath}${sep}x_linked=1`);
+    if (!result.verified) next.pathname = "/settings";
+    next.searchParams.set("x_linked", result.verified ? "1" : "0");
   }
-
-  return NextResponse.redirect(`${origin}${nextPath}`);
+  const destination = await resolveSignInDestination(
+    supabase, user.id, `${next.pathname}${next.search}${next.hash}`
+  );
+  return NextResponse.redirect(`${origin}${destination}`);
 }

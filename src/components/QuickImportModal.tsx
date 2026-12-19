@@ -11,23 +11,24 @@ import {
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { koreaDate } from "@/lib/events-data";
+import { Modal } from "@/components/Modal";
+import { importedStatusIds } from "@/lib/x-teams";
 import {
   ParsedPromoDraft,
   ParsedTeamDraft,
   parsePromoTweetText,
   parseTeamTweetText,
+  selectDraftEvent,
 } from "@/lib/x-parser";
 import { ROLE_LABEL_MAP, SlotRoleType, VisibilityMode } from "@/lib/types";
 
 const SAMPLE_TEAM_TWEET = `1월 서코 토요일 [원신] 수메르 아카데미아 팀코원 & 진사님 모십니다!
 성인 한정 / 즐코·싱크 밸런스로 편하게 촬영하고 교류해요 ✨
 확정: 나히다(본인), 알하이탐(확정)
-공석: 카베(공석), 타이나리(공석), 사이노(공석), 팀 전담 사진사(공석)
-문의 오픈채팅: https://open.kakao.com/o/example_sumeru
-https://x.com/yuna_cos_kr/status/18691234567890`;
+공석: 카베(공석), 타이나리(공석), 사이노(공석), 팀 전담 사진사(공석)`;
 
 const SAMPLE_PROMO_TWEET = `#코스친소 #트친소
-서울/수도권 위주 활동하는 성인 코스어 @yuna_cos_kr 입니다!
+서울/수도권 위주 활동하는 코스어입니다!
 주력 장르: 원신, 붕괴: 스타레일, 명조, 프리렌
 즐코·퀄코 밸런스 지향하고 1월 서코 / 2월 일페 양일 참여 예정이에요!
 #흔적선팔 #맞팔환영 #팀코환영 #스튜디오촬영`;
@@ -42,6 +43,7 @@ export function QuickImportModal({
   const router = useRouter();
   const {
     events,
+    teamPosts,
     currentUser,
     createTeamPost,
     upsertPromoProfile,
@@ -50,86 +52,103 @@ export function QuickImportModal({
   const [rawText, setRawText] = useState("");
   const [teamDraft, setTeamDraft] = useState<ParsedTeamDraft | null>(null);
   const [promoDraft, setPromoDraft] = useState<ParsedPromoDraft | null>(null);
-  const [visibility, setVisibility] = useState<VisibilityMode>("public");
+  const [visibility, setVisibility] = useState<VisibilityMode | "">(mode === "team" ? "public" : currentUser?.visibility ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const selectedEvent = events.find(event => event.id === teamDraft?.eventId);
+  const today = koreaDate();
+  const haveOpenSlots = !!teamDraft?.slots.some(slot => slot.status === "open" && slot.characterName.trim());
 
-  const handleAnalyze = () => {
-    if (!rawText.trim()) return;
+  function analyze(text: string) {
+    if (!text.trim() || saving) return;
+    setError("");
+    setConfirmed(false);
     if (mode === "team") {
-      setTeamDraft(parseTeamTweetText(rawText, events));
+      setTeamDraft(parseTeamTweetText(text, events));
     } else {
-      const parsed = parsePromoTweetText(rawText);
-      setPromoDraft({
-        ...parsed,
-        nickname: parsed.nickname || currentUser?.nickname || "유나",
-        xHandle: parsed.xHandle || currentUser?.xHandle || "@yuna_cos_kr",
-      });
+      setVisibility(currentUser?.visibility ?? "");
+      setPromoDraft(parsePromoTweetText(text, currentUser));
     }
-  };
+  }
 
   const handleFillSample = () => {
     const sample = mode === "team" ? SAMPLE_TEAM_TWEET : SAMPLE_PROMO_TWEET;
     setRawText(sample);
-    if (mode === "team") {
-      setTeamDraft(parseTeamTweetText(sample, events));
-    } else {
-      const parsed = parsePromoTweetText(sample);
-      setPromoDraft({
-        ...parsed,
-        nickname: currentUser?.nickname || "유나",
+    analyze(sample);
+  };
+
+  const handleSubmitTeam = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!teamDraft || !visibility || saving) return;
+    if (!haveOpenSlots) return setError("모집할 공석을 하나 이상 입력해 주세요.");
+    if (teamDraft.purpose === "event" && !selectedEvent) return setError("연동할 행사를 선택해 주세요.");
+    if (teamDraft.targetDate < koreaDate() || (selectedEvent &&
+      (teamDraft.targetDate < selectedEvent.startDate || teamDraft.targetDate > selectedEvent.endDate))) {
+      return setError("선택한 행사와 날짜를 다시 확인해 주세요.");
+    }
+    const sourceXId = teamDraft.sourceXUrl.split("/").at(-1) || undefined;
+    if (sourceXId && teamPosts.some(post => importedStatusIds(post).includes(sourceXId))) {
+      return setError("이미 등록한 X 원문이에요. 기존 모집글을 확인해 주세요.");
+    }
+    setSaving(true);
+    setError("");
+    try {
+      const newId = await createTeamPost({
+        sourceXId,
+        title: teamDraft.title.trim(),
+        genre: teamDraft.genre.trim(),
+        eventId: selectedEvent?.id,
+        purpose: teamDraft.purpose,
+        targetDate: teamDraft.targetDate,
+        region: teamDraft.region.trim(),
+        ageLimit: teamDraft.ageLimit,
+        openChatUrl: teamDraft.openChatUrl || undefined,
+        visibility,
+        description: teamDraft.description.trim(),
+        slots: teamDraft.slots.filter(s => s.characterName.trim()).map(s => ({
+          ...s, characterName: s.characterName.trim(),
+        })),
       });
+      if (!newId) return setError("모집글을 저장하지 못했어요. 입력 내용을 확인하고 다시 시도해 주세요.");
+      onClose();
+      router.push(`/team/${newId}`);
+    } catch {
+      setError("모집글을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleSubmitTeam = (e: React.FormEvent) => {
+  const handleSubmitPromo = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!teamDraft) return;
-    const validSlots = teamDraft.slots.filter((s) => s.characterName.trim());
-    if (validSlots.length === 0) return;
-
-    const newId = createTeamPost({
-      title: teamDraft.title,
-      genre: teamDraft.genre,
-      eventId: teamDraft.eventId === "none" ? undefined : teamDraft.eventId,
-      purpose: teamDraft.purpose,
-      targetDate: teamDraft.targetDate,
-      region: teamDraft.region,
-      ageLimit: teamDraft.ageLimit,
-      openChatUrl: teamDraft.openChatUrl || undefined,
-      visibility,
-      description: teamDraft.description,
-      slots: validSlots.map((s) => ({
-        characterName: s.characterName.trim(),
-        roleType: s.roleType,
-        status: s.status,
-      })),
-    });
-    onClose();
-    router.push(`/team/${newId}`);
-  };
-
-  const handleSubmitPromo = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!promoDraft) return;
-    upsertPromoProfile({
-      handle: currentUser?.handle || promoDraft.xHandle.replace(/^@/, "") || "yuna_cos",
-      nickname: promoDraft.nickname || currentUser?.nickname || "코스어",
-      xHandle: promoDraft.xHandle,
-      roles: promoDraft.roles,
-      mainGenres: promoDraft.mainGenres,
-      region: promoDraft.region,
-      ageGroup: promoDraft.ageGroup,
-      playStyle: promoDraft.playStyle,
-      socialTags: promoDraft.socialTags,
-      headline: promoDraft.headline,
-      bio: promoDraft.bio,
-      visibility,
-    });
-    onClose();
+    if (!promoDraft || saving) return;
+    if (!currentUser) return setError("로그인이 필요해요.");
+    if (!confirmed || !visibility || !promoDraft.ageGroup) return setError("연령과 공개 범위를 확인해 주세요.");
+    setSaving(true);
+    setError("");
+    try {
+      const result = await upsertPromoProfile({
+        ...promoDraft,
+        ageGroup: currentUser.ageGroup || promoDraft.ageGroup,
+        handle: currentUser.handle,
+        xHandle: currentUser.xVerified ? currentUser.xHandle : promoDraft.xHandle.trim(),
+        visibility,
+      });
+      if (!result.ok) return setError(result.error || "프로필을 저장하지 못했어요.");
+      onClose();
+    } catch {
+      setError("프로필을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-2xl rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-6 sm:p-7 shadow-2xl my-8 max-h-[90vh] overflow-y-auto">
+    <Modal label={mode === "team" ? "X 팀코 모집글 가져오기" : "X 코스친소 가져오기"}
+      closeOnBackdrop={false} onClose={() => { if (!saving) onClose(); }}
+      className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto">
+      <fieldset disabled={saving} aria-busy={saving} className="min-w-0 w-full max-w-2xl rounded-2xl bg-white dark:bg-[#181b23] border border-gray-200 dark:border-gray-800 p-6 sm:p-7 shadow-2xl my-8 max-h-[90vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-3">
           <div>
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-400">
@@ -149,6 +168,7 @@ export function QuickImportModal({
           </div>
           <button
             type="button"
+            aria-label="간편 등록 닫기"
             onClick={onClose}
             className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 cursor-pointer"
           >
@@ -175,7 +195,13 @@ export function QuickImportModal({
           <textarea
             rows={4}
             value={rawText}
-            onChange={(e) => setRawText(e.target.value)}
+            aria-label="본인 X 게시글 텍스트"
+            onChange={(e) => {
+              setRawText(e.target.value);
+              setTeamDraft(null);
+              setPromoDraft(null);
+              setError("");
+            }}
             placeholder={
               mode === "team"
                 ? "예: 1월 서코 토요일 [원신] 팀코 모집합니다! 확정: 푸리나(본인) / 공석: 느비예트(공석), 나비아(공석), 진사님 구함..."
@@ -187,7 +213,7 @@ export function QuickImportModal({
           <div className="flex justify-end">
             <button
               type="button"
-              onClick={handleAnalyze}
+              onClick={() => analyze(rawText)}
               disabled={!rawText.trim()}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
             >
@@ -216,7 +242,7 @@ export function QuickImportModal({
                 <input
                   type="text"
                   required
-                  value={teamDraft.genre}
+                  aria-label="작품명" value={teamDraft.genre}
                   onChange={(e) =>
                     setTeamDraft({ ...teamDraft, genre: e.target.value })
                   }
@@ -228,13 +254,18 @@ export function QuickImportModal({
                   연동 행사
                 </label>
                 <select
-                  value={teamDraft.eventId}
-                  onChange={(e) =>
-                    setTeamDraft({ ...teamDraft, eventId: e.target.value })
-                  }
+                  required aria-label="연동 행사"
+                  value={teamDraft.purpose === "event" ? selectedEvent?.id ?? "" : teamDraft.purpose}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    const draft = selectDraftEvent(teamDraft, events.find(event => event.id === value), today);
+                    setTeamDraft(value === "outdoor" ? { ...draft, purpose: "outdoor" } : draft);
+                  }}
                   className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3 py-2 text-sm"
                 >
-                  <option value="none">개별 스튜디오·야외 촬영</option>
+                  <option value="" disabled>행사 또는 촬영 유형 선택</option>
+                  <option value="studio">개별 스튜디오 촬영</option>
+                  <option value="outdoor">개별 야외 촬영</option>
                   {events.map((ev) => (
                     <option key={ev.id} value={ev.id}>
                       {ev.shortName} ({ev.dateLabel})
@@ -251,7 +282,7 @@ export function QuickImportModal({
               <input
                 type="text"
                 required
-                value={teamDraft.title}
+                aria-label="모집 제목" value={teamDraft.title}
                 onChange={(e) =>
                   setTeamDraft({ ...teamDraft, title: e.target.value })
                 }
@@ -267,7 +298,9 @@ export function QuickImportModal({
                 <input
                   type="date"
                   required
-                  min={koreaDate()}
+                  min={selectedEvent && selectedEvent.startDate > today ? selectedEvent.startDate : today}
+                  max={selectedEvent?.endDate}
+                  aria-label="모집 날짜"
                   value={teamDraft.targetDate}
                   onChange={(e) =>
                     setTeamDraft({ ...teamDraft, targetDate: e.target.value })
@@ -280,7 +313,7 @@ export function QuickImportModal({
                   연령 조건
                 </label>
                 <select
-                  value={teamDraft.ageLimit}
+                  aria-label="연령 조건" value={teamDraft.ageLimit}
                   onChange={(e) =>
                     setTeamDraft({
                       ...teamDraft,
@@ -298,7 +331,7 @@ export function QuickImportModal({
                   공개 범위
                 </label>
                 <select
-                  value={visibility}
+                  required aria-label="공개 범위" value={visibility}
                   onChange={(e) =>
                     setVisibility(e.target.value as VisibilityMode)
                   }
@@ -310,6 +343,16 @@ export function QuickImportModal({
               </div>
             </div>
 
+            <label className="block text-sm font-semibold">장소
+              <input required value={teamDraft.region} onChange={e => setTeamDraft({ ...teamDraft, region: e.target.value })}
+                className="mt-1 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 text-sm" />
+            </label>
+            <label className="block text-sm font-semibold">상세 안내
+              <textarea required rows={4} value={teamDraft.description}
+                onChange={e => setTeamDraft({ ...teamDraft, description: e.target.value })}
+                className="mt-1 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 text-sm" />
+            </label>
+            {teamDraft.sourceXUrl && <p className="text-xs break-all">중복 확인용 원문 · {teamDraft.sourceXUrl}</p>}
             {/* Extracted Slots */}
             <div className="rounded-xl bg-gray-50 dark:bg-[#111318] border border-gray-200 dark:border-gray-800 p-4 space-y-2.5">
               <div className="flex items-center justify-between">
@@ -337,6 +380,7 @@ export function QuickImportModal({
                 </button>
               </div>
 
+              {!haveOpenSlots && <p className="text-sm text-[var(--accent)]">확인된 공석이 없어요. 모집 중인 배역만 직접 추가해 주세요.</p>}
               {teamDraft.slots.map((slot, idx) => (
                 <div key={idx} className="slot-editor flex items-center gap-2">
                   <input
@@ -391,6 +435,7 @@ export function QuickImportModal({
                   {teamDraft.slots.length > 1 && (
                     <button
                       type="button"
+                      aria-label={`${idx + 1}번 배역 삭제`}
                       onClick={() =>
                         setTeamDraft({
                           ...teamDraft,
@@ -418,7 +463,7 @@ export function QuickImportModal({
                 type="submit"
                 className="px-5 py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-indigo-600 text-white text-sm font-semibold cursor-pointer"
               >
-                바로 등록하고 모집표 뽑기
+                {saving ? "저장 중…" : "바로 등록하고 모집표 뽑기"}
               </button>
             </div>
           </form>
@@ -428,11 +473,14 @@ export function QuickImportModal({
         {mode === "promo" && promoDraft && (
           <form
             onSubmit={handleSubmitPromo}
+            onChange={event => {
+              if (event.target.getAttribute("name") !== "confirmProfile") setConfirmed(false);
+            }}
             className="mt-6 pt-5 border-t border-gray-200 dark:border-gray-800 space-y-4"
           >
             <div className="flex items-center gap-2 text-sm font-bold text-[var(--accent)]">
               <CheckCircle2 className="w-4 h-4" />
-              성향·장르·X 핸들이 자동 추출되었습니다!
+              성향과 장르를 추출했어요. 연령과 공개 범위는 기존 프로필 설정이 유지돼요.
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -443,7 +491,7 @@ export function QuickImportModal({
                 <input
                   type="text"
                   required
-                  value={promoDraft.nickname}
+                  aria-label="활동 닉네임" value={promoDraft.nickname}
                   onChange={(e) =>
                     setPromoDraft({ ...promoDraft, nickname: e.target.value })
                   }
@@ -457,6 +505,9 @@ export function QuickImportModal({
                 <input
                   type="text"
                   value={promoDraft.xHandle}
+                  readOnly={currentUser?.xVerified}
+                  pattern="@?[A-Za-z0-9_]{1,15}"
+                  aria-label="X 계정"
                   onChange={(e) =>
                     setPromoDraft({ ...promoDraft, xHandle: e.target.value })
                   }
@@ -473,7 +524,7 @@ export function QuickImportModal({
               <input
                 type="text"
                 required
-                value={promoDraft.headline}
+                aria-label="한줄 소개" value={promoDraft.headline}
                 onChange={(e) =>
                   setPromoDraft({ ...promoDraft, headline: e.target.value })
                 }
@@ -488,7 +539,7 @@ export function QuickImportModal({
                 </label>
                 <input
                   type="text"
-                  value={promoDraft.region}
+                  aria-label="활동 지역" value={promoDraft.region}
                   onChange={(e) =>
                     setPromoDraft({ ...promoDraft, region: e.target.value })
                   }
@@ -500,7 +551,7 @@ export function QuickImportModal({
                   활동 성향
                 </label>
                 <select
-                  value={promoDraft.playStyle}
+                  aria-label="활동 성향" value={promoDraft.playStyle}
                   onChange={(e) =>
                     setPromoDraft({
                       ...promoDraft,
@@ -519,18 +570,33 @@ export function QuickImportModal({
                   공개 범위
                 </label>
                 <select
-                  value={visibility}
+                  disabled={!!currentUser?.visibility} required aria-label="공개 범위" value={visibility}
                   onChange={(e) =>
                     setVisibility(e.target.value as VisibilityMode)
                   }
                   className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3 py-2 text-sm"
                 >
+                  <option value="" disabled>공개 범위 선택</option>
                   <option value="public">전체 공개</option>
                   <option value="members_only">회원만 공개</option>
                 </select>
               </div>
             </div>
 
+            <label className="block text-sm font-semibold">소개
+              <textarea rows={4} maxLength={220} value={promoDraft.bio}
+                onChange={e => setPromoDraft({ ...promoDraft, bio: e.target.value })}
+                className="mt-1 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 text-sm" />
+            </label>
+            <label className="block text-sm font-semibold">연령
+              <select required disabled={!!currentUser?.ageGroup} value={promoDraft.ageGroup}
+                onChange={e => setPromoDraft({ ...promoDraft, ageGroup: e.target.value as ParsedPromoDraft["ageGroup"] })}
+                className="mt-1 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 text-sm">
+                <option value="" disabled>직접 선택하세요</option>
+                <option value="minor">미성년자</option>
+                <option value="adult">성인</option>
+              </select>
+            </label>
             <div className="rounded-xl bg-gray-50 dark:bg-[#111318] border border-gray-200 dark:border-gray-800 p-4 space-y-2 text-sm">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-xs font-semibold text-gray-500 mr-1">
@@ -558,7 +624,13 @@ export function QuickImportModal({
                   </span>
                 ))}
               </div>
+              <p>교류 태그 · {promoDraft.socialTags.join(", ")}</p>
             </div>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" name="confirmProfile" required checked={confirmed}
+                onChange={e => setConfirmed(e.target.checked)} className="mt-1" />
+              연령과 공개 범위를 확인했고 위 내용으로 프로필을 업데이트합니다.
+            </label>
 
             <div className="flex justify-end gap-2.5 pt-2">
               <button
@@ -572,12 +644,13 @@ export function QuickImportModal({
                 type="submit"
                 className="px-5 py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-indigo-600 text-white text-sm font-semibold cursor-pointer"
               >
-                코스친소 카드 바로 등록하기
+                {saving ? "저장 중…" : "코스친소 카드 등록하기"}
               </button>
             </div>
           </form>
         )}
-      </div>
-    </div>
+        {error && <p role="alert" className="mt-3 text-sm text-rose-600">{error}</p>}
+      </fieldset>
+    </Modal>
   );
 }

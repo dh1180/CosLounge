@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabasePublishableKey, getSupabaseUrl } from "@/lib/env";
-import { resolvePublicOrigin, sanitizeRedirectPath } from "@/lib/security";
+import { resolvePublicOrigin, resolveSignInDestination } from "@/lib/security";
 
 const PROTECTED_PREFIXES = ["/chat", "/settings", "/onboarding"];
 
@@ -70,10 +70,10 @@ export async function refreshSupabaseSession(
 
   // IMPORTANT: Validate JWT claims via WebCrypto JWKS & refresh expired tokens
   const { data } = await supabase.auth.getClaims();
-  const isAuthenticated = Boolean(data?.claims?.sub);
+  const userId = data?.claims?.sub;
   const { pathname, search } = request.nextUrl;
 
-  if (!isAuthenticated && isProtectedPath(pathname)) {
+  if (!userId && isProtectedPath(pathname)) {
     const origin = resolvePublicOrigin(request.headers, request.nextUrl.origin);
     const loginUrl = new URL("/login", origin);
     loginUrl.searchParams.set("next", `${pathname}${search}`);
@@ -85,10 +85,10 @@ export async function refreshSupabaseSession(
     return redirectResponse;
   }
 
-  if (isAuthenticated && pathname === "/login") {
-    const rawNext = sanitizeRedirectPath(request.nextUrl.searchParams.get("next"));
-    const nextPath =
-      rawNext === "/login" || rawNext.startsWith("/login?") ? "/" : rawNext;
+  if (userId && pathname === "/login") {
+    const nextPath = await resolveSignInDestination(
+      supabase, userId, request.nextUrl.searchParams.get("next")
+    );
     const origin = resolvePublicOrigin(request.headers, request.nextUrl.origin);
     const redirectResponse = NextResponse.redirect(`${origin}${nextPath}`);
     supabaseResponse.cookies.getAll().forEach((cookie) => {

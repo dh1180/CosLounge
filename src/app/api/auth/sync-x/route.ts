@@ -5,7 +5,7 @@ import { syncVerifiedXIdentity } from "@/lib/supabase/x-identity";
 export async function POST() {
   const supabase = await createServerSupabaseClient();
   if (!supabase) {
-    return NextResponse.json({ ok: true, verified: true, mode: "demo" });
+    return NextResponse.json({ ok: false, verified: false, mode: "demo" }, { status: 503 });
   }
 
   const {
@@ -19,6 +19,11 @@ export async function POST() {
     );
   }
 
-  const result = await syncVerifiedXIdentity(supabase, user);
+  const result = await syncVerifiedXIdentity(supabase, user).catch(() => ({ verified: false }));
+  if (!result.verified) {
+    return NextResponse.json({
+      ok: false, verified: false, error: "X 계정 인증 정보를 확인하거나 저장하지 못했습니다.",
+    }, { status: 409 });
+  }
   return NextResponse.json({ ok: true, ...result });
 }

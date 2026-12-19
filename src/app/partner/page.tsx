@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { PRO_CATEGORY_META, ProCategory } from "@/lib/types";
+import { IMAGE_ACCEPT, readCropFile } from "@/lib/media-limits";
 import { ImageCropperModal } from "@/components/ImageCropperModal";
 
 const GUARANTEES = [
@@ -38,7 +39,7 @@ export default function PartnerOnboardingPage() {
   } = useCosMeet();
 
   const [category, setCategory] = useState<ProCategory>("makeup");
-  const [nickname, setNickname] = useState(currentUser?.nickname ?? "");
+  const [shopName, setShopName] = useState(currentUser?.nickname ?? "");
   const [handle, setHandle] = useState(currentUser?.handle ?? "");
   const [xHandle, setXHandle] = useState(currentUser?.xHandle ?? "");
   const [openChatUrl, setOpenChatUrl] = useState(
@@ -74,8 +75,10 @@ export default function PartnerOnboardingPage() {
     );
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [saving, setSaving] = useState(false);
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     if (!currentUser) {
       setLoginModalOpen(true);
       return;
@@ -86,9 +89,10 @@ export default function PartnerOnboardingPage() {
       .map((ev) => ev.shortName)
       .join(" · ");
 
-    const created = createProProfile({
+    setSaving(true);
+    const created = await createProProfile({
       category,
-      nickname: nickname.trim() || currentUser.nickname,
+      shopName: shopName.trim(),
       handle:
         backendMode === "supabase"
           ? currentUser.handle
@@ -116,6 +120,7 @@ export default function PartnerOnboardingPage() {
     });
 
     if (created) router.push(`/pro/${category}`);
+    else setSaving(false);
   };
 
   const handleCopyDmTemplate = async () => {
@@ -182,7 +187,7 @@ export default function PartnerOnboardingPage() {
               </div>
             </div>
             <div className="p-4 space-y-1.5">
-              <div className="text-xs text-[var(--muted)]">프로필 카드 미리보기</div>
+              <div className="truncate text-xs text-[var(--muted)]">{shopName.trim() || "프로필 카드 미리보기"}</div>
               <p className="font-bold text-[15px] text-[var(--ink)] line-clamp-1">
                 {title.trim() || "작업자 프로필 제목이 이곳에 표시됩니다"}
               </p>
@@ -213,7 +218,8 @@ export default function PartnerOnboardingPage() {
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} aria-busy={saving}>
+          <fieldset disabled={saving} className="min-w-0 space-y-5">
           <div>
             <label className="block text-sm font-semibold mb-2">
               전문 직군 선택
@@ -240,17 +246,19 @@ export default function PartnerOnboardingPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div>
-              <label className="block text-sm font-semibold mb-1.5">
+              <label htmlFor="shop-name" className="block text-sm font-semibold mb-1.5">
                 활동명 / 샵 이름
               </label>
               <input
+                id="shop-name"
                 type="text"
                 required
-                value={nickname}
-                onChange={(e) => setNickname(e.target.value)}
+                value={shopName}
+                onChange={(e) => setShopName(e.target.value)}
                 placeholder="예: 스튜디오 루나"
                 className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
               />
+              <p className="mt-1 text-xs text-[var(--sub)]">계정 닉네임과 별도로 표시돼요.</p>
             </div>
             <div>
               <label className="block text-sm font-semibold mb-1.5">
@@ -272,11 +280,12 @@ export default function PartnerOnboardingPage() {
             </div>
             <div>
               <label className="block text-sm font-semibold mb-1.5">
-                X (트위터) 계정 (선택)
+                X (트위터) 계정 {currentUser?.xVerified ? "(인증 계정)" : "(선택)"}
               </label>
               <input
                 type="text"
-                value={xHandle}
+                disabled={currentUser?.xVerified}
+                value={currentUser?.xVerified ? currentUser.xHandle ?? "" : xHandle}
                 onChange={(e) => setXHandle(e.target.value)}
                 placeholder="예: @luna_cos_mu"
                 className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
@@ -460,6 +469,7 @@ export default function PartnerOnboardingPage() {
                     onClick={() =>
                       setPriceItems((prev) => prev.filter((_, i) => i !== idx))
                     }
+                    aria-label={`${idx + 1}번 가격 항목 삭제`}
                     className="sm:col-span-1 p-2 text-[var(--muted)] hover:text-rose-600"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -509,20 +519,9 @@ export default function PartnerOnboardingPage() {
               <input
                 ref={coverInputRef}
                 type="file"
-                accept="image/*"
+                accept={IMAGE_ACCEPT}
                 className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  const reader = new FileReader();
-                  reader.onload = () => {
-                    if (typeof reader.result === "string") {
-                      setCropSrc(reader.result);
-                    }
-                  };
-                  reader.readAsDataURL(file);
-                  e.target.value = "";
-                }}
+                onChange={(e) => readCropFile(e.currentTarget, setCropSrc, showToast)}
               />
               <button
                 type="button"
@@ -547,12 +546,14 @@ export default function PartnerOnboardingPage() {
           <div className="pt-2 flex justify-end">
             <button
               type="submit"
+              disabled={saving}
               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-bold transition-colors"
             >
               <CheckCircle2 className="w-4 h-4" />
-              작업자 프로필 등록하기
+              {saving ? "등록 중..." : "작업자 프로필 등록하기"}
             </button>
           </div>
+          </fieldset>
         </form>
       </section>
 

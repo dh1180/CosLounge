@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { Modal } from "@/components/Modal";
 import { Copy, Download, Share2, X } from "lucide-react";
 import { CosEvent, TeamPost } from "@/lib/types";
 import { useCosMeet } from "@/context/CosMeetContext";
@@ -151,8 +152,8 @@ export function ShareCardModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-      <div className="w-full max-w-2xl rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-6 shadow-2xl">
+    <Modal label="공유용 팀코 모집표" onClose={onClose} className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+      <div className="w-full max-w-2xl max-h-[91dvh] overflow-y-auto rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-6 shadow-2xl">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Share2 className="w-4 h-4 text-[var(--accent)]" />
@@ -162,6 +163,7 @@ export function ShareCardModal({
           </div>
           <button
             onClick={onClose}
+            aria-label="공유용 모집표 닫기"
             className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)]"
           >
             <X className="w-5 h-5" />
@@ -254,6 +256,6 @@ export function ShareCardModal({
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

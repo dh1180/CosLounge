@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { eventListings, eventRecruitment } from "../src/lib/event-listings.ts";
+import { eventListings, eventRecruitment, eventWorkers } from "../src/lib/event-listings.ts";
 import { findTeamLinks, teamEvents } from "../src/lib/x-teams.ts";
 import { EXTENDED_OFFICIAL_EVENTS as events } from "../src/lib/events-data.ts";
 
@@ -14,14 +14,27 @@ const blocked = handle => handle === "blocked";
 
 test("public event counts exclude private, blocked and closed listings, counting people once", () => {
   assert.deepEqual(eventListings("cw", teams, pros, false, blocked), {
-    teamCount: 1, openTeamSlots: 2, proCount: 1, category: "photo",
+    teamCount: 1, openTeamSlots: 2, proCount: 1, proHref: "/pro/makeup?event=cw&all=1",
   });
 });
 
 test("members can see private listings, while blocked accounts stay hidden", () => {
   assert.deepEqual(eventListings("cw", teams, pros, true, blocked), {
-    teamCount: 2, openTeamSlots: 4, proCount: 2, category: "photo",
+    teamCount: 2, openTeamSlots: 4, proCount: 2, proHref: "/pro/makeup?event=cw&all=1",
   });
+});
+
+test("event worker links show all fields and exclude paused profiles even for members", () => {
+  const profiles = [pro, { ...pro, userHandle: "artist", category: "makeup" },
+    { ...pro, userHandle: "away", paused: true }];
+  for (const signedIn of [false, true]) {
+    const card = eventListings("cw", [], profiles, signedIn, blocked);
+    const params = new URL(card.proHref, "https://coslounge.com").searchParams;
+    assert.equal(params.get("all"), "1");
+    assert.equal(card.proCount, 2);
+    assert.deepEqual(eventWorkers(params.get("event"), profiles, signedIn, blocked).map(p => p.category),
+      ["photo", "makeup"]);
+  }
 });
 
 test("event links include X posts without claiming extra vacancies or private openings", () => {

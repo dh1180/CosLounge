@@ -864,7 +864,7 @@ body:has(.account-sheet[open], .cm-app .fixed.inset-0.z-50) { overflow: hidden; 
   .chat-thread [role=log] > div > div { max-width: min(90%, 460px); font-size: 15px; line-height: 1.55; }
   .chat-notice { padding: 8px 16px; }
   .chat-composer { padding: 9px 12px max(10px, env(safe-area-inset-bottom)); flex: none; }
-  .chat-composer input[type=text] { min-width: 0; border: 0; background: var(--quiet); border-radius: 24px; padding: 11px 16px; }
+  .chat-composer textarea { min-width: 0; border: 0; background: var(--quiet); border-radius: 24px; padding: 11px 16px; }
   .chat-composer button { width: 44px; height: 44px; flex: none; border: 0; background: var(--quiet); border-radius: 50%; justify-content: center; padding: 0; }
   .chat-composer button svg { width: 20px; height: 20px; margin: auto; }
   .chat-composer button[type=submit] { background: #2454d8; color: white; }
@@ -872,7 +872,7 @@ body:has(.account-sheet[open], .cm-app .fixed.inset-0.z-50) { overflow: hidden; 
   .chat-thread:focus-within .chat-notice { display: none; }
 }
 @media (max-width: 1023px) and (max-height: 550px) {
-  .chat-notice, .chat-thread:has(.chat-composer input:focus) .thread-actions { display: none; }
+  .chat-notice, .chat-thread:has(.chat-composer textarea:focus) .thread-actions { display: none; }
 }
 
 @media (max-width: 760px) {

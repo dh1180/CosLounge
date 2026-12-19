@@ -38,6 +38,8 @@ import { ImageLightbox } from "@/components/ImageLightbox";
 import { EditProProfileModal } from "@/components/EditProProfileModal";
 import { EditProfileModal } from "@/components/EditProfileModal";
 import { ImageCropperModal } from "@/components/ImageCropperModal";
+import { IMAGE_ACCEPT, readCropFile } from "@/lib/media-limits";
+import { Modal } from "@/components/Modal";
 
 const PRESET_SAMPLES = [
   { label: "오페라 스튜디오", url: "/images/gallery-opera.jpg" },
@@ -97,6 +99,8 @@ export default function UserHandleProfilePage({
 
   // Upload portfolio modal state
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [photoSaving, setPhotoSaving] = useState(false);
+  const draftId = useRef<string | null>(null);
   const [photoTitle, setPhotoTitle] = useState("");
   const [photoGenre, setPhotoGenre] = useState("");
   const [photoCaption, setPhotoCaption] = useState("");
@@ -138,7 +142,8 @@ export default function UserHandleProfilePage({
     (t) => t.authorHandle === profileUser.handle
   );
   const userPros = proProfiles.filter(
-    (p) => p.userHandle === profileUser.handle
+    (p) => p.userHandle === profileUser.handle &&
+      (isMe || (!p.paused && (isLoggedIn || p.visibility !== "members_only")))
   );
 
   const portfolioPhotos = profileUser.showcasePhotos.filter((p) => p.imageUrl);
@@ -156,30 +161,39 @@ export default function UserHandleProfilePage({
     e: React.ChangeEvent<HTMLInputElement>,
     target: "avatar" | "cover" | "portfolio"
   ) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setCropSession({ src: reader.result, target });
-      }
-    };
-    reader.readAsDataURL(file);
-    e.target.value = "";
+    readCropFile(e.currentTarget, (src) => setCropSession({ src, target }), showToast);
   };
 
-  const handleUploadSubmit = (e: React.FormEvent) => {
+  const savePhoto = async (write: () => Promise<boolean>) => {
+    if (photoSaving) return false;
+    setPhotoSaving(true);
+    try {
+      return await write();
+    } catch {
+      showToast("사진 변경 사항을 저장하지 못했어요. 다시 시도해 주세요.");
+      return false;
+    } finally {
+      setPhotoSaving(false);
+    }
+  };
+
+  const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!photoTitle.trim() || !photoPreviewUrl) {
       showToast("사진과 제목을 모두 입력해 주세요.");
       return;
     }
-    addUserPortfolioPhoto(profileUser.handle, {
+    // Reuse the same id on a retry when a response was lost after the database write.
+    const id = draftId.current ??= crypto.randomUUID?.() ?? `sp-${Date.now()}`;
+    const saved = await savePhoto(() => addUserPortfolioPhoto(profileUser.handle, {
+      id,
       title: photoTitle.trim(),
       genre: photoGenre.trim() || "포트폴리오",
       caption: photoCaption.trim(),
       imageUrl: photoPreviewUrl,
-    });
+    }));
+    if (!saved) return;
+    draftId.current = null;
     setUploadOpen(false);
     setPhotoTitle("");
     setPhotoGenre("");
@@ -188,15 +202,15 @@ export default function UserHandleProfilePage({
     setActiveTab("portfolio");
   };
 
-  const handleEditPhotoSubmit = (e: React.FormEvent) => {
+  const handleEditPhotoSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingPhoto || !editingPhoto.title.trim()) return;
-    updateUserPortfolioPhoto(profileUser.handle, editingPhoto.id, {
+    const saved = await savePhoto(() => updateUserPortfolioPhoto(profileUser.handle, editingPhoto.id, {
       title: editingPhoto.title.trim(),
       genre: editingPhoto.genre.trim() || "포트폴리오",
       caption: editingPhoto.caption.trim(),
-    });
-    setEditingPhoto(null);
+    }));
+    if (saved) setEditingPhoto(null);
   };
 
   const handleCopyProfileLink = async () => {
@@ -241,7 +255,7 @@ export default function UserHandleProfilePage({
               <input
                 ref={coverInputRef}
                 type="file"
-                accept="image/*"
+                accept={IMAGE_ACCEPT}
                 onChange={(e) => openFileForCrop(e, "cover")}
                 className="hidden"
               />
@@ -271,7 +285,7 @@ export default function UserHandleProfilePage({
                     <input
                       ref={avatarInputRef}
                       type="file"
-                      accept="image/*"
+                      accept={IMAGE_ACCEPT}
                       onChange={(e) => openFileForCrop(e, "avatar")}
                       className="hidden"
                     />
@@ -573,6 +587,7 @@ export default function UserHandleProfilePage({
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={photo.imageUrl!}
+                      loading="lazy" decoding="async"
                       alt={photo.title}
                       className="w-full h-auto max-h-[560px] object-cover object-top group-hover:scale-[1.02] transition-transform duration-300"
                     />
@@ -601,12 +616,8 @@ export default function UserHandleProfilePage({
                         {idx > 0 && photo.id && (
                           <button
                             type="button"
-                            onClick={() =>
-                              pinUserPortfolioPhoto(
-                                profileUser.handle,
-                                photo.id!
-                              )
-                            }
+                            disabled={photoSaving}
+                            onClick={() => savePhoto(() => pinUserPortfolioPhoto(profileUser.handle, photo.id!))}
                             title="대표 사진으로 맨 앞에 고정"
                             className="p-1.5 rounded-lg text-[var(--muted)] hover:text-amber-500"
                           >
@@ -632,9 +643,8 @@ export default function UserHandleProfilePage({
                         )}
                         <button
                           type="button"
-                          onClick={() =>
-                            removeUserPortfolioPhoto(profileUser.handle, idx)
-                          }
+                          disabled={photoSaving}
+                          onClick={() => savePhoto(() => removeUserPortfolioPhoto(profileUser.handle, idx))}
                           title="삭제"
                           className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--accent)]"
                         >
@@ -783,13 +793,13 @@ export default function UserHandleProfilePage({
                       className="min-w-0 flex-1"
                     >
                       <span className="text-xs font-bold text-[var(--accent)]">
-                        {meta.shortLabel}
+                        {meta.shortLabel} · {pro.shopName || profileUser.nickname}
                       </span>
                       <h3 className="font-bold text-[15px] text-[var(--ink)] mt-1 truncate">
                         {pro.title}
                       </h3>
                       <p className="text-xs text-[var(--sub)] font-medium mt-1">
-                        {pro.availableDatesLabel}
+                        {pro.paused ? "휴식 중 · 본인만 볼 수 있어요" : pro.availableDatesLabel}
                       </p>
                     </Link>
                     <div className="flex items-center gap-3 shrink-0">
@@ -836,12 +846,12 @@ export default function UserHandleProfilePage({
 
       {/* Upload Portfolio Photo Modal */}
       {uploadOpen && (
-        <div
+        <Modal label="프로필 포트폴리오 사진 올리기"
           className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto"
-          onClick={() => setUploadOpen(false)}
+          onClose={() => { if (!photoSaving) setUploadOpen(false); }}
         >
           <div
-            className="w-full max-w-lg rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-6 sm:p-7 shadow-2xl my-8"
+            className="w-full max-w-lg max-h-[91dvh] overflow-y-auto rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-6 sm:p-7 shadow-2xl my-8"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -851,13 +861,16 @@ export default function UserHandleProfilePage({
               <button
                 type="button"
                 onClick={() => setUploadOpen(false)}
+                aria-label="사진 올리기 닫기"
+                disabled={photoSaving}
                 className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)]"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleUploadSubmit} className="mt-5 space-y-4">
+            <form onSubmit={handleUploadSubmit} aria-busy={photoSaving}>
+              <fieldset disabled={photoSaving} className="min-w-0 mt-5 space-y-4">
               {/* Natural-ratio Preview + Local File Picker */}
               <div>
                 <div className="relative min-h-[200px] max-h-[340px] rounded-xl overflow-hidden bg-[var(--quiet)] border border-[var(--line)] flex items-center justify-center">
@@ -903,7 +916,7 @@ export default function UserHandleProfilePage({
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept="image/*"
+                    accept={IMAGE_ACCEPT}
                     onChange={(e) => openFileForCrop(e, "portfolio")}
                     className="hidden"
                   />
@@ -990,19 +1003,20 @@ export default function UserHandleProfilePage({
                   disabled={!photoPreviewUrl || !photoTitle.trim()}
                   className="px-5 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-50 text-white text-sm font-semibold"
                 >
-                  포트폴리오에 올리기
+                  {photoSaving ? "저장 중…" : "포트폴리오에 올리기"}
                 </button>
               </div>
+              </fieldset>
             </form>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Edit Portfolio Photo Metadata Modal */}
       {editingPhoto && (
-        <div
+        <Modal label="포트폴리오 정보 수정"
           className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4"
-          onClick={() => setEditingPhoto(null)}
+          onClose={() => { if (!photoSaving) setEditingPhoto(null); }}
         >
           <div
             className="w-full max-w-md rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-6 shadow-2xl"
@@ -1015,12 +1029,15 @@ export default function UserHandleProfilePage({
               <button
                 type="button"
                 onClick={() => setEditingPhoto(null)}
+                aria-label="포트폴리오 정보 수정 닫기"
+                disabled={photoSaving}
                 className="p-1 rounded-lg text-[var(--muted)] hover:text-[var(--ink)]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <form onSubmit={handleEditPhotoSubmit} className="space-y-3.5">
+            <form onSubmit={handleEditPhotoSubmit} aria-busy={photoSaving}>
+              <fieldset disabled={photoSaving} className="min-w-0 space-y-3.5">
               <div>
                 <label className="block text-xs font-semibold text-[var(--sub)] mb-1">
                   제목 *
@@ -1076,12 +1093,13 @@ export default function UserHandleProfilePage({
                   type="submit"
                   className="px-4 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold"
                 >
-                  저장
+                  {photoSaving ? "저장 중…" : "저장"}
                 </button>
               </div>
+              </fieldset>
             </form>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Fullscreen Lightbox Viewer */}
@@ -1133,12 +1151,13 @@ export default function UserHandleProfilePage({
               ? "프로필 커버 배너 영역 조정"
               : "포트폴리오 사진 비율 · 영역 조정"
           }
+          busy={photoSaving}
           onCancel={() => setCropSession(null)}
-          onConfirm={(croppedUrl) => {
+          onConfirm={async (croppedUrl) => {
             if (cropSession.target === "avatar") {
-              updateUserAvatar(profileUser.handle, croppedUrl);
+              if (!await savePhoto(() => updateUserAvatar(profileUser.handle, croppedUrl))) return;
             } else if (cropSession.target === "cover") {
-              updateUserCover(profileUser.handle, croppedUrl);
+              if (!await savePhoto(() => updateUserCover(profileUser.handle, croppedUrl))) return;
             } else {
               setPhotoPreviewUrl(croppedUrl);
             }

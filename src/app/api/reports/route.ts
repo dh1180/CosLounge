@@ -57,18 +57,19 @@ export async function POST(request: NextRequest) {
       data: { user },
     } = await supabase.auth.getUser();
 
-    const { data, error } = await supabase
+    // Anonymous reporters can submit a report but cannot read its row.
+    const reportId = crypto.randomUUID();
+    const { error } = await supabase
       .from("reports")
       .insert({
+        id: reportId,
         reporter_id: user?.id ?? null,
         target_type: targetType,
         target_id: targetId ?? null,
         target_label: targetLabel,
         reason,
         details,
-      })
-      .select("id")
-      .single();
+      });
 
     if (error) {
       return NextResponse.json(
@@ -78,7 +79,7 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json(
-      { ok: true, reportId: data.id, persisted: true },
+      { ok: true, reportId, persisted: true },
       { status: 201 }
     );
   }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit, getClientIp } from "@/lib/security";
+import { deleteAccountAndMedia, r2MediaStore, supabaseMediaStore } from "@/lib/account-media";
 import {
   createAdminSupabaseClient,
   createServerSupabaseClient,
@@ -40,45 +41,36 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "서버 계정 삭제 권한(SUPABASE_SERVICE_ROLE_KEY)이 구성되지 않았습니다. 고객센터 이메일로 탈퇴를 요청해 주세요.",
+          "지금은 계정 삭제를 처리할 수 없습니다. 고객센터 이메일로 탈퇴를 요청해 주세요.",
       },
       { status: 503 }
     );
   }
 
-  // Clean up user's uploaded media files in Supabase Storage before deleting auth record
-  const folders = ["avatars", "covers", "portfolio", "team", "community", "chat"];
-  await Promise.allSettled(
-    folders.map(async (folder) => {
-      const prefix = `uploads/${user.id}/${folder}`;
-      const { data: files } = await admin.storage
-        .from("coslounge-media")
-        .list(prefix, { limit: 200 });
-      if (files && files.length > 0) {
-        const paths = files
-          .filter((item) => item.name)
-          .map((item) => `${prefix}/${item.name}`);
-        if (paths.length > 0) {
-          await admin.storage.from("coslounge-media").remove(paths);
-        }
-      }
-    })
-  );
-
-  // Revoke active sessions first before deleting user (per Supabase Auth security best practices)
-  await supabase.auth.signOut({ scope: "global" });
-
-  const { error } = await admin.auth.admin.deleteUser(user.id);
-  if (error) {
+  let mediaRemoved = false;
+  try {
+    const stores = [supabaseMediaStore(admin, user.id)];
+    const r2 = r2MediaStore(user.id);
+    if (r2) stores.push(r2);
+    await deleteAccountAndMedia(stores, async () => {
+      mediaRemoved = true;
+      const { data, error } = await admin.auth.admin.deleteUser(user.id);
+      if (error || data.user?.id !== user.id) throw new Error("Account deletion not confirmed");
+    });
+  } catch {
+    // Keep the session for retry. Already deleted objects are safe to skip.
     return NextResponse.json(
-      { error: "계정 삭제 처리 중 오류가 발생했습니다." },
-      { status: 500 }
+      { ok: false, error: mediaRemoved
+        ? "업로드 파일은 삭제했지만 계정 삭제를 확인하지 못했습니다. 다시 시도해 주세요."
+        : "업로드 파일 삭제를 완료하지 못해 탈퇴를 중단했습니다. 잠시 후 다시 시도해 주세요." },
+      { status: 503 }
     );
   }
 
+  await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
   return NextResponse.json({
     ok: true,
     mode: "supabase",
-    message: "회원 탈퇴 및 개인정보 파기가 완료되었습니다.",
+    message: "회원 계정과 업로드 파일을 삭제했습니다.",
   });
 }

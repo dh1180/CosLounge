@@ -7,6 +7,7 @@ import { Bookmark, CalendarPlus, ChevronRight } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { SaveButton } from "@/components/SaveButton";
 import { downloadEvent } from "@/lib/calendar";
+import { communityHref, threadView } from "@/lib/conversations";
 import type { CosEvent } from "@/lib/types";
 
 const tabs = { all: "전체", team: "팀코", pro: "작업자", event: "행사", post: "커뮤니티" };
@@ -53,14 +54,14 @@ export default function SavedPage() {
     });
   }
   for (const pro of proProfiles) {
-    if (isBlocked(pro.userHandle)) {
+    if (pro.paused || isBlocked(pro.userHandle)) {
       hidden.add("pro:" + pro.id);
       continue;
     }
     if (!isLoggedIn && pro.visibility === "members_only") continue;
     entries.set("pro:" + pro.id, {
       title: pro.title,
-      info: [getUserByHandle(pro.userHandle)?.nickname ?? pro.userHandle, pro.basePriceLabel, pro.availableDatesLabel].join(" · "),
+      info: [pro.shopName || getUserByHandle(pro.userHandle)?.nickname || pro.userHandle, pro.basePriceLabel, pro.availableDatesLabel].join(" · "),
       href: "/pro/" + pro.category + "#" + pro.id,
     });
   }
@@ -77,8 +78,8 @@ export default function SavedPage() {
     }
     if (!isLoggedIn && post.visibility === "members_only") continue;
     entries.set("post:" + post.id, {
-      title: post.title, info: "@" + post.authorHandle + " · 댓글 " + post.comments.filter(c => !isBlocked(c.authorHandle)).length,
-      href: "/community#" + post.id,
+      title: post.title, info: "@" + post.authorHandle + " · 댓글 " + threadView(post, isBlocked).count,
+      href: communityHref(post),
     });
   }
   const visible = saved.filter(key => !hidden.has(key));

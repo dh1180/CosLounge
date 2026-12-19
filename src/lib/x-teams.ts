@@ -1,4 +1,4 @@
-import type { CosEvent } from "./types";
+import type { CosEvent, TeamPost } from "./types";
 
 type TeamLink = {
   eventId: string;
@@ -82,17 +82,28 @@ function normalize(text: string) {
   return text.normalize("NFKC").toLowerCase().replace(/\s/g, "");
 }
 
+export function newTeamEventId(events: Pick<CosEvent, "id">[], filter: string) {
+  if (filter === "all") return events[0]?.id ?? "none";
+  return events.find(event => event.id === filter)?.id ?? "none";
+}
+
+type ImportedPost = Pick<TeamPost, "description" | "sourceXId">;
+
+export function importedStatusIds(post: ImportedPost | string) {
+  if (typeof post !== "string" && post.sourceXId) return [post.sourceXId];
+  const description = typeof post === "string" ? post : post.description;
+  return Array.from(description.matchAll(/(?:^|[^\w.])(?:(?:www|mobile)\.)?(?:x\.com|twitter\.com)\/(?:\w{1,15}|i\/web)\/status(?:es)?\/(\d{1,20})(?!\w)/gi), match => match[1]);
+}
+
 export function findTeamLinks(
   events: TeamEvent[],
   filter: { eventFilter: string; purposeFilter: string; searchQuery: string; onlyOpenSlots: boolean },
   today: string,
-  localDescriptions: string[] = []
+  localPosts: (ImportedPost | string)[] = []
 ) {
   if (filter.onlyOpenSlots || !["event", "all"].includes(filter.purposeFilter)) return [];
   const query = normalize(filter.searchQuery);
-  const imported = new Set(localDescriptions.flatMap((text) =>
-    Array.from(text.matchAll(/(?:x\.com|twitter\.com)\/[\w/]+\/status(?:es)?\/(\d+)/gi), (match) => match[1])
-  ));
+  const imported = new Set(localPosts.flatMap(importedStatusIds));
   return xTeams.flatMap((link) => {
     if (filter.eventFilter !== "all" && link.eventId !== filter.eventFilter) return [];
     const event = events.find((item) => item.id === link.eventId);

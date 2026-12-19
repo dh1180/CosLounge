@@ -4,6 +4,8 @@ import React, { useRef, useState } from "react";
 import { ImagePlus, Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { PRO_CATEGORY_META, ProProfile, VisibilityMode } from "@/lib/types";
+import { IMAGE_ACCEPT, readCropFile } from "@/lib/media-limits";
+import { Modal } from "@/components/Modal";
 import { ImageCropperModal } from "@/components/ImageCropperModal";
 
 export function EditProProfileModal({
@@ -20,8 +22,15 @@ export function EditProProfileModal({
     syncOfficialEvents,
     updateProProfile,
     deleteProProfile,
+    showToast,
+    getUserByHandle,
   } = useCosMeet();
 
+  const [shopName, setShopName] = useState(
+    profile.shopName || getUserByHandle(profile.userHandle)?.nickname || profile.userHandle
+  );
+  const [paused, setPaused] = useState(Boolean(profile.paused));
+  const [saving, setSaving] = useState(false);
   const [title, setTitle] = useState(profile.title);
   const [summary, setSummary] = useState(profile.summary);
   const [region, setRegion] = useState(profile.region);
@@ -54,10 +63,14 @@ export function EditProProfileModal({
     );
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving || deleting) return;
     const validPrices = priceItems.filter((p) => p.name.trim() && p.price.trim());
-    updateProProfile(profile.id, {
+    setSaving(true);
+    const saved = await updateProProfile(profile.id, {
+      shopName: shopName.trim(),
+      paused,
       title: title.trim(),
       summary: summary.trim(),
       region: region.trim(),
@@ -76,11 +89,14 @@ export function EditProProfileModal({
           ? validPrices
           : [{ name: "기본 작업", price: basePriceLabel.trim(), detail: "" }],
     });
-    onClose();
+    setSaving(false);
+    if (saved) onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto">
+    <Modal label="작업자 프로필 및 예약 일정 수정" closeOnBackdrop={false}
+      onClose={() => { if (!saving && !deleting) onClose(); }}
+      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto">
       <div className="w-full max-w-2xl rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-6 sm:p-7 shadow-2xl my-8 max-h-[90vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -93,6 +109,8 @@ export function EditProProfileModal({
           </div>
           <button
             type="button"
+            disabled={saving || deleting}
+            aria-label="작업자 프로필 수정 닫기"
             onClick={onClose}
             className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)]"
           >
@@ -100,12 +118,20 @@ export function EditProProfileModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-5">
+        <form onSubmit={handleSubmit} aria-busy={saving || deleting}>
+          <fieldset disabled={saving || deleting} className="min-w-0 mt-5 space-y-5">
+          <label className="block text-sm font-semibold">
+            활동명 / 샵 이름
+            <input type="text" required value={shopName}
+              onChange={e => setShopName(e.target.value)}
+              className="mt-1 block w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-sm"
+            />
+          </label>
           {/* Dynamic Official Events Selector */}
           <div>
             <div className="flex items-center justify-between gap-2 mb-2">
               <label className="text-sm font-semibold text-[var(--ink)]">
-                예약 가능한 공식 행사 선택 (6월 이후 일정 포함)
+                예약 가능한 공식 행사 선택
               </label>
               <button
                 type="button"
@@ -292,6 +318,7 @@ export function EditProProfileModal({
                     onClick={() =>
                       setPriceItems((prev) => prev.filter((_, i) => i !== idx))
                     }
+                    aria-label={`${idx + 1}번 가격 항목 삭제`}
                     className="sm:col-span-1 p-1.5 text-[var(--muted)] hover:text-[var(--accent)]"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -318,20 +345,9 @@ export function EditProProfileModal({
                 <input
                   ref={coverInputRef}
                   type="file"
-                  accept="image/*"
+                  accept={IMAGE_ACCEPT}
                   className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    const reader = new FileReader();
-                    reader.onload = () => {
-                      if (typeof reader.result === "string") {
-                        setCropSrc(reader.result);
-                      }
-                    };
-                    reader.readAsDataURL(file);
-                    e.target.value = "";
-                  }}
+                  onChange={(e) => readCropFile(e.currentTarget, setCropSrc, showToast)}
                 />
                 <button
                   type="button"
@@ -345,18 +361,26 @@ export function EditProProfileModal({
             </div>
             <div>
               <label className="block text-xs font-semibold text-[var(--sub)] mb-1">
-                공개 상태 (잠시 휴식 전환 가능)
+                예약 접수 중 공개 범위
               </label>
               <select
+                aria-label="예약 접수 중 공개 범위"
                 value={visibility}
                 onChange={(e) =>
                   setVisibility(e.target.value as VisibilityMode)
                 }
                 className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-sm"
               >
-                <option value="public">전체 공개 (예약 접수 중)</option>
-                <option value="members_only">회원만 공개 / 잠시 휴식</option>
+                <option value="public">전체 공개</option>
+                <option value="members_only">회원만 공개</option>
               </select>
+              <label className="mt-3 flex items-center gap-2 text-sm font-semibold">
+                <input type="checkbox" checked={paused} onChange={e => setPaused(e.target.checked)} />
+                잠시 휴식
+              </label>
+              <p className="mt-1 text-xs text-[var(--sub)]">
+                휴식 중에는 본인만 프로필을 볼 수 있고 신규 작업 의뢰를 받지 않아요. 해제하면 위 공개 범위로 돌아갑니다.
+              </p>
             </div>
           </div>
 
@@ -407,10 +431,11 @@ export function EditProProfileModal({
                 className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-semibold"
               >
                 <Save className="w-4 h-4" />
-                변경 사항 저장
+                {saving ? "저장 중..." : "변경 사항 저장"}
               </button>
             </div>
           </div>
+          </fieldset>
         </form>
       </div>
 
@@ -427,6 +452,6 @@ export function EditProProfileModal({
           }}
         />
       )}
-    </div>
+    </Modal>
   );
 }

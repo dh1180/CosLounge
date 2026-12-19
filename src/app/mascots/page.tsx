@@ -1,11 +1,11 @@
-import type { Metadata } from "next";
+import { publicPageMetadata } from "@/lib/share-metadata";
 import { MascotAlbum } from "./MascotAlbum";
 
-export const metadata: Metadata = {
+export const metadata = publicPageMetadata({
   title: "코아와 라온",
   description: "코스라운지의 마스코트, 코스어 코아와 사진사 라온의 일러스트 모음.",
-  alternates: { canonical: "/mascots" },
-};
+  path: "/mascots",
+});
 
 export default function MascotsPage() {
   return (

@@ -4,7 +4,7 @@ import { BoardHeading } from "@/components/BoardHeading";
 import { SaveButton } from "@/components/SaveButton";
 
 import React, { useState } from "react";
-import { koreaDate } from "@/lib/events-data";
+import { koreaDate, type EventSourceStatus } from "@/lib/events-data";
 import { downloadEvent } from "@/lib/calendar";
 import Link from "next/link";
 import {
@@ -33,6 +33,20 @@ const fields = (["makeup", "photo", "wig", "craft"] as const).map(category => ({
 }));
 const directoryCount = new Set(fields.flatMap(field => field.links.map(link => link.url))).size;
 
+const sourceState: Record<EventSourceStatus["state"], string> = {
+  updated: "공식 일정 확인",
+  empty: "예정된 행사 없음",
+  unreachable: "원문 조회 실패",
+  unrecognized: "일정 형식 확인 필요",
+  review: "장소 또는 날짜 확인 필요",
+  cancelled: "취소 공지 확인",
+};
+function lastChecked(time: string) {
+  return time.length === 10 ? time : new Date(time).toLocaleString("ko-KR", {
+    timeZone: "Asia/Seoul", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit",
+  });
+}
+
 function computeDDayLabel(startDate: string, endDate: string): {
   label: string;
   isUrgent: boolean;
@@ -51,6 +65,7 @@ export default function EventsHubPage() {
     events,
     isSyncingEvents,
     eventsSyncedAt,
+    eventsSources,
     syncOfficialEvents,
     isBlocked,
     isLoggedIn,
@@ -64,9 +79,10 @@ export default function EventsHubPage() {
 
   const today = koreaDate();
   const dates = teamEvents(events, today);
-  const links = findTeamLinks(dates, {
+  const linksFor = (members: boolean) => findTeamLinks(dates, {
     eventFilter: "all", purposeFilter: "all", searchQuery: "", onlyOpenSlots: false,
-  }, today, teamPosts.filter(post => post.visibility === "public").map(post => post.description));
+  }, today, teamPosts.filter(post => (members || post.visibility === "public") && !isBlocked(post.authorHandle)));
+  const links = linksFor(isLoggedIn);
   const extraDates = dates.filter(date => !events.some(ev => ev.id === date.id) &&
     links.some(link => link.eventId === date.id));
   const regions = Array.from(new Set(events.map((e) => e.region)));
@@ -81,8 +97,8 @@ export default function EventsHubPage() {
   ) => {
     // Shared text only describes listings visible without a membership.
     const members = eventListings(eventId, teamPosts, proProfiles, false, isBlocked);
-    const { total, breakdown } = eventRecruitment(eventId, members, links);
-    const shareUrl = `${window.location.origin}/events#${encodeURIComponent(eventId)}`;
+    const { total, breakdown } = eventRecruitment(eventId, members, linksFor(false));
+    const shareUrl = `${window.location.origin}/events/${encodeURIComponent(eventId)}`;
     const text = [
       `[${shortName} (${dateLabel}) 코스프레 모아보기]`,
       total && `• 팀코 모집글 ${total}건 (${breakdown})`,
@@ -210,6 +226,7 @@ export default function EventsHubPage() {
                       <span className="text-[13px] font-semibold text-[var(--accent)]">
                         {ev.organizer}
                         {ev.fromSnapshot && " · 이전 확인 일정"}
+                        {ev.fromSnapshot && ev.verifiedAt && " · " + lastChecked(ev.verifiedAt)}
                       </span>
                       <span className="text-[var(--line-strong)]">·</span>
                       <span className="text-[13px] text-[var(--sub)]">
@@ -282,7 +299,7 @@ export default function EventsHubPage() {
                   </Link>
                   <div className="text-[var(--sub)]">
                     {members.proCount > 0 && <Link className="text-[var(--accent)] hover:underline"
-                      href={`/pro/${members.category}?event=${encodeURIComponent(ev.id)}`}>행사 등록 작업자 {members.proCount}명 · </Link>}
+                      href={members.proHref}>행사 등록 작업자 {members.proCount}명 · </Link>}
                     전체 외부 작업자 링크 {directoryCount}건
                   </div>
                 </div>
@@ -324,7 +341,7 @@ export default function EventsHubPage() {
               </div>
               <div id={`workers-${ev.id}`} hidden={!showWorkers} className="rounded-xl bg-[var(--wash)] p-4 text-sm">
                 {members.proCount > 0 && <Link className="mb-3 block font-bold text-[var(--accent)]"
-                  href={`/pro/${members.category}?event=${encodeURIComponent(ev.id)}`}>{ev.shortName} 등록 작업자 {members.proCount}명 보기 →</Link>}
+                  href={members.proHref}>{ev.shortName} 등록 작업자 {members.proCount}명 보기 →</Link>}
                 <p className="mb-3 text-[var(--sub)]">외부 작업자는 행사와 관계없이 모아둔 목록이에요. 예약 가능 여부는 각 링크에서 확인해 주세요.</p>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {fields.map(({ category, label, links }) => (
@@ -340,6 +357,24 @@ export default function EventsHubPage() {
         })}
       </div>
 
+      {eventsSources.length > 0 && (
+        <details className="rounded-xl border border-[var(--line)] p-4 text-sm">
+          <summary className="cursor-pointer font-semibold">주최 측별 일정 확인 내역</summary>
+          <ul className="mt-3 space-y-2 text-[var(--sub)]">
+            {eventsSources.map(source => (
+              <li key={source.url}>
+                <a className="font-bold underline" href={source.url} target="_blank" rel="noreferrer">{source.name}</a>
+                {" · "}{sourceState[source.state]}
+                {source.lastSuccessAt && " · 마지막 확인 " + lastChecked(source.lastSuccessAt)}
+                {source.snapshotCount > 0 && " · 이전 일정 " + source.snapshotCount + "건 사용"}
+                {source.pending.length > 0 && " · 확인 대기 " + source.pending.join(", ")}
+                {source.cancelled.length > 0 && " · 취소 " + source.cancelled.join(", ")}
+                {source.changed.length > 0 && " · 일정 변경 " + source.changed.join(", ")}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <div className="flex items-start gap-2.5 px-1 text-xs text-[var(--muted)]">
         <Info className="w-4 h-4 shrink-0 mt-0.5" />
         <p>
@@ -347,12 +382,7 @@ export default function EventsHubPage() {
           일정 받기를 누르면 캘린더용 파일(.ics)이 다운로드됩니다. 방문 전 주최 측 공지에서 날짜와 장소를 확인하세요.
           {eventsSyncedAt && (
             <span className="tnum ml-1.5 text-[var(--sub)]">
-              (최근 조회:{" "}
-              {new Date(eventsSyncedAt).toLocaleTimeString("ko-KR", {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-              )
+              (최근 확인 {lastChecked(eventsSyncedAt)})
             </span>
           )}
         </p>

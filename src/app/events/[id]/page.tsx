@@ -51,7 +51,7 @@ export default async function EventPage({ params }: Props) {
         </div>
         <div className="space-y-2 border-t border-[var(--line)] pt-5 text-sm leading-relaxed text-[var(--sub)]">
           <h2 className="font-bold text-[var(--ink)]">예매와 코스프레 참가 안내</h2>
-          {event.fromSnapshot && <p>마지막으로 확인한 일정이에요. 방문 전 주최 측 공지를 확인해 주세요.</p>}
+          {event.fromSnapshot && <p>이전 확인 일정{event.verifiedAt && " · " + event.verifiedAt.slice(0, 10)}. 방문 전 주최 측 공지를 확인해 주세요.</p>}
           <p>{event.ticketInfo} {event.cosplayGuide}</p>
         </div>
         <div className="flex flex-wrap gap-2 text-sm font-bold">
