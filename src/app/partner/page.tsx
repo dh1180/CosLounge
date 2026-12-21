@@ -143,7 +143,7 @@ export default function PartnerOnboardingPage() {
             메쿠사 · 사진사 · 가발 세팅 · 의상/소품 수주
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)] leading-tight tracking-tight">
-            내 작업 스타일과 가능 일정을
+            내 작업 스타일과 가능 일정을{" "}
             <br />
             한 페이지에 가볍게 정리해 보세요
           </h1>

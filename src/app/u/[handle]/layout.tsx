@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { PublicIntro } from "@/components/PublicIntro";
 import { JsonLd } from "@/components/JsonLd";
 import { buildBreadcrumbJsonLd, buildProfileJsonLd } from "@/lib/seo";
-import { getPublicUserForSeo } from "@/lib/supabase/server-queries";
+import {
+  checkProfileExistsForNotFound,
+  getPublicUserForSeo,
+} from "@/lib/supabase/server-queries";
 import { ROLE_LABEL_MAP } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +21,8 @@ export async function generateMetadata({
   const user = await getPublicUserForSeo(cleanHandle);
 
   if (!user || user.visibility !== "public") {
+    const exists = await checkProfileExistsForNotFound(cleanHandle);
+    if (!exists) notFound();
     return {
       title: "코스라운지 프로필",
       description: "코스라운지 코스어 · 작업자 프로필 페이지입니다.",
@@ -87,6 +93,8 @@ export default async function UserProfileLayout({
   const user = await getPublicUserForSeo(handle);
 
   if (!user || user.visibility !== "public") {
+    const exists = await checkProfileExistsForNotFound(handle);
+    if (!exists) notFound();
     return <>{children}</>;
   }
 

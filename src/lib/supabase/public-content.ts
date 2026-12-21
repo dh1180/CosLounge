@@ -104,3 +104,65 @@ export async function publicSitemap(client: SupabaseClient, today: string) {
   ]);
   return { teams, profiles, community };
 }
+
+export interface PublicPromoSummary {
+  id: string;
+  handle: string;
+  nickname: string;
+  bio: string;
+  roles: string[];
+  mainGenres: string[];
+  region: string;
+}
+
+export async function publicPromoList(client: SupabaseClient, limit = 12): Promise<PublicPromoSummary[]> {
+  const { data, error } = await client
+    .from("users")
+    .select("id,handle,nickname,bio,roles,main_genres,region,visibility,onboarding_completed,bumped_at")
+    .eq("visibility", "public")
+    .eq("onboarding_completed", true)
+    .order("bumped_at", { ascending: false })
+    .limit(limit);
+  if (error || !data) return [];
+  return data
+    .filter((row) => row.visibility === "public" && row.onboarding_completed === true)
+    .map((row) => ({
+      id: row.id as string,
+      handle: row.handle as string,
+      nickname: row.nickname as string,
+      bio: (row.bio as string) || "",
+      roles: (row.roles as string[]) || [],
+      mainGenres: (row.main_genres as string[]) || [],
+      region: (row.region as string) || "서울/수도권",
+    }));
+}
+
+export interface PublicCommunitySummary {
+  id: string;
+  board: CommunityBoardType;
+  title: string;
+  content: string;
+  tags: string[];
+  createdAt: string;
+}
+
+export async function publicCommunityList(client: SupabaseClient, limit = 12): Promise<PublicCommunitySummary[]> {
+  const { data, error } = await client
+    .from("community_posts")
+    .select("id,board,title,content,tags,visibility,created_at")
+    .eq("visibility", "public")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error || !data) return [];
+  // Never include author profiles or comments in anonymous public listings.
+  return data
+    .filter((row) => row.visibility === "public")
+    .map((row) => ({
+      id: row.id as string,
+      board: row.board as CommunityBoardType,
+      title: row.title as string,
+      content: row.content as string,
+      tags: (row.tags ?? []) as string[],
+      createdAt: row.created_at as string,
+    }));
+}

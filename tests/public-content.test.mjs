@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createClient } from "@supabase/supabase-js";
 import { communityDisplay } from "../src/lib/community-tags.ts";
-import { publicCommunityPost, publicProfile, publicSitemap, publicTeam } from "../src/lib/supabase/public-content.ts";
+import {
+  publicCommunityList,
+  publicCommunityPost,
+  publicProfile,
+  publicPromoList,
+  publicSitemap,
+  publicTeam,
+} from "../src/lib/supabase/public-content.ts";
 import { communityPage, publicPageMetadata, shareImageCacheControl } from "../src/lib/share-metadata.ts";
 
 const today = "2026-12-19";
@@ -103,4 +110,29 @@ test("informational pages set their own Open Graph URLs, titles and Twitter card
     assert.equal(meta.openGraph.title, meta.title);
     assert.equal(meta.twitter.title, meta.title);
   }
+});
+
+test("publicPromoList and publicCommunityList exclude members_only and incomplete entries", async () => {
+  const rows = [
+    {
+      id: id(1), handle: "pub_user", nickname: "공개유저", bio: "소개", roles: ["cosplayer"],
+      main_genres: ["원신"], region: "서울/수도권", visibility: "public", onboarding_completed: true,
+      bumped_at: today, board: "review", title: "공개 후기", content: "행사 후기 #서코", tags: ["서코"], created_at: today,
+    },
+    {
+      id: id(2), handle: "priv_user", nickname: "비공개유저", bio: "비밀", roles: ["cosplayer"],
+      main_genres: ["블아"], region: "부산/경남", visibility: "members_only", onboarding_completed: true,
+      bumped_at: today, board: "free", title: "회원 전용 글", content: "회원 전용", tags: [], created_at: today,
+    },
+    {
+      id: id(3), handle: "pending_user", nickname: "미완료", bio: "", roles: ["cosplayer"],
+      main_genres: [], region: "서울/수도권", visibility: "public", onboarding_completed: false,
+      bumped_at: today, board: "free", title: "공개 글2", content: "내용2", tags: [], created_at: today,
+    },
+  ];
+  const client = fixture(rows);
+  const promos = await publicPromoList(client, 10);
+  const posts = await publicCommunityList(client, 10);
+  assert.deepEqual(promos.map((p) => p.handle), ["pub_user"]);
+  assert.deepEqual(posts.map((p) => p.id), [id(1), id(3)]);
 });

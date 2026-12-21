@@ -18,6 +18,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   cacheMaxMemorySize: 20 * 1024 * 1024,
+  // Extend Next.js default HTML-limited bot list with Korean search & link-preview crawlers.
+  htmlLimitedBots:
+    /[\w-]-Google|Google-[\w-]|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|Daumoa|NaverBot|kakaotalk-scrap|googleweblight/i,
   images: {
     unoptimized: true,
     remotePatterns: [

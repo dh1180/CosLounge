@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { PublicIntro } from "@/components/PublicIntro";
 import { JsonLd } from "@/components/JsonLd";
 import { buildBreadcrumbJsonLd, buildTeamPostJsonLd } from "@/lib/seo";
-import { getPublicTeamPostForSeo } from "@/lib/supabase/server-queries";
+import {
+  checkTeamPostExistsForNotFound,
+  getPublicTeamPostForSeo,
+} from "@/lib/supabase/server-queries";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +19,8 @@ export async function generateMetadata({
   const post = await getPublicTeamPostForSeo(id);
 
   if (!post || post.visibility !== "public") {
+    const exists = await checkTeamPostExistsForNotFound(id);
+    if (!exists) notFound();
     return {
       title: "팀코 모집글",
       description: "코스라운지 코스프레 팀코 모집 상세 페이지입니다.",
@@ -90,6 +96,8 @@ export default async function TeamDetailLayout({
   const post = await getPublicTeamPostForSeo(id);
 
   if (!post || post.visibility !== "public") {
+    const exists = await checkTeamPostExistsForNotFound(id);
+    if (!exists) notFound();
     return <>{children}</>;
   }
 

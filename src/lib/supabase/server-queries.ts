@@ -1,8 +1,15 @@
 import { cache } from "react";
 import { koreaDate } from "@/lib/events-data";
 import { upgradeAvatarUrl } from "@/lib/security";
-import { createPublicSupabaseClient } from "@/lib/supabase/server";
-import { publicCommunityPost, publicProfile, publicSitemap, publicTeam } from "@/lib/supabase/public-content";
+import { createAdminSupabaseClient, createPublicSupabaseClient } from "@/lib/supabase/server";
+import {
+  publicCommunityList,
+  publicCommunityPost,
+  publicProfile,
+  publicPromoList,
+  publicSitemap,
+  publicTeam,
+} from "@/lib/supabase/public-content";
 import type { CosUser, ActivityRole, TeamPost, VisibilityMode } from "@/lib/types";
 
 export const getPublicTeamPostForSeo = cache(async (
@@ -101,3 +108,62 @@ export async function listPublicSitemapEntries() {
   const supabase = createPublicSupabaseClient();
   return supabase ? publicSitemap(supabase, koreaDate()) : { teams: [], profiles: [], community: [] };
 }
+
+export async function listPublicPromoForSeo(limit = 12) {
+  const supabase = createPublicSupabaseClient();
+  return supabase ? publicPromoList(supabase, limit) : [];
+}
+
+export async function listPublicCommunityForSeo(limit = 12) {
+  const supabase = createPublicSupabaseClient();
+  return supabase ? publicCommunityList(supabase, limit) : [];
+}
+
+const UUID_RE = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
+const HANDLE_RE = /^[a-zA-Z0-9_]{3,20}$/;
+
+/**
+ * Returns false only when we can confirm the handle does not exist at all
+ * (so genuinely missing URLs return true HTTP 404 while members_only profiles still render their lock screen).
+ */
+export const checkProfileExistsForNotFound = cache(async (rawHandle: string): Promise<boolean> => {
+  const cleanHandle = rawHandle.replace(/^@/, "");
+  if (!HANDLE_RE.test(cleanHandle)) return false;
+
+  const publicClient = createPublicSupabaseClient();
+  if (!publicClient) return true; // demo mode
+
+  const adminClient = createAdminSupabaseClient();
+  if (!adminClient) return true; // fail-open when secret key is unavailable
+
+  const { data, error } = await adminClient
+    .from("users")
+    .select("id")
+    .eq("onboarding_completed", true)
+    .ilike("handle", cleanHandle.replace(/_/g, "\\_"))
+    .maybeSingle();
+
+  if (error) return true;
+  return Boolean(data);
+});
+
+/**
+ * Returns false only when we can confirm the team post ID does not exist at all.
+ */
+export const checkTeamPostExistsForNotFound = cache(async (id: string): Promise<boolean> => {
+  const publicClient = createPublicSupabaseClient();
+  if (!publicClient) return true; // demo mode
+  if (!UUID_RE.test(id)) return false;
+
+  const adminClient = createAdminSupabaseClient();
+  if (!adminClient) return true; // fail-open when secret key is unavailable
+
+  const { data, error } = await adminClient
+    .from("team_posts")
+    .select("id")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) return true;
+  return Boolean(data);
+});
