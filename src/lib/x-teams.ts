@@ -12,27 +12,37 @@ type TeamLink = {
 
 type TeamEvent = Pick<CosEvent, "id" | "shortName" | "title" | "region" | "venue" | "startDate" | "endDate" | "dateLabel">;
 
-// For external team filters only. This event isn't in the booking calendar.
-const cocofe: TeamEvent = {
-  id: "ev-cocofe-97", shortName: "12월 코코페", title: "제97회 코스앤코믹 페스티벌 (12코페)",
-  venue: "서울랜드", region: "경기 과천", startDate: "2026-12-26", endDate: "2026-12-27",
-  dateLabel: "12.26(토) ~ 12.27(일)",
-};
+// External team filters only. These events aren't in the booking calendar.
+const extraEvents: readonly TeamEvent[] = [
+  {
+    id: "ev-cocofe-97", shortName: "12월 코코페", title: "제97회 코스앤코믹 페스티벌 (12코페)",
+    venue: "서울랜드", region: "경기 과천", startDate: "2026-12-26", endDate: "2026-12-27",
+    dateLabel: "12.26(토) ~ 12.27(일)",
+  },
+  {
+    id: "ev-cocofe-98", shortName: "1월 코코페", title: "제98회 코스앤코믹 페스티벌 (1코페)",
+    venue: "서울랜드", region: "경기 과천", startDate: "2027-01-30", endDate: "2027-01-31",
+    dateLabel: "01.30(토) ~ 01.31(일)",
+  },
+];
 
 export function teamEvents(events: TeamEvent[], today: string) {
-  if (today > cocofe.endDate || events.some(event => event.id === cocofe.id)) return events;
-  return [...events, cocofe].sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const extra = extraEvents.filter(item =>
+    today <= item.endDate && !events.some(event => event.id === item.id)
+  );
+  if (!extra.length) return events;
+  return [...events, ...extra].sort((a, b) => a.startDate.localeCompare(b.startDate));
 }
 
 // External announcements are not confirmed vacancies or member profiles.
 export const xTeams: readonly TeamLink[] = [
   {
-    eventId: cocofe.id, date: "2026-12-26", title: "보컬로이드", role: "루카 대타",
+    eventId: "ev-cocofe-97", date: "2026-12-26", title: "보컬로이드", role: "루카 대타",
     note: "토요일 팀코예요. 참여 조건은 원글에서 확인해 주세요.",
     handle: "ggergii_", statusId: "2119761339988242858",
   },
   {
-    eventId: cocofe.id, date: "2026-12-27", title: "괴담출근", role: "대팀코 팀원 모집",
+    eventId: "ev-cocofe-97", date: "2026-12-27", title: "괴담출근", role: "대팀코 팀원 모집",
     note: "일요일에 함께할 배역은 작성자에게 확인해 주세요.",
     handle: "ggergii_", statusId: "2108805145773707332",
   },
@@ -62,6 +72,11 @@ export const xTeams: readonly TeamLink[] = [
     handle: "mimitocos", statusId: "2116897310320062721",
   },
   {
+    eventId: "ev-cocofe-98", title: "마도조사", role: "운몽강씨 팀원 모집",
+    note: "참여 요일과 공석은 원글에서 확인해 주세요.",
+    handle: "26gam_1ai", statusId: "2124082554911555727",
+  },
+  {
     eventId: "ev-illustar-15", date: "2027-02-13", title: "도원암귀", role: "쿠치모리 시온 대타",
     note: "어른조의 학생 버전이에요. DM 또는 멘션으로 문의해 주세요.",
     handle: "lunpa_", statusId: "2132323402618658974",
@@ -70,6 +85,16 @@ export const xTeams: readonly TeamLink[] = [
     eventId: "ev-cw-343", title: "단다단", role: "지지·할머니·터보룽·오카룽",
     note: "참여 요일은 작성자에게 확인해 주세요.",
     handle: "qnxoekw", statusId: "2133812820093661649",
+  },
+  {
+    eventId: "ev-cw-344", title: "트위스테 래빗패스", role: "에펠·듀스·플로이드·오르토",
+    note: "코코페로 변경될 수 있어요. 참여 전 행사와 요일을 확인해 주세요.",
+    handle: "TOZANG55", statusId: "2131012854723879394",
+  },
+  {
+    eventId: "ev-cw-344", date: "2027-03-21", title: "도쿄 리벤저스", role: "도만 대팀코",
+    note: "이미 배정된 배역은 원글의 답글에서 확인해 주세요.",
+    handle: "jusiopsoseo", statusId: "2106945269938168253",
   },
   {
     eventId: "ev-cw-344", date: "2027-03-21", title: "보컬로이드", role: "팀원 모집",
