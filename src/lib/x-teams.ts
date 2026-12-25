@@ -82,6 +82,11 @@ export const xTeams: readonly TeamLink[] = [
     handle: "lunpa_", statusId: "2132323402618658974",
   },
   {
+    eventId: "ev-illustar-15", date: "2027-02-14", title: "리제로", role: "페리스",
+    note: "왕선 후보 팀코예요. 배역 조정은 원글에서 확인해 주세요.",
+    handle: "l0velyM0DY", statusId: "2134930866690494632",
+  },
+  {
     eventId: "ev-cw-343", title: "단다단", role: "지지·할머니·터보룽·오카룽",
     note: "참여 요일은 작성자에게 확인해 주세요.",
     handle: "qnxoekw", statusId: "2133812820093661649",
@@ -100,6 +105,11 @@ export const xTeams: readonly TeamLink[] = [
     eventId: "ev-cw-344", date: "2027-03-21", title: "보컬로이드", role: "팀원 모집",
     note: "린은 이미 배정됐어요.",
     handle: "luv_teto_", statusId: "2132835732045873604",
+  },
+  {
+    eventId: "ev-cw-344", date: "2027-03-21", title: "보컬로이드", role: "메이코",
+    note: "일요일 팀코예요. 현재 공석은 작성자에게 확인해 주세요.",
+    handle: "ohtakuu_", statusId: "2132871652224749935",
   },
 ];
 
