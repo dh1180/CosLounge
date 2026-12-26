@@ -9,6 +9,16 @@ type XAccount = {
 };
 
 export const xAccounts: readonly XAccount[] = [
+  { handle: "Namgung_photo", name: "남궁씨", work: { photo: "행사·야외·스튜디오 촬영" } },
+  { handle: "seaWhale_0080ff", name: "바다고래", work: { photo: "코스프레 행사 촬영" } },
+  { handle: "aywhrsla", name: "와인", work: { photo: "서울·경기 코스프레 촬영" } },
+  { handle: "connect_pic", name: "어진", work: { photo: "수도권 스튜디오 촬영" } },
+  { handle: "snowfox_99", name: "봉별", work: { photo: "코스프레 행사 촬영" } },
+  { handle: "pht_KANEZ", name: "KANEZ", work: { photo: "코스프레 행사 촬영" } },
+  { handle: "lee417028", name: "JIN", work: { photo: "행사·야간 촬영" } },
+  { handle: "2B_Film", name: "투비필름", work: { photo: "코스프레 촬영" } },
+  { handle: "moth0506", name: "나방씨", work: { photo: "행사·야간 촬영" } },
+  { handle: "copycat_chiwoo", name: "치우공방", work: { craft: "무기·갑주·소품 맞춤 제작" } },
   { handle: "rozy_photo", name: "로지", work: { photo: "수도권 코스프레 촬영" } },
   { handle: "Greewinter", name: "didi", work: { wig: "가발 커미션" } },
   { handle: "iminji584411", name: "미리내라", work: { photo: "코스프레 행사 촬영 (부산 제외)" } },

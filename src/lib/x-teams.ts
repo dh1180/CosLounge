@@ -47,6 +47,11 @@ export const xTeams: readonly TeamLink[] = [
     handle: "ggergii_", statusId: "2108805145773707332",
   },
   {
+    eventId: "ev-cw-341", date: "2027-01-09", title: "에브호스", role: "팀원 모집",
+    note: "오코노미 타로는 이미 배정됐어요.",
+    handle: "myowon_15", statusId: "2136027592771944893",
+  },
+  {
     eventId: "ev-cw-341", date: "2027-01-09", title: "도원암귀", role: "라세츠 학원 팀코",
     note: "호마레는 이미 배정됐어요.",
     handle: "lunpa_", statusId: "2119953340931182925",
@@ -70,6 +75,11 @@ export const xTeams: readonly TeamLink[] = [
     eventId: "ev-cw-341", date: "2027-01-10", title: "림버스 컴퍼니", role: "팀원 모집",
     note: "참여를 원하면 원글에 멘션을 남겨 주세요.",
     handle: "mimitocos", statusId: "2116897310320062721",
+  },
+  {
+    eventId: "ev-cocofe-98", date: "2027-01-30", title: "가비지타임", role: "대팀코 팀원 모집",
+    note: "토요일 팀코예요. 남은 배역은 작성자에게 확인해 주세요.",
+    handle: "ypz0tp", statusId: "2136081517617320011",
   },
   {
     eventId: "ev-cocofe-98", title: "마도조사", role: "운몽강씨 팀원 모집",
@@ -110,6 +120,12 @@ export const xTeams: readonly TeamLink[] = [
     eventId: "ev-cw-344", date: "2027-03-21", title: "보컬로이드", role: "메이코",
     note: "일요일 팀코예요. 현재 공석은 작성자에게 확인해 주세요.",
     handle: "ohtakuu_", statusId: "2132871652224749935",
+  },
+  {
+    eventId: "ev-cw-344", title: "데이트 어 라이브", role: "토카·야마이 카구야·야마이 유즈루·니아·무쿠로·미오",
+    // 공석 안내 https://x.com/cosplaytan/status/2136098380149592178
+    note: "12월 24일 공석 안내 기준이에요. 참여 요일과 남은 배역은 원글에서 확인해 주세요.",
+    handle: "cosplaytan", statusId: "2087503203575517496",
   },
 ];
 
