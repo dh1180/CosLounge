@@ -28,7 +28,7 @@ const profiles = ["alpha", "beta", "member", "pending"].map((handle, index) => (
 
 export function makeFixture() {
   const state = { mode: "ok", saved: null, post: null };
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, api);
     const path = url.pathname;
     const query = Object.fromEntries(url.searchParams);
