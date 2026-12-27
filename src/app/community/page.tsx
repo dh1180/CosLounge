@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { PublicIntro } from "@/components/PublicIntro";
-import { communityDisplay } from "@/lib/community-tags";
+import { communityPreview } from "@/lib/community-tags";
 import { listPublicCommunityForSeo } from "@/lib/supabase/server-queries";
 import CommunityFeedClient from "./CommunityFeedClient";
 
@@ -42,16 +42,18 @@ export default async function CommunityPage() {
           {posts.length > 0 && (
             <section className="space-y-3">
               {posts.map((post) => {
-                const display = communityDisplay(post);
                 const boardLabel = BOARD_LABELS[post.board] ?? "커뮤니티";
+                const display = communityPreview(post, boardLabel);
                 return (
-                  <article key={post.id} className="cm-panel space-y-2 p-5">
-                    <p className="text-xs font-semibold text-[var(--accent)]">
-                      {boardLabel}
-                    </p>
+                  <article key={post.id} className="cm-panel space-y-2 p-5 [overflow-wrap:anywhere]">
+                    {display.heading !== boardLabel && (
+                      <p className="text-xs font-semibold text-[var(--accent)]">
+                        {boardLabel}
+                      </p>
+                    )}
                     <h2 className="text-base font-bold text-[var(--ink)]">
                       <Link href={`/community/post/${post.id}`}>
-                        {post.title || display.body.slice(0, 60) || boardLabel}
+                        {display.heading}
                       </Link>
                     </h2>
                     {display.body && (

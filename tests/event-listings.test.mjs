@@ -1,8 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { eventListings, eventRecruitment, eventWorkers } from "../src/lib/event-listings.ts";
+import {
+  availabilityLabel, countWorkers, eventListings, eventRecruitment, eventWorkers,
+  proBoardHref, profilePrices, requestVisible,
+} from "../src/lib/event-listings.ts";
 import { findTeamLinks, teamEvents } from "../src/lib/x-teams.ts";
-import { EXTENDED_OFFICIAL_EVENTS as events } from "../src/lib/events-data.ts";
+import { EXTENDED_OFFICIAL_EVENTS as events, isListingDate } from "../src/lib/events-data.ts";
 
 const team = { authorHandle: "a", eventId: "cw", slots: [{ status: "open" }, { status: "open" }] };
 const teams = [team, { ...team, authorHandle: "blocked" }, { ...team, eventId: "other" },
@@ -11,6 +14,49 @@ const pro = { userHandle: "b", availableEventIds: ["cw"], category: "photo" };
 const pros = [{ ...pro, userHandle: "blocked" }, { ...pro, userHandle: "c", visibility: "members_only" },
   pro, { ...pro, userHandle: "B", category: "wig" }];
 const blocked = handle => handle === "blocked";
+
+test("missing handles count each worker once without merging unrelated listings", () => {
+  const anon = { ...pro, userHandle: "", id: "one", ownerId: "owner" };
+  assert.equal(countWorkers([anon, { ...anon, id: "two" }, { ...anon, ownerId: "other" },
+    { ...anon, ownerId: undefined, id: "three" }, { ...anon, ownerId: undefined, id: "four" }]), 4);
+});
+
+test("team and job dates must fall within the event and on or after the current Korean day", () => {
+  const event = { startDate: "2027-01-09", endDate: "2027-01-10" };
+  const today = event.endDate;
+  assert.equal(isListingDate("2027-01-08", event, "2027-01-01"), false);
+  assert.equal(isListingDate(event.startDate, event, today), false);
+  assert.equal(isListingDate(event.endDate, event, today), true);
+  assert.equal(isListingDate("2027-01-11", event, today), false);
+  assert.equal(isListingDate("2027-01-11", undefined, today), true);
+  assert.equal(isListingDate("2027-02-29", undefined, today), false);
+  assert.equal(isListingDate("", undefined, today), false);
+});
+
+test("past jobs remain editable only for their owner", () => {
+  const job = { targetDate: "2027-01-09", authorHandle: "a" };
+  assert.ok(requestVisible(job, job.targetDate));
+  assert.ok(requestVisible(job, "2027-01-10", "a"));
+  assert.equal(requestVisible(job, "2027-01-10", "b"), false);
+  assert.equal(requestVisible({ ...job, authorHandle: "" }, "2027-01-10"), false);
+});
+
+test("request links preserve the selected tab across event and category changes", () => {
+  assert.equal(proBoardHref("makeup", "all", false), "/pro/makeup");
+  assert.equal(proBoardHref("photo", "all", true), "/pro/photo?tab=requests");
+  assert.equal(proBoardHref("wig", "id&a", true), "/pro/wig?event=id%26a&tab=requests");
+});
+
+test("booking labels follow selected events and incomplete options cannot be silently discarded", () => {
+  const dates = [{ id: "first", shortName: "A" }, { id: "second", shortName: "B" }];
+  assert.equal(availabilityLabel(dates, []), "상시 예약 문의 가능");
+  assert.equal(availabilityLabel(dates, ["second"]), "B 예약 슬롯 접수 중");
+  assert.equal(availabilityLabel(dates, ["second", "first"]), "A · B 예약 슬롯 접수 중");
+  const item = { name: " 기본 ", price: " 10,000원 " };
+  assert.deepEqual(profilePrices([item]), [{ name: "기본", price: "10,000원", detail: "" }]);
+  assert.equal(profilePrices([item, { name: "추가", price: " " }]), null);
+  assert.equal(profilePrices([]), null);
+});
 
 test("public event counts exclude private, blocked and closed listings, counting people once", () => {
   assert.deepEqual(eventListings("cw", teams, pros, false, blocked), {

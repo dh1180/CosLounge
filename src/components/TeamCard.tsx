@@ -117,7 +117,7 @@ export function TeamCard({ post }: { post: TeamPost }) {
       </details>
       <footer>
         <button type="button" onClick={() => setShareOpen(true)}><Share2 size={16} /> 모집표</button>
-        <Link href={href}>{currentUser?.handle === post.authorHandle ? "모집 관리" : open.length ? "지원하기" : "상세 보기"}</Link>
+        <Link href={href}>{currentUser?.handle === post.authorHandle ? "모집 관리" : open.length && (!isLoggedIn || post.authorHandle) ? "지원하기" : "상세 보기"}</Link>
       </footer>
       {shareOpen && <ShareCardModal post={post} event={event} onClose={() => setShareOpen(false)} />}
     </article>

@@ -2,8 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-
-const MENTION_REGEX = /(@[a-zA-Z0-9_]{3,20})/g;
+import { mentionParts } from "@/lib/conversations";
 
 /**
  * Renders text while turning valid `@handle` mentions into clickable profile links.
@@ -15,12 +14,11 @@ export function MentionText({
   text: string;
   className?: string;
 }) {
-  const parts = text.split(MENTION_REGEX);
+  const parts = mentionParts(text);
   return (
     <span className={className}>
-      {parts.map((part, idx) => {
-        if (/^@[a-zA-Z0-9_]{3,20}$/.test(part)) {
-          const handle = part.slice(1);
+      {parts.map(({ text: part, handle }, idx) => {
+        if (handle) {
           return (
             <Link
               key={`${handle}-${idx}`}

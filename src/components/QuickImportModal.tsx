@@ -580,6 +580,7 @@ export function QuickImportModal({
                   <option value="public">전체 공개</option>
                   <option value="members_only">회원만 공개</option>
                 </select>
+                <p className="mt-1 text-xs text-[var(--sub)]">기존 공개 범위를 유지해요. 변경은 설정에서 할 수 있어요.</p>
               </div>
             </div>
 

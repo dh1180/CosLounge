@@ -29,6 +29,7 @@ import { PRO_CATEGORY_META, ProProfile, ROLE_LABEL_MAP } from "@/lib/types";
 import {
   MannerTempPill,
   MembersOnlyLockCard,
+  ProfileImage,
   ReportButton,
   UserAvatar,
   XVerifiedBadge,
@@ -40,6 +41,7 @@ import { EditProfileModal } from "@/components/EditProfileModal";
 import { ImageCropperModal } from "@/components/ImageCropperModal";
 import { IMAGE_ACCEPT, readCropFile } from "@/lib/media-limits";
 import { Modal } from "@/components/Modal";
+import { profileAccess } from "./profile-access";
 
 const PRESET_SAMPLES = [
   { label: "오페라 스튜디오", url: "/images/gallery-opera.jpg" },
@@ -54,7 +56,12 @@ export default function UserHandleProfilePage({
   params: Promise<{ handle: string }>;
 }) {
   const { handle } = use(params);
-  const cleanHandle = decodeURIComponent(handle).replace(/^@/, "");
+  const cleanHandle = handle.replace(/^@/, "");
+  const { authUserId } = useCosMeet();
+  return <ProfileView key={`${cleanHandle}:${authUserId ?? "guest"}`} cleanHandle={cleanHandle} />;
+}
+
+function ProfileView({ cleanHandle }: { cleanHandle: string }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const coverInputRef = useRef<HTMLInputElement | null>(null);
@@ -63,6 +70,8 @@ export default function UserHandleProfilePage({
     backendMode,
     isHydrating,
     isLoggedIn,
+    unavailable,
+    retrySnapshot,
     currentUser,
     getUserByHandle,
     linkXIdentity,
@@ -108,17 +117,39 @@ export default function UserHandleProfilePage({
     backendMode === "demo" ? "/images/gallery-opera.jpg" : ""
   );
 
-  const profileUser = getUserByHandle(cleanHandle);
+  const access = profileAccess(getUserByHandle(cleanHandle), {
+    backendMode, isHydrating, isLoggedIn, unavailable, currentUser,
+  });
 
-  if (!profileUser && isHydrating) {
+  if (access.status === "loading") {
     return (
-      <div className="max-w-4xl mx-auto cm-panel p-12 text-center text-sm text-[var(--sub)]">
+      <div role="status" className="max-w-4xl mx-auto cm-panel p-12 text-center text-sm text-[var(--sub)]">
         프로필 정보를 불러오는 중입니다...
       </div>
     );
   }
 
-  if (!profileUser) {
+  if (access.status === "retry") {
+    return (
+      <div className="cm-panel p-12 text-center">
+        <p role="alert">프로필을 불러오지 못했어요.</p>
+        <button type="button" onClick={retrySnapshot} className="mt-4 text-sm font-semibold text-[var(--accent)]">
+          다시 시도
+        </button>
+      </div>
+    );
+  }
+
+  if (access.status === "login") {
+    return (
+      <MembersOnlyLockCard
+        label="회원 전용 프로필은 로그인 후 확인할 수 있어요."
+        description="로그인 후에도 보이지 않으면 프로필 주소를 확인해 주세요."
+      />
+    );
+  }
+
+  if (access.status === "missing") {
     return (
       <div className="cm-panel p-12 text-center">
         <p className="font-bold text-base">
@@ -134,9 +165,7 @@ export default function UserHandleProfilePage({
     );
   }
 
-  const isMe = currentUser?.handle === profileUser.handle;
-  const isLocked =
-    profileUser.visibility === "members_only" && !isLoggedIn && !isMe;
+  const { profileUser, isMe, extrasAvailable, canEditDetails } = access;
 
   const userTeams = teamPosts.filter(
     (t) => t.authorHandle === profileUser.handle
@@ -223,16 +252,6 @@ export default function UserHandleProfilePage({
     }
   };
 
-  if (isLocked) {
-    return (
-      <div className="max-w-3xl mx-auto py-8">
-        <MembersOnlyLockCard
-          label={`@${profileUser.handle}님의 프로필과 성향표는 로그인 회원에게만 공개되어 있습니다`}
-        />
-      </div>
-    );
-  }
-
   const tempPercent = Math.min(
     100,
     Math.max(15, ((profileUser.mannerTemp - 30) / 20) * 100)
@@ -243,11 +262,11 @@ export default function UserHandleProfilePage({
       {/* Editorial Profile Header */}
       <section className="profile-intro cm-panel overflow-hidden">
         <div className="relative h-40 sm:h-48 bg-[var(--quiet)]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <ProfileImage
             src={coverUrl}
             alt={`${profileUser.nickname} 커버`}
             className="w-full h-full object-cover object-center"
+            fallback={<div className="h-full bg-gradient-to-tr from-[var(--wash)] to-[var(--quiet)]" />}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
           {isMe && (
@@ -356,8 +375,9 @@ export default function UserHandleProfilePage({
                 <>
                   <button
                     type="button"
+                    disabled={!canEditDetails}
                     onClick={() => setEditProfileOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--line-strong)] hover:bg-[var(--quiet)] text-xs font-semibold text-[var(--ink)] transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--line-strong)] hover:bg-[var(--quiet)] text-xs font-semibold text-[var(--ink)] transition-colors disabled:opacity-50"
                   >
                     <Pencil className="w-3.5 h-3.5 text-[var(--accent)]" />
                     프로필 수정
@@ -421,7 +441,7 @@ export default function UserHandleProfilePage({
             <p className="mt-4 text-[14.5px] text-[var(--ink)] leading-relaxed whitespace-pre-line">
               {profileUser.bio}
             </p>
-          ) : isMe ? (
+          ) : canEditDetails ? (
             <button
               type="button"
               onClick={() => setEditProfileOpen(true)}
@@ -532,8 +552,17 @@ export default function UserHandleProfilePage({
         </div>
       </section>
 
+      {!extrasAvailable && (
+        <div role="alert" className="cm-panel p-5 text-center text-sm">
+          성향표와 포트폴리오를 불러오지 못했어요.{" "}
+          <button type="button" onClick={retrySnapshot} className="font-semibold text-[var(--accent)]">
+            다시 시도
+          </button>
+        </div>
+      )}
+
       {/* TAB 1: Portrait-Friendly Masonry Portfolio Gallery */}
-      {activeTab === "portfolio" && (
+      {activeTab === "portfolio" && extrasAvailable && (
         <section className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -584,11 +613,11 @@ export default function UserHandleProfilePage({
                     onClick={() => setLightboxIdx(idx)}
                     className="relative bg-[var(--quiet)] overflow-hidden text-left w-full block"
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={photo.imageUrl!}
+                    <ProfileImage
+                      src={photo.imageUrl}
                       loading="lazy" decoding="async"
                       alt={photo.title}
+                      fallback={<span className="block py-12 text-center text-xs text-[var(--sub)]">사진을 불러오지 못했어요.</span>}
                       className="w-full h-auto max-h-[560px] object-cover object-top group-hover:scale-[1.02] transition-transform duration-300"
                     />
                     {idx === 0 && (
@@ -708,7 +737,7 @@ export default function UserHandleProfilePage({
             </div>
           </div>
 
-          <div className="cm-panel p-5 sm:p-6 space-y-3.5">
+          {extrasAvailable && <div className="cm-panel p-5 sm:p-6 space-y-3.5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-[15px] font-bold text-[var(--ink)]">
                 코스친소 성향표
@@ -769,7 +798,7 @@ export default function UserHandleProfilePage({
                 </dd>
               </div>
             </dl>
-          </div>
+          </div>}
         </section>
       )}
 
@@ -845,7 +874,7 @@ export default function UserHandleProfilePage({
       )}
 
       {/* Upload Portfolio Photo Modal */}
-      {uploadOpen && (
+      {canEditDetails && uploadOpen && (
         <Modal label="프로필 포트폴리오 사진 올리기"
           className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto"
           onClose={() => { if (!photoSaving) setUploadOpen(false); }}
@@ -1013,7 +1042,7 @@ export default function UserHandleProfilePage({
       )}
 
       {/* Edit Portfolio Photo Metadata Modal */}
-      {editingPhoto && (
+      {canEditDetails && editingPhoto && (
         <Modal label="포트폴리오 정보 수정"
           className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4"
           onClose={() => { if (!photoSaving) setEditingPhoto(null); }}
@@ -1117,21 +1146,21 @@ export default function UserHandleProfilePage({
         />
       )}
 
-      {editProfileOpen && (
+      {canEditDetails && editProfileOpen && (
         <EditProfileModal
           user={profileUser}
           onClose={() => setEditProfileOpen(false)}
         />
       )}
 
-      {editingPro && (
+      {isMe && editingPro && (
         <EditProProfileModal
           profile={editingPro}
           onClose={() => setEditingPro(null)}
         />
       )}
 
-      {cropSession && (
+      {isMe && cropSession && (cropSession.target !== "portfolio" || extrasAvailable) && (
         <ImageCropperModal
           imageSrc={cropSession.src}
           shape={cropSession.target === "avatar" ? "circle" : "rect"}

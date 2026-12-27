@@ -356,7 +356,7 @@ function OnboardingForm({ currentUser }: { currentUser: CosUser }) {
               className="mt-0.5 accent-[var(--accent)]"
             />
             <span>
-              [선택] 프로필을 비회원과 검색엔진에도 공개합니다.
+              [선택] 코스친소와 프로필을 비회원과 검색엔진에도 공개합니다.
               <span className="block text-xs text-[var(--sub)] mt-1">
                 선택하지 않으면 로그인한 회원에게만 프로필이 표시돼요. 설정에서 언제든 변경할 수 있어요.
               </span>

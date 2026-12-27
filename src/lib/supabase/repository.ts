@@ -162,7 +162,7 @@ type RoomRow = {
 
 function messageFrom(row: MessageRow, handles: Map<string, string>): ChatMessage {
   return {
-    id: row.id, senderHandle: handles.get(row.sender_id) ?? "unknown",
+    id: row.id, senderHandle: handles.get(row.sender_id) ?? "",
     body: row.body, imageUrl: row.image_url ?? undefined,
     isApplicationForm: row.is_application_form,
     sentAt: row.created_at, createdAt: formatClock(row.created_at),
@@ -173,7 +173,7 @@ function roomFrom(row: RoomRow, uid: string | null, handles: Map<string, string>
   const partner = row.participant_a === uid ? row.participant_b : row.participant_a;
   return {
     id: row.id, contextType: row.context_type, contextTitle: row.context_title,
-    contextLink: row.context_link || "/", partnerHandle: handles.get(partner) ?? "unknown",
+    contextLink: row.context_link || "/", partnerHandle: handles.get(partner) ?? "",
     openChatUrl: sanitizeExternalUrl(row.open_chat_url),
     matchConfirmed: Boolean(row.match_confirmed),
     reviewedByMe: reviewed.has(row.id),
@@ -220,11 +220,28 @@ export async function fetchThreadPage(
   return {
     more: (data?.length ?? 0) > PAGE_SIZE,
     comments: comments ? rows.map(c => ({
-      id: String(c.id), authorHandle: handles.get(c.author_id) ?? "unknown",
+      id: String(c.id), authorHandle: handles.get(c.author_id) ?? "",
       body: String(c.body), createdAt: formatShortTime(c.created_at), sentAt: String(c.created_at),
     })) : [],
     messages: comments ? [] : rows.map(m => messageFrom(m as MessageRow, handles)).reverse(),
   };
+}
+
+const PROFILE_FIELDS = "id,handle,nickname,onboarding_completed,avatar_url,cover_url,avatar_gradient,avatar_emoji,bio,roles,main_genres,region,age_group,x_handle,x_verified,insta_handle,open_chat_url,manner_temp,visibility,bumped_at";
+const TENDENCY = "user_tendencies(play_style,social_tags,avoid_notes,headline)";
+const PORTFOLIO = "user_portfolio_photos(id,title,genre,caption,gradient,image_url,sort_order,created_at)";
+
+async function readProfiles(client: SupabaseClient, uid: string | null, withPhotos: boolean) {
+  const read = (fields: string) => {
+    const query = client.from("users").select(fields)
+      .order("bumped_at", { ascending: false }).order("id");
+    return uid ? query : query.eq("visibility", "public").eq("onboarding_completed", true);
+  };
+  // A broken optional relationship must not take down the directory.
+  const joined = await read([PROFILE_FIELDS, TENDENCY, ...(withPhotos ? [PORTFOLIO] : [])].join(","));
+  if (!joined.error) return joined;
+  const basic = await read(PROFILE_FIELDS);
+  return { ...basic, partial: !basic.error };
 }
 
 export async function fetchProductionSnapshot(
@@ -235,12 +252,9 @@ export async function fetchProductionSnapshot(
   const pages = sectionsFor(pathname);
   const empty = { data: [], error: null };
   const withPhotos = pathname === "/promo" || /^\/(?:@|u\/|%40)/i.test(pathname);
-  const usersQuery = supabase.from("users")
-    .select(withPhotos ? "*, user_tendencies(*), user_portfolio_photos(*)" : "*, user_tendencies(*)")
-    .order("bumped_at", { ascending: false });
   const [usersRes, reviewsRes, teamsRes, prosRes, reqsRes, commRes, likesRes,
     repostsRes, savedRes, roomsRes, blocksRes] = await Promise.all([
-    pages.people || authUserId ? usersQuery : empty,
+    pages.people || authUserId ? readProfiles(supabase, authUserId, withPhotos) : empty,
     pages.reviews ? supabase.from("manner_reviews").select("reviewee_id, keywords, room_id, reviewer_id") : empty,
     pages.teams ? supabase.from("team_posts").select("*, team_slots(*)").order("created_at", { ascending: false }) : empty,
     pages.pros ? supabase.from("pro_profiles").select("*")
@@ -257,6 +271,7 @@ export async function fetchProductionSnapshot(
   const sections = { users: usersRes, reviews: reviewsRes, teams: teamsRes, pros: prosRes, requests: reqsRes,
     community: commRes, likes: likesRes, reposts: repostsRes, saved: savedRes, chat: roomsRes, blocks: blocksRes };
   const failed = Object.entries(sections).filter(([, result]) => result.error).map(([key]) => key);
+  if ("partial" in usersRes && usersRes.partial) failed.push("profileExtras");
 
   // Aggregate manner badges per user
   const badgeMap = new Map<string, Map<string, number>>();
@@ -274,7 +289,8 @@ export async function fetchProductionSnapshot(
 
   const userIdToHandle = new Map<string, string>();
   const users: CosUser[] = ((usersRes.data as unknown as DbUserRow[]) ?? [])
-    .filter(row => row.onboarding_completed || row.id === authUserId)
+    .filter(row => authUserId ? row.onboarding_completed || row.id === authUserId
+      : row.onboarding_completed && row.visibility === "public")
     .map((row) => {
       userIdToHandle.set(row.id, row.handle);
       const tendencyRaw = Array.isArray(row.user_tendencies)
@@ -307,7 +323,7 @@ export async function fetchProductionSnapshot(
         openChatUrl: sanitizeExternalUrl(row.open_chat_url),
         mannerTemp: Number(row.manner_temp ?? 36.5),
         mannerBadges,
-        visibility: row.visibility || "public",
+        visibility: row.visibility || "members_only",
         bumpedAt: formatShortTime(row.bumped_at),
         tendency: {
           playStyle: tendencyRaw?.play_style || "즐코·퀄코 밸런스",
@@ -358,7 +374,7 @@ export async function fetchProductionSnapshot(
     return {
       id: tp.id,
       sourceXId: tp.source_x_id ?? undefined,
-      authorHandle: userIdToHandle.get(tp.author_id) ?? "unknown",
+      authorHandle: userIdToHandle.get(tp.author_id) ?? "",
       eventId: tp.event_slug ?? undefined,
       title: tp.title,
       genre: tp.genre,
@@ -380,7 +396,8 @@ export async function fetchProductionSnapshot(
     id: pro.id,
     shopName: pro.shop_name ?? undefined,
     paused: Boolean(pro.paused),
-    userHandle: userIdToHandle.get(pro.user_id) ?? "unknown",
+    ownerId: pro.user_id,
+    userHandle: userIdToHandle.get(pro.user_id) ?? "",
     category: pro.category,
     title: pro.title,
     summary: pro.summary,
@@ -403,7 +420,7 @@ export async function fetchProductionSnapshot(
 
   const clientRequests: ClientRequest[] = (reqsRes.data ?? []).map((req) => ({
     id: req.id,
-    authorHandle: userIdToHandle.get(req.author_id) ?? "unknown",
+    authorHandle: userIdToHandle.get(req.author_id) ?? "",
     category: req.category,
     eventId: req.event_slug ?? undefined,
     title: req.title,
@@ -427,7 +444,7 @@ export async function fetchProductionSnapshot(
     return {
       id: post.id,
       board: post.board as CommunityBoardType,
-      authorHandle: userIdToHandle.get(post.author_id) ?? "unknown",
+      authorHandle: userIdToHandle.get(post.author_id) ?? "",
       title: post.title,
       content: post.content,
       tags: post.tags || [],
@@ -449,7 +466,7 @@ export async function fetchProductionSnapshot(
     .map(room => roomFrom(room, authUserId, userIdToHandle, reviewedRoomIds));
 
   const saved = savedRes.error ? null : (savedRes.data ?? []).map((s) => s.item_key);
-  const blockedHandles = blocksRes.error ? null : (blocksRes.data ?? [])
+  const blockedHandles = blocksRes.error || usersRes.error ? null : (blocksRes.data ?? [])
     .map((b) => userIdToHandle.get(b.blocked_id)?.toLowerCase())
     .filter((h): h is string => Boolean(h));
 

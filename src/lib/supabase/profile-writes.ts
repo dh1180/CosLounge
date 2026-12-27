@@ -19,7 +19,9 @@ export async function persistProfile(
   const settings = {
     handle: next.handle,
     age_group: next.ageGroup,
-    visibility: next.visibility,
+    // An unrelated edit must not publish a profile made private in another tab.
+    ...(change === "onboarding" || next.visibility !== current.visibility
+      ? { visibility: next.visibility } : {}),
   };
 
   if (change === "onboarding") {

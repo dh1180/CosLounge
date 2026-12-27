@@ -9,7 +9,7 @@ export function useEventFields(events: CosEvent[], earliest = "") {
 
   function selectEvent(id: string) {
     const next = events.find(item => item.id === id);
-    if (next === event) return;
+    if ((next?.id ?? "none") === eventId) return;
     setEventId(next?.id ?? "none");
     setDate(next ? (next.startDate < earliest ? earliest : next.startDate) : "");
     setRegion(next?.venue ?? "");

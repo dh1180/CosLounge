@@ -1,11 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findTeamLinks, teamEvents, xTeams } from "../src/lib/x-teams.ts";
+import { findTeamLinks, matchesTeamSearch, teamEvents, xTeams } from "../src/lib/x-teams.ts";
 import { EXTENDED_OFFICIAL_EVENTS as events } from "../src/lib/events-data.ts";
 
 const filter = { eventFilter: "all", purposeFilter: "all", searchQuery: "", onlyOpenSlots: false };
 const search = (changes = {}, today = "2026-12-19", descriptions = []) =>
   findTeamLinks(teamEvents(events, today), { ...filter, ...changes }, today, descriptions);
+
+test("member search normalizes spacing and never probes locked details", () => {
+  const post = { genre: "장송의 프리렌", title: "테스트", region: "일산 킨텍스", authorHandle: "tester",
+    slots: [{ characterName: "슈타르크" }] };
+  for (const query of ["일산킨텍스", " @TESTER ", "슈 타르크", "테스트"]) {
+    assert.ok(matchesTeamSearch(post, query, false));
+    assert.equal(matchesTeamSearch({ ...post, visibility: "members_only" }, query, false), false);
+    assert.ok(matchesTeamSearch({ ...post, visibility: "members_only" }, query, true));
+  }
+});
 
 test("each external announcement links to a distinct X post in a known event", () => {
   const links = search();
@@ -45,13 +55,19 @@ test("member descriptions suppress identical X and Twitter links, including trac
   assert.deepEqual(remaining, links.slice(2));
 });
 
-test("only team filters add the December event and venue search expires per day", () => {
+test("team-only events and venue search expire independently by day", () => {
   const day = "2026-12-26";
   const dates = teamEvents(events, day);
-  assert.equal(dates.length, events.length + 1);
+  const december = "ev-cocofe-97";
+  assert.equal(dates.some(event => event.id === december), true);
+  assert.equal(new Set(dates.map(event => event.id)).size, dates.length);
   assert.deepEqual(teamEvents(dates, day), dates);
-  assert.deepEqual(teamEvents(events, "2026-12-28"), events);
-  assert.deepEqual(search({searchQuery: "서울랜드"}, day).map(t => t.title), ["보컬로이드", "괴담출근"]);
-  assert.deepEqual(search({eventFilter: "ev-cocofe-97"}, "2026-12-27").map(t => t.title), ["괴담출근"]);
+  assert.deepEqual(teamEvents(events, "2026-12-28"), dates.filter(event => event.endDate >= "2026-12-28"));
+  const venue = { searchQuery: "서울랜드", eventFilter: december };
+  const links = search(venue, day);
+  assert.ok(links.some(link => link.date === day));
+  assert.ok(links.some(link => link.date === "2026-12-27"));
+  assert.deepEqual(search(venue, "2026-12-27"), links.filter(link => link.date !== day));
+  assert.deepEqual(search(venue, "2026-12-28"), []);
   assert.equal(search({searchQuery: "일산", eventFilter: "ev-cw-341"}).some(t => t.role === "아즈사"), true);
 });

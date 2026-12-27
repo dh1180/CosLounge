@@ -133,6 +133,14 @@ function normalize(text: string) {
   return text.normalize("NFKC").toLowerCase().replace(/\s/g, "");
 }
 
+export function matchesTeamSearch(post: TeamPost, search: string, isLoggedIn: boolean) {
+  const query = normalize(search);
+  if (!query || normalize(post.genre).includes(query)) return true;
+  if (!isLoggedIn && post.visibility === "members_only") return false;
+  return [post.title, post.region, "@" + post.authorHandle, ...post.slots.map(slot => slot.characterName)]
+    .some(field => normalize(field).includes(query));
+}
+
 export function newTeamEventId(events: Pick<CosEvent, "id">[], filter: string) {
   if (filter === "all") return events[0]?.id ?? "none";
   return events.find(event => event.id === filter)?.id ?? "none";

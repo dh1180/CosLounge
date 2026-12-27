@@ -11,6 +11,7 @@ import { communityHref, threadView } from "@/lib/conversations";
 import type { CosEvent } from "@/lib/types";
 
 const tabs = { all: "전체", team: "팀코", pro: "작업자", event: "행사", post: "커뮤니티" };
+const browse = { all: "/", team: "/team", pro: "/pro/makeup", event: "/events", post: "/community" };
 type Kind = keyof typeof tabs;
 type Entry = {
   title: string;
@@ -61,7 +62,7 @@ export default function SavedPage() {
     if (!isLoggedIn && pro.visibility === "members_only") continue;
     entries.set("pro:" + pro.id, {
       title: pro.title,
-      info: [pro.shopName || getUserByHandle(pro.userHandle)?.nickname || pro.userHandle, pro.basePriceLabel, pro.availableDatesLabel].join(" · "),
+      info: [pro.shopName || getUserByHandle(pro.userHandle)?.nickname || pro.userHandle || "회원", pro.basePriceLabel, pro.availableDatesLabel].join(" · "),
       href: "/pro/" + pro.category + "#" + pro.id,
     });
   }
@@ -78,7 +79,7 @@ export default function SavedPage() {
     }
     if (!isLoggedIn && post.visibility === "members_only") continue;
     entries.set("post:" + post.id, {
-      title: post.title, info: "@" + post.authorHandle + " · 댓글 " + threadView(post, isBlocked).count,
+      title: post.title, info: (post.authorHandle ? "@" + post.authorHandle : "회원") + " · 댓글 " + threadView(post, isBlocked).count,
       href: communityHref(post),
     });
   }
@@ -99,7 +100,7 @@ export default function SavedPage() {
         <div className="empty-results">
           <Bookmark className="mx-auto mb-3" />
           <p>관심 있는 항목에서 북마크를 눌러 보세요.</p>
-          <Link href={tab === "event" ? "/events" : tab === "post" ? "/community" : tab === "pro" ? "/pro/makeup" : "/"}>
+          <Link href={browse[tab]}>
             둘러보기 <ChevronRight size={16} />
           </Link>
         </div>

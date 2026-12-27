@@ -13,6 +13,32 @@ export function communityHref(post: Pick<CommunityPost, "visibility" | "id">) {
   return post.visibility === "public" ? "/community/post/" + id : "/community#" + id;
 }
 
+// Match whole handles only. Email domains, URL paths and overlong handles
+// must never produce a link to an unrelated member.
+export function mentionParts(text: string) {
+  const parts: { text: string; handle?: string }[] = [];
+  const pattern = /(?:https?:\/\/|www\.)\S+|(?:^|[^a-z0-9_@./])@([a-z0-9_]{3,20})(?![a-z0-9_])/gi;
+  let cursor = 0;
+  for (const match of text.matchAll(pattern)) {
+    const handle = match[1];
+    if (!handle) continue;
+    const end = match.index + match[0].length;
+    const start = end - handle.length - 1;
+    if (start > cursor) parts.push({ text: text.slice(cursor, start) });
+    parts.push({ text: text.slice(start, end), handle });
+    cursor = end;
+  }
+  if (cursor < text.length) parts.push({ text: text.slice(cursor) });
+  return parts;
+}
+
+// A stale link or a blocked partner must not silently select a different
+// recipient. Only the room list (no selection) can default to its first row.
+export function selectedRoom(rooms: ChatRoom[], requested: string | null, pinned: string | null) {
+  if (requested !== null) return rooms.find(room => room.id === requested);
+  return rooms.find(room => room.id === pinned) ?? rooms[0];
+}
+
 export function threadView(post: CommunityPost, isBlocked: (handle: string) => boolean) {
   const comments = post.comments.filter((c) => !isBlocked(c.authorHandle));
   const count = post.hasMoreComments ? "전체 " + (post.commentCount ?? post.comments.length) : comments.length;

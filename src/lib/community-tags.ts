@@ -14,7 +14,7 @@ function uniqueTags(values: string[]) {
 
 // Match links first so URL fragments stay in the body. Consume commas only
 // between consecutive tags, e.g. "#서코, #팀코".
-const TAG_OR_URL = /(?:https?:\/\/|www\.)\S+|#([가-힣a-z0-9_]+)(?:[,，](?=[ \t]*#[가-힣a-z0-9_]))?/gi;
+const TAG_OR_URL = /(?:https?:\/\/|www\.)\S+|#([\p{L}\p{N}_][\p{L}\p{N}\p{M}_]*)(?:[,，](?=[ \t]*#[\p{L}\p{N}_]))?/giu;
 
 export function parseCommunityText(content: string) {
   const tags: string[] = [];
@@ -36,7 +36,7 @@ export function parseCommunityText(content: string) {
 export function communityDraft(text: string) {
   const content = text.trim();
   const { tags } = parseCommunityText(content);
-  const title = content.split(/\r?\n/, 1)[0].slice(0, 60) || "새 코스프레 포스트";
+  const title = Array.from(content.split(/\r?\n/, 1)[0]).slice(0, 60).join("") || "새 코스프레 포스트";
   return { title, content, tags };
 }
 
@@ -50,6 +50,17 @@ export function communityDisplay(post: { content: string; title: string; tags: s
     ? post.content + "\n" + extra.map((tag) => "#" + tag).join(" ")
     : post.content;
   return { body, heading, editText, tags: extra.length ? extra : tags };
+}
+
+// A preview uses the first short, tag-free line as its link. Don't repeat
+// the auto-generated title (which can still contain inline hashtags).
+export function communityPreview(post: Parameters<typeof communityDisplay>[0], board: string) {
+  const display = communityDisplay(post);
+  const [first, ...rest] = display.body.split(/\r?\n/);
+  if (!display.heading && first && Array.from(first).length <= 65) {
+    return { ...display, heading: first, body: rest.join("\n").trimStart() };
+  }
+  return { ...display, heading: display.heading || board };
 }
 
 export function trendingCommunityTags(posts: { tags: string[] }[]) {

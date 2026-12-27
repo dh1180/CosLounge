@@ -46,6 +46,10 @@ function validDate(date: string) {
   return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === date;
 }
 
+export function isListingDate(date: string, event?: Pick<CosEvent, "startDate" | "endDate">, today = koreaDate()) {
+  return validDate(date) && date >= today && (!event || (date >= event.startDate && date <= event.endDate));
+}
+
 type Listing = Pick<CosEvent, "id" | "title" | "venue" | "organizer" | "officialUrl" | "startDate" | "endDate">;
 
 export function eventFrom(row: Listing, alias: string): CosEvent | null {

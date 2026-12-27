@@ -495,6 +495,8 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       if (uid !== preferences.current.uid) {
         preferences.current = { uid, revision: 0, blockRevision: 0, profileRevision: 0, teamRevision: 0, proRevision: 0, requestRevision: 0, communityRevision: 0, pending: new Set() };
         setApplicationTarget(null);
+        setLoginModalOpen(false);
+        setUnavailable([]);
         setUsers(EMPTY_USERS);
         setChatRooms(EMPTY_CHAT_ROOMS);
         setCommunityPosts(EMPTY_COMMUNITY_POSTS);
@@ -507,6 +509,9 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       }
       setAuthUserId(uid);
       const { revision, blockRevision, profileRevision, teamRevision, proRevision, requestRevision, communityRevision } = preferences.current;
+      // Clear the old account synchronously, but only query after the auth callback releases its lock.
+      await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+      if (cancelled || current !== request) return;
       try {
         const snapshot = await fetchProductionSnapshot(supabase, uid, pathname);
         if (cancelled || current !== request) return;
@@ -518,7 +523,8 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
           setReload(n => n + 1);
           return;
         }
-        if (ok("users")) setUsers(snapshot.users);
+        // Never reuse a previously visible profile when the current read fails.
+        setUsers(ok("users") ? snapshot.users : EMPTY_USERS);
         if (ok("teams") && teamRevision === preferences.current.teamRevision) setTeamPosts(snapshot.teamPosts);
         if (ok("pros") && proRevision === preferences.current.proRevision) setProProfiles(snapshot.proProfiles);
         if (ok("requests") && requestRevision === preferences.current.requestRevision) setClientRequests(snapshot.clientRequests);
@@ -546,7 +552,10 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
           setBlockedHandles(EMPTY_STRINGS);
         }
       } catch {
-        if (!cancelled && current === request) setUnavailable(["snapshot"]);
+        if (!cancelled && current === request) {
+          setUsers(EMPTY_USERS);
+          setUnavailable(["snapshot"]);
+        }
       } finally {
         if (!cancelled && current === request) {
           setSnapshotPath(pathname);
@@ -557,6 +566,8 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
 
     supabase.auth.getUser().then(({ data }) => {
       if (!cancelled && request === 0) void hydrate(data.user?.id ?? null);
+    }).catch(() => {
+      if (!cancelled && request === 0) void hydrate(null);
     });
 
     const { data: authSub } = supabase.auth.onAuthStateChange((event, session) => {
@@ -708,7 +719,8 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
         // Invalidate the lists immediately, even if the schedule fetch fails.
         setEvents(current => current.filter(event => event.endDate >= nextDay));
         setApplicationTarget(target =>
-          target?.contextType === "team" && target.schedule && target.schedule < nextDay ? null : target
+          (target?.contextType === "team" || target?.contextType === "request") &&
+          target.schedule && target.schedule < nextDay ? null : target
         );
         void refresh();
       }
@@ -779,7 +791,7 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
               );
             }
           }
-        });
+        }).catch(() => showToast("소셜 로그인에 연결하지 못했어요. 잠시 후 다시 시도해 주세요."));
       return;
     }
 
@@ -840,15 +852,22 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const logout = () => {
+  const logout = async () => {
     if (isLiveBackend) {
       const supabase = getBrowserSupabaseClient();
-      if (supabase) {
-        void supabase.auth.signOut().then(() => {
-          setAuthUserId(null);
-          setApplicationTarget(null);
-          showToast("로그아웃되었습니다.");
-        });
+      const session = preferences.current;
+      if (!supabase || session.pending.has("logout")) return;
+      session.pending.add("logout");
+      try {
+        const { error } = await supabase.auth.signOut();
+        if (error) throw error;
+        // SIGNED_OUT normally clears the whole snapshot. Recheck if navigation interrupted it.
+        if (preferences.current === session) setReload(n => n + 1);
+        if (!preferences.current.uid) showToast("로그아웃되었습니다.");
+      } catch {
+        if (preferences.current === session) showToast("로그아웃하지 못했어요. 연결을 확인하고 다시 시도해 주세요.");
+      } finally {
+        session.pending.delete("logout");
       }
       return;
     }
@@ -1255,6 +1274,9 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     if (isLiveBackend && change !== "onboarding" && currentUser.onboardingCompleted !== true) {
       return { ok: false, error: "먼저 가입 프로필 설정을 완료해 주세요." };
     }
+    if (isLiveBackend && unavailable.includes("profileExtras")) {
+      return { ok: false, error: "기존 프로필을 모두 불러온 후 다시 저장해 주세요." };
+    }
 
     const oldHandle = currentUser.handle;
     let nextHandle = oldHandle;
@@ -1338,7 +1360,10 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     }
 
     preferences.current.profileRevision++;
-    setUsers((prev) => prev.map((u) => u.id === currentUser.id ? { ...u, ...patch } : u));
+    setUsers((prev) => {
+      const updated = prev.map((u) => u.id === currentUser.id ? { ...u, ...patch } : u);
+      return importing ? [...updated.filter(u => u.id === currentUser.id), ...updated.filter(u => u.id !== currentUser.id)] : updated;
+    });
 
     if (nextHandle !== oldHandle) {
       setTeamPosts((prev) =>
@@ -1566,6 +1591,9 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
     if (isLiveBackend) {
       if (isHydrating) return showToast("보관함을 불러오는 중이에요. 잠시 후 다시 시도해 주세요.");
       if (!authUserId) return setLoginModalOpen(true);
+      if (unavailable.includes("saved") || unavailable.includes("snapshot")) {
+        return showToast("보관함을 다시 불러온 후 변경해 주세요.");
+      }
       const session = preferences.current;
       if (session.uid !== authUserId || session.pending.has(key)) return;
       session.pending.add(key);
@@ -1786,6 +1814,10 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       setLoginModalOpen(true);
       return;
     }
+    if (!currentUser || !target.partnerHandle || isBlocked(target.partnerHandle)) {
+      showToast("지금은 이 상대에게 문의할 수 없어요.");
+      return;
+    }
     if (
       target.partnerHandle === currentUser?.handle ||
       proProfiles.some(
@@ -1812,6 +1844,10 @@ export function CosMeetProvider({ children }: { children: React.ReactNode }) {
       return "";
     }
     const target = applicationTarget;
+    if (target.contextType === "request" && target.schedule && target.schedule < koreaDate()) {
+      showToast("이미 일정이 지난 구인글이에요.");
+      return "";
+    }
     if (target.contextType === "team") {
       const team = teamPosts.find((post) => "/team/" + post.id === target.contextLink);
       if (!team || team.authorHandle !== target.partnerHandle || team.targetDate < koreaDate()) {

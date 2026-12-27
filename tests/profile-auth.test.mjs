@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { canApplyToTeam } from "../src/lib/team-eligibility.ts";
 import { persistProfile } from "../src/lib/supabase/profile-writes.ts";
+import { profileAccess } from "../src/app/u/[handle]/profile-access.ts";
 import {
   literalHandlePattern, signInDestination, resolveSignInDestination, onboardingDestination,
 } from "../src/lib/security.ts";
@@ -62,6 +63,32 @@ const user = {
   tendency: { playStyle: "즐코 위주", headline: "", avoidNotes: "", socialTags: [] },
 };
 
+test("로그아웃 시 공개 프로필을 표시하고 회원 전용 행이 없거나 남아 있으면 로그인 안내만 표시한다", () => {
+  const guest = { backendMode: "supabase", isLoggedIn: false, isHydrating: false, currentUser: null, unavailable: [] };
+  const member = { ...guest, isLoggedIn: true, currentUser: user };
+  const visible = { ...user, visibility: "public", onboardingCompleted: true };
+  assert.equal(profileAccess(visible, guest).status, "ready");
+  assert.equal(profileAccess(visible, guest).canEditDetails, false);
+  assert.deepEqual(profileAccess(undefined, guest), { status: "login" });
+  assert.deepEqual(profileAccess(user, { ...guest, currentUser: user }), { status: "login" });
+  assert.deepEqual(profileAccess(undefined, member), { status: "missing" });
+  assert.equal(profileAccess(user, member).canEditDetails, true);
+  assert.equal(profileAccess({ ...visible, onboardingCompleted: false }, guest).status, "missing");
+});
+
+test("프로필 조회 실패는 다시 시도로 처리하고 성향·사진 조회 실패 시 기본 정보만 보여 준다", () => {
+  const self = { backendMode: "supabase", isLoggedIn: true, isHydrating: false, currentUser: user, unavailable: [] };
+  assert.deepEqual(profileAccess(user, { ...self, isHydrating: true }), { status: "loading" });
+  for (const failure of ["users", "snapshot"]) {
+    assert.deepEqual(profileAccess(user, { ...self, unavailable: [failure] }), { status: "retry" });
+    assert.deepEqual(profileAccess(undefined, { ...self, isLoggedIn: false, unavailable: [failure] }), { status: "retry" });
+  }
+  const partial = profileAccess(user, { ...self, unavailable: ["profileExtras"] });
+  assert.equal(partial.status, "ready");
+  assert.equal(partial.extrasAvailable, false);
+  assert.equal(partial.canEditDetails, false);
+});
+
 test("코스친소 가져오기는 연령·공개 범위·인증 계정·아이디를 수정하지 않는다", async () => {
   const client = { async rpc(name, { p_profile, p_tendency }) {
     assert.equal(name, "save_profile");
@@ -85,6 +112,22 @@ test("프로필과 성향 저장이 거부되거나 내 행을 갱신하지 못�
       await assert.rejects(persistProfile(client, user, user, mode));
     }
   }
+});
+
+test("프로필 내용만 수정하면 다른 창에서 변경된 공개 범위를 덮어쓰지 않는다", async () => {
+  const client = {
+    async rpc(name, { p_profile }) {
+      this.saved = p_profile;
+      return { data: user.id };
+    },
+  };
+  const visible = { ...user, visibility: "public" };
+  await persistProfile(client, visible, { ...visible, bio: "새 소개" }, "edit");
+  assert.equal("visibility" in client.saved, false);
+  await persistProfile(client, visible, user, "edit");
+  assert.equal(client.saved.visibility, "members_only");
+  await persistProfile(client, user, visible, "edit");
+  assert.equal(client.saved.visibility, "public");
 });
 
 test("가입 완료는 본인의 미완료 행만 갱신하며 동의와 공개 범위를 함께 반영한다", async () => {
@@ -129,4 +172,41 @@ test("X OAuth 신원과 실제 저장 결과가 모두 맞을 때만 인증 성�
   assert.deepEqual(await syncVerifiedXIdentity(query({ data: profile }), auth), { verified: true, xHandle: "@real" });
   auth.identities[0].identity_data = {};
   assert.equal((await syncVerifiedXIdentity(client, auth)).verified, false);
+});
+
+test("첫 X 연결 때만 빈 사진을 채우며 직접 올렸거나 지운 사진은 바꾸지 않는다", async () => {
+  const auth = {
+    id: user.id,
+    identities: [{ provider: "x", identity_data: {
+      screen_name: "real", picture: "https://pbs.twimg.com/profile_images/avatar_normal.jpg",
+    } }],
+  };
+  const identity = { x_verified: true, x_handle: "@real" };
+  const avatar = "https://pbs.twimg.com/profile_images/avatar_400x400.jpg";
+  const uploaded = "https://example.org/photo.jpg";
+  for (const [existing, expected, race] of [
+    [{ x_verified: false, avatar_url: null }, [{ ...identity, avatar_url: avatar }]],
+    [{ x_verified: false, avatar_url: uploaded }, [identity]],
+    [{ ...identity, avatar_url: null }, []],
+    [{ ...identity, avatar_url: null, x_handle: "@old" }, [identity]],
+    [{ x_verified: false, avatar_url: null }, [{ ...identity, avatar_url: avatar }, identity], true],
+  ]) {
+    const writes = [];
+    const saved = { data: { id: user.id, ...identity } };
+    const client = {
+      ...query({ data: existing }),
+      filters: {},
+      update(patch) { writes.push(patch); this.filters = {}; return this; },
+      eq(name, value) { this.filters[name] = value; return this; },
+      is(name, value) { this.filters[name] = value; return this; },
+      async maybeSingle() {
+        if (!writes.length) return { data: existing };
+        assert.deepEqual(this.filters, { id: user.id, x_verified: false, avatar_url: null });
+        return race ? { data: null } : saved;
+      },
+      async single() { return saved; },
+    };
+    assert.deepEqual(await syncVerifiedXIdentity(client, auth), { verified: true, xHandle: "@real" });
+    assert.deepEqual(writes, expected);
+  }
 });

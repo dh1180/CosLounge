@@ -3,9 +3,25 @@ import test from "node:test";
 import { createClient } from "@supabase/supabase-js";
 import {
   addMessage, changedReaction, chatMessage, COMMENT_LIMIT, communityHref, mergeRooms,
-  MESSAGE_LIMIT, reactionQueue, remaining, threadView,
+  mentionParts, MESSAGE_LIMIT, reactionQueue, remaining, selectedRoom, threadView,
 } from "../src/lib/conversations.ts";
 import { insertOnce, persistReaction, sendApplication } from "../src/lib/supabase/conversation-writes.ts";
+
+test("mentions preserve text and skip email, URLs, and incomplete or overlong handles", () => {
+  const text = "@Coser_01님, (@alice) mail@example.com https://example.org/@test @ab @123456789012345678901 @@bob";
+  const parts = mentionParts(text);
+  assert.equal(parts.map(part => part.text).join(""), text);
+  assert.deepEqual(parts.flatMap(part => part.handle ?? []), ["Coser_01", "alice"]);
+});
+
+test("an inaccessible chat link cannot silently send to the first available room", () => {
+  const rooms = [{ id: "new" }, { id: "draft" }];
+  assert.equal(selectedRoom(rooms, "blocked", "draft"), undefined);
+  assert.equal(selectedRoom(rooms, "", null), undefined);
+  assert.equal(selectedRoom(rooms, "new", "draft"), rooms[0]);
+  assert.equal(selectedRoom(rooms, null, "draft"), rooms[1]);
+  assert.equal(selectedRoom(rooms, null, null), rooms[0]);
+});
 
 function database(...responses) {
   const calls = [];

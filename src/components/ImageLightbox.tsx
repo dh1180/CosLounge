@@ -2,6 +2,7 @@
 
 import React, { useEffect } from "react";
 import { Modal } from "@/components/Modal";
+import { ProfileImage } from "@/components/UserBadges";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 
 export interface LightboxItem {
@@ -80,11 +81,11 @@ export function ImageLightbox({
           </button>
         )}
 
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <ProfileImage
           src={current.imageUrl}
           alt={current.title || "포트폴리오 사진"}
           className="max-h-[72vh] max-w-full rounded-xl object-contain shadow-2xl"
+          fallback={<p role="status" className="py-16 text-sm text-white">사진을 불러오지 못했어요.</p>}
         />
 
         {items.length > 1 && (

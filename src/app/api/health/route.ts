@@ -29,7 +29,9 @@ export async function GET() {
     }
   }
 
-  const healthy = database !== "error";
+  // A Pi container with missing Supabase settings must not pass its production check.
+  const healthy = database === "connected" ||
+    (database === "unconfigured" && process.env.REQUIRE_SUPABASE !== "true");
 
   return NextResponse.json(
     {

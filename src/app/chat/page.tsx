@@ -15,7 +15,8 @@ import {
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { useDraftSubmit } from "@/context/useDraftSubmit";
-import { MESSAGE_LIMIT, remaining } from "@/lib/conversations";
+import { MESSAGE_LIMIT, remaining, selectedRoom } from "@/lib/conversations";
+import { sanitizeRedirectPath } from "@/lib/security";
 import { IMAGE_ACCEPT, imageFileError } from "@/lib/media-limits";
 import { Modal } from "@/components/Modal";
 import { MANNER_KEYWORD_OPTIONS } from "@/lib/types";
@@ -34,6 +35,7 @@ function ChatRoomInner() {
 
   const {
     backendMode,
+    isHydrating,
     isLoggedIn,
     isBlocked,
     currentUser,
@@ -58,10 +60,9 @@ function ChatRoomInner() {
   const [readingPhoto, setReadingPhoto] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [pinnedRoom, setPinnedRoom] = useState<string | null>(null);
-  const activeRoom =
-    visibleRooms.find((r) => r.id === (initialRoomParam ?? pinnedRoom)) ?? visibleRooms[0];
+  const activeRoom = selectedRoom(visibleRooms, initialRoomParam, pinnedRoom);
   const inThread = Boolean(initialRoomParam && activeRoom?.id === initialRoomParam);
-  const pendingImage = attachments[activeRoom?.id];
+  const pendingImage = activeRoom ? attachments[activeRoom.id] : undefined;
   function setPendingImage(value: string | null) {
     if (activeRoom) setAttachments(prev => ({ ...prev, [activeRoom.id]: value ?? undefined }));
   }
@@ -85,7 +86,7 @@ function ChatRoomInner() {
     };
   }, [inThread, isLoggedIn, currentUser?.id]);
 
-  const messageInput = drafts[activeRoom?.id] ?? "";
+  const messageInput = activeRoom ? drafts[activeRoom.id] ?? "" : "";
   const left = remaining(messageInput, MESSAGE_LIMIT);
   function setMessageInput(value: string) {
     if (!activeRoom) return;
@@ -94,9 +95,15 @@ function ChatRoomInner() {
   }
   const openThread = React.useEffectEvent((roomId: string) => void loadChatMessages(roomId, true));
   useEffect(() => {
-    if (activeRoom?.id && isLoggedIn && (inThread || window.matchMedia("(min-width: 1024px)").matches)) {
-      openThread(activeRoom.id);
-    }
+    if (!activeRoom?.id || !isLoggedIn) return;
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const loadVisible = () => {
+      if (inThread || desktop.matches) openThread(activeRoom.id);
+    };
+    loadVisible();
+    if (inThread) return;
+    desktop.addEventListener("change", loadVisible);
+    return () => desktop.removeEventListener("change", loadVisible);
   }, [activeRoom?.id, isLoggedIn, inThread]);
   const olderAnchor = useRef<{ id: string; height: number; first?: string } | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -131,10 +138,7 @@ function ChatRoomInner() {
     reader.readAsDataURL(file);
   };
 
-  const [selectedKeywords, setSelectedKeywords] = useState<string[]>([
-    MANNER_KEYWORD_OPTIONS[0],
-    MANNER_KEYWORD_OPTIONS[1],
-  ]);
+  const [selectedKeywords, setSelectedKeywords] = useState<string[]>([]);
 
   if (!isLoggedIn || !currentUser) {
     return (
@@ -143,9 +147,10 @@ function ChatRoomInner() {
   }
 
 
-  const partner = activeRoom
+  const partner = activeRoom?.partnerHandle
     ? getUserByHandle(activeRoom.partnerHandle)
     : undefined;
+  const partnerName = activeRoom?.partnerHandle ? `@${activeRoom.partnerHandle}` : "회원";
 
   const toggleKeyword = (kw: string) => {
     setSelectedKeywords((prev) =>
@@ -155,7 +160,7 @@ function ChatRoomInner() {
 
   const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeRoom || !selectedKeywords.length || reviewing) return;
+    if (!activeRoom || activeRoom.id !== reviewRoom || !selectedKeywords.length || reviewing) return;
     setReviewing(true);
     const saved = await submitMannerReview(activeRoom.id, selectedKeywords);
     setReviewing(false);
@@ -178,7 +183,7 @@ function ChatRoomInner() {
         <div className="divide-y divide-[var(--line)] flex-1 overflow-y-auto">
           {!visibleRooms.length && <p className="lg:hidden p-8 text-center text-sm text-[var(--sub)]">진행 중인 채팅방이 없어요.</p>}
           {visibleRooms.map((room) => {
-            const p = getUserByHandle(room.partnerHandle);
+            const p = room.partnerHandle ? getUserByHandle(room.partnerHandle) : undefined;
             const isActive = activeRoom?.id === room.id;
             const lastMsg = room.messages[room.messages.length - 1];
             return (
@@ -192,14 +197,14 @@ function ChatRoomInner() {
                 }`}
               >
                 <UserAvatar
-                  nickname={p?.nickname || room.partnerHandle}
+                  nickname={p?.nickname || room.partnerHandle || "회원"}
                   avatarUrl={p?.avatarUrl}
                   size="md"
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-sm text-[var(--ink)] truncate">
-                      {p?.nickname || `@${room.partnerHandle}`}
+                      {p?.nickname || (room.partnerHandle ? `@${room.partnerHandle}` : "회원")}
                     </span>
                     {room.matchConfirmed && (
                       <span className="px-1.5 py-0.5 rounded bg-[var(--wash)] text-[var(--accent)] text-[11px] font-bold shrink-0">
@@ -226,7 +231,9 @@ function ChatRoomInner() {
       <section ref={thread} className="chat-thread lg:col-span-8 flex flex-col min-w-0">
         {!activeRoom ? (
           <div className="flex-1 flex items-center justify-center p-10 text-sm text-[var(--sub)]">
-            진행 중인 채팅방이 없습니다.
+            {isHydrating ? "채팅방을 불러오는 중…" : initialRoomParam !== null
+              ? "해당 채팅방을 열 수 없어요. 목록에서 채팅방을 선택해 주세요."
+              : "진행 중인 채팅방이 없습니다."}
           </div>
         ) : (
           <>
@@ -244,21 +251,21 @@ function ChatRoomInner() {
                 )}
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    {partner && (
+                    {partner ? (
                       <Link
                         href={`/@${partner.handle}`}
                         className="font-bold text-[15px] text-[var(--ink)] hover:text-[var(--accent)]"
                       >
                         {partner.nickname}
                       </Link>
-                    )}
+                    ) : <span className="font-bold">{partnerName}</span>}
                     {partner?.xVerified && (
                       <XVerifiedBadge handle={partner.xHandle} />
                     )}
                     {partner && <MannerTempPill temp={partner.mannerTemp} />}
                   </div>
                   <Link
-                    href={activeRoom.contextLink}
+                    href={sanitizeRedirectPath(activeRoom.contextLink)}
                     className="text-xs text-[var(--sub)] hover:text-[var(--accent)] truncate block mt-0.5"
                   >
                     {activeRoom.contextTitle} →
@@ -294,7 +301,11 @@ function ChatRoomInner() {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setReviewRoom(activeRoom.id)}
+                    onClick={() => {
+                      if (!initialRoomParam) setPinnedRoom(activeRoom.id);
+                      setSelectedKeywords([]);
+                      setReviewRoom(activeRoom.id);
+                    }}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold"
                   >
                     <Flame className="w-3.5 h-3.5" />
@@ -303,10 +314,11 @@ function ChatRoomInner() {
                 )}
 
                 <ReportButton
+                  key={activeRoom.id}
                   targetType="chat"
                   targetId={activeRoom.id}
-                  targetHandle={activeRoom.partnerHandle}
-                  targetLabel={`@${activeRoom.partnerHandle} 채팅`}
+                  targetHandle={partner?.handle}
+                  targetLabel={`${partnerName} 채팅`}
                 />
               </div>
             </div>
@@ -447,6 +459,7 @@ function ChatRoomInner() {
               <textarea
                 rows={1}
                 disabled={sending.busy}
+                onFocus={() => { if (!initialRoomParam) setPinnedRoom(activeRoom.id); }}
                 value={messageInput}
                 onChange={(e) => setMessageInput(e.target.value)}
                 onKeyDown={(e) => {
@@ -496,7 +509,7 @@ function ChatRoomInner() {
             </div>
 
             <p className="text-sm text-[var(--sub)] mt-2">
-              @{activeRoom.partnerHandle}님과 함께한 매칭에서 좋았던 점을 선택해 주세요.
+              {partnerName}님과 함께한 매칭에서 좋았던 점을 선택해 주세요.
             </p>
 
             <form onSubmit={handleReviewSubmit} className="mt-5 space-y-2">
@@ -507,6 +520,8 @@ function ChatRoomInner() {
                     key={kw}
                     type="button"
                     onClick={() => toggleKeyword(kw)}
+                    aria-pressed={checked}
+                    disabled={reviewing}
                     className={`w-full text-left px-4 py-3 rounded-xl border text-sm font-semibold flex items-center justify-between transition-colors ${
                       checked
                         ? "border-[var(--accent)] bg-[var(--wash)] text-[var(--accent)]"

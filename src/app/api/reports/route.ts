@@ -85,11 +85,7 @@ export async function POST(request: NextRequest) {
   }
 
   return NextResponse.json(
-    {
-      ok: true,
-      reportId: `rep-${crypto.randomUUID().slice(0, 8)}`,
-      persisted: false,
-    },
-    { status: 201 }
+    { error: "현재 신고를 접수할 수 없어요. 잠시 후 다시 시도해 주세요." },
+    { status: 503 }
   );
 }

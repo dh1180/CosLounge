@@ -12,18 +12,22 @@ export async function GET(request: NextRequest) {
   const nextPath =
     rawNext === "/login" || rawNext.startsWith("/login?") ? "/" : rawNext;
 
+  const failed = (reason: string) => NextResponse.redirect(
+    linked === "x" ? `${origin}/settings?x_linked=0` : `${origin}/login?auth_error=${reason}`
+  );
+
   if (!code) {
-    return NextResponse.redirect(`${origin}/login?auth_error=missing_code`);
+    return failed("missing_code");
   }
 
   const supabase = await createServerSupabaseClient();
   if (!supabase) {
-    return NextResponse.redirect(`${origin}${nextPath}`);
+    return failed("unavailable");
   }
 
   const { error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) {
-    return NextResponse.redirect(`${origin}/login?auth_error=exchange_failed`);
+    return failed("exchange_failed");
   }
 
   const {
@@ -31,7 +35,7 @@ export async function GET(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.redirect(`${origin}/login?auth_error=exchange_failed`);
+    return failed("exchange_failed");
   }
 
   const result = await syncVerifiedXIdentity(supabase, user).catch(() => ({ verified: false }));

@@ -14,7 +14,7 @@
    - `supabase/seed.sql` — 국내 공식 코스프레 행사 8건(서코·일페·부코·디쿠·플엑·AGF) 초기 시드 등록
 3. **Project Settings > API**에서 아래 3개 키를 복사해 둡니다.
    - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` 또는 기존 `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY` *(서버 전용 — 절대 클라이언트에 노출 금지)*
 
 ---
@@ -25,7 +25,9 @@ Supabase **Authentication > URL Configuration**에서 아래를 먼저 등록합
 - **Site URL:** `https://coslounge.com` (실제 구매 도메인)
 - **Redirect URLs:**
   - `https://coslounge.com/auth/callback`
+  - `https://coslounge.com/auth/confirm` *(비밀번호 재설정)*
   - `http://localhost:3000/auth/callback` *(로컬 테스트용)*
+  - `http://localhost:3000/auth/confirm` *(로컬 비밀번호 재설정 테스트용)*
 
 그다음 **Authentication > Providers**에서 사용할 소셜 로그인을 활성화합니다.
 - **카카오 (Kakao):** [Kakao Developers](https://developers.kakao.com) 앱 생성 → 카카오 로그인 활성화 → 동의항목(닉네임·프로필 사진·이메일) 설정 → Redirect URI에 `https://<PROJECT_REF>.supabase.co/auth/v1/callback` 등록 → Client ID/Secret을 Supabase에 입력

@@ -4,8 +4,8 @@ import { BoardHeading } from "@/components/BoardHeading";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ClipboardPaste, Plus, Search, Trash2, X } from "lucide-react";
-import { koreaDate } from "@/lib/events-data";
-import { findTeamLinks, newTeamEventId, teamEvents } from "@/lib/x-teams";
+import { isListingDate, koreaDate } from "@/lib/events-data";
+import { findTeamLinks, matchesTeamSearch, newTeamEventId, teamEvents } from "@/lib/x-teams";
 import { Modal } from "@/components/Modal";
 import { XTeamLinks } from "@/components/XTeamLinks";
 import { useEventFields } from "@/context/useEventFields";
@@ -98,9 +98,7 @@ export default function TeamBoardClient({
   const [draftSlots, setDraftSlots] = useState<
     { characterName: string; roleType: SlotRoleType; status: "open" | "filled" }[]
   >([
-    { characterName: "모집장 캐릭터", roleType: "cosplayer", status: "filled" },
-    { characterName: "모집 캐릭터 1", roleType: "cosplayer", status: "open" },
-    { characterName: "팀 전담 사진사", roleType: "photographer", status: "open" },
+    { characterName: "", roleType: "cosplayer", status: "open" },
   ]);
 
   const filteredPosts = teamPosts.filter((post) => {
@@ -113,17 +111,7 @@ export default function TeamBoardClient({
     ) {
       return false;
     }
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      if (!isLoggedIn && post.visibility === "members_only") return post.genre.toLowerCase().includes(q);
-      const matchTitle = post.title.toLowerCase().includes(q);
-      const matchGenre = post.genre.toLowerCase().includes(q);
-      const matchChar = post.slots.some((s) =>
-        s.characterName.toLowerCase().includes(q)
-      );
-      if (!matchTitle && !matchGenre && !matchChar) return false;
-    }
-    return true;
+    return matchesTeamSearch(post, searchQuery, isLoggedIn);
   });
 
   const filterEvents = teamEvents(events, today);
@@ -154,28 +142,32 @@ export default function TeamBoardClient({
       showToast("행사를 선택하거나 개별 촬영으로 변경해 주세요.");
       return;
     }
-    if (targetDate < koreaDate() || (event && (targetDate < event.startDate || targetDate > event.endDate))) {
+    if (!isListingDate(targetDate, event)) {
       showToast("모집 날짜를 다시 확인해 주세요.");
       return;
     }
     const validSlots = draftSlots.filter((s) => s.characterName.trim());
+    if (validSlots.length !== draftSlots.length) {
+      showToast("이름이 비어 있는 배역을 채우거나 삭제해 주세요.");
+      return;
+    }
     if (validSlots.length === 0 || !title.trim() || !genre.trim() || !region.trim() || !description.trim()) {
       showToast("제목, 작품명, 장소, 설명과 모집 배역을 확인해 주세요.");
       return;
     }
     setSaving(true);
     const newId = await createTeamPost({
-      title,
+      title: title.trim(),
       genre: genre.trim(),
       coverImage,
       eventId: eventId === "none" ? undefined : eventId,
       purpose,
       targetDate,
-      region,
+      region: region.trim(),
       ageLimit,
       visibility,
       openChatUrl: openChatUrl.trim() || undefined,
-      description,
+      description: description.trim(),
       slots: validSlots.map((s) => ({
         characterName: s.characterName.trim(),
         roleType: s.roleType,
@@ -239,7 +231,7 @@ export default function TeamBoardClient({
               type="text"
               aria-label="팀코 검색" value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="작품명 또는 캐릭터 이름 검색"
+              placeholder="작품, 캐릭터, 지역, 작성자 검색"
               className="w-full pl-10 pr-4 py-2 rounded-lg bg-[var(--quiet)] border border-transparent focus:border-[var(--ink)] focus:bg-[var(--surface)] text-sm focus:outline-none transition-colors"
             />
           </div>

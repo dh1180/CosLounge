@@ -176,9 +176,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <MessageCircle size={22} />
               {visibleChatCount > 0 && <b>{visibleChatCount}</b>}
             </Link>
-            {isLoggedIn && currentUser ? (
+            {isLoggedIn ? (
               <div className="site-user">
-                <Link
+                {currentUser && <Link
                   href={`/@${currentUser.handle}`}
                   aria-label={`${currentUser.nickname} 프로필`}
                   className="site-profile"
@@ -189,7 +189,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     size="sm"
                   />
                   <span className="site-name">{currentUser.nickname}</span>
-                </Link>
+                </Link>}
                 <Link
                   href="/settings"
                   aria-label="계정 설정"
@@ -244,7 +244,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span>{currentUser.nickname}<small>@{currentUser.handle}</small></span>
               <span>내 프로필</span>
             </Link>
-          ) : (
+          ) : !isLoggedIn && (
             <button type="button" onClick={() => { closeMenu(); setLoginModalOpen(true); }}>로그인</button>
           )}
           <Link href="/partner" onClick={closeMenu}><Briefcase />작업자 등록</Link>
@@ -263,7 +263,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {unavailable.length > 0 && (
           <p role="alert" className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
             {[...new Set(unavailable.map(key => ({
-              users: "프로필", reviews: "후기", teams: "팀코", pros: "작업자", requests: "의뢰",
+              users: "프로필", profileExtras: "활동 성향·사진", reviews: "후기", teams: "팀코", pros: "작업자", requests: "의뢰",
               community: "게시글", likes: "좋아요", reposts: "재게시", saved: "보관함", chat: "채팅", blocks: "차단 목록",
             } as Record<string, string>)[key] ?? "일부 자료"))].join(" · ")} 정보를 불러오지 못했어요.{" "}
             <button type="button" className="font-semibold underline" onClick={retrySnapshot}>다시 시도</button>

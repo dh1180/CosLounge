@@ -66,7 +66,8 @@ export function EditProfileModal({
   const [xHandle, setXHandle] = useState(user.xHandle || "");
   const [instaHandle, setInstaHandle] = useState(user.instaHandle || "");
   const [openChatUrl, setOpenChatUrl] = useState(user.openChatUrl || "");
-  const [visibility, setVisibility] = useState<VisibilityMode>(user.visibility);
+  const [visibilityChoice, setVisibility] = useState<VisibilityMode | null>(null);
+  const visibility = visibilityChoice ?? user.visibility;
 
   // Tendency
   const [playStyle, setPlayStyle] = useState<UserTendency["playStyle"]>(
@@ -364,14 +365,18 @@ export function EditProfileModal({
               </label>
               <select
                 value={visibility}
-                onChange={(e) =>
-                  setVisibility(e.target.value as VisibilityMode)
-                }
+                aria-label="프로필 공개 범위"
+                onChange={(e) => setVisibility(e.target.value as VisibilityMode)}
                 className="w-full px-3 py-2 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-sm"
               >
                 <option value="public">전체 공개</option>
                 <option value="members_only">회원만 공개</option>
               </select>
+              <p className="mt-1.5 text-xs text-[var(--sub)]">
+                {visibility === "public"
+                  ? "비회원도 코스친소 목록과 프로필을 볼 수 있어요."
+                  : "로그인한 회원에게만 코스친소와 프로필이 보여요."}
+              </p>
             </div>
           </div>
 

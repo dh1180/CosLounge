@@ -47,21 +47,28 @@ export async function syncVerifiedXIdentity(
     .maybeSingle();
 
   if (readError || !existing) return { verified: false };
-  if (existing.x_verified === true && existing.x_handle === xHandle &&
-      (existing.avatar_url || !hiResAvatar)) {
+  if (existing.x_verified === true && existing.x_handle === xHandle) {
     return { verified: true, xHandle };
   }
 
-  const patch: Record<string, unknown> = {
-    x_verified: true,
-    x_handle: xHandle,
-  };
-  if (hiResAvatar && !existing?.avatar_url) {
-    patch.avatar_url = hiResAvatar;
+  const identity = { x_verified: true, x_handle: xHandle };
+  const fields = "id, x_verified, x_handle";
+  // The signup trigger usually sets the picture. Import it only on the
+  // first X link, and never replace a concurrent upload or undo a deletion.
+  if (hiResAvatar && existing.x_verified === false && existing.avatar_url === null) {
+    const { data, error } = await supabase.from("users")
+      .update({ ...identity, avatar_url: hiResAvatar })
+      .eq("id", user.id).eq("x_verified", false).is("avatar_url", null)
+      .select(fields).maybeSingle();
+    if (error) return { verified: false };
+    if (data) {
+      return data.id === user.id && data.x_verified === true && data.x_handle === xHandle
+        ? { verified: true, xHandle } : { verified: false };
+    }
   }
 
   const { data: saved, error } = await supabase.from("users")
-    .update(patch).eq("id", user.id).select("id, x_verified, x_handle").single();
+    .update(identity).eq("id", user.id).select(fields).single();
   if (error || saved?.id !== user.id || saved.x_verified !== true || saved.x_handle !== xHandle) {
     return { verified: false };
   }

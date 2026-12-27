@@ -75,6 +75,14 @@ function usePostField(value: string, postId?: string | null) {
   return ref;
 }
 
+function AuthorLink({ handle, className, children }: {
+  handle: string; className: string; children: React.ReactNode;
+}) {
+  return handle
+    ? <Link href={`/@${handle}`} className={className}>{children}</Link>
+    : <span className={className}>{children}</span>;
+}
+
 export default function CommunityPage() {
   const { currentUser } = useCosMeet();
   return <CommunityFeed key={currentUser?.id ?? "guest"} />;
@@ -134,17 +142,29 @@ function CommunityFeed() {
     if (openThreadId) void findThread(openThreadId);
   }, [openThreadId]);
 
-  // Browser fragment navigation may run before the authenticated feed loads.
+  // A shared thread can arrive before the feed, or via hash navigation on
+  // the same page. Open comments once without reopening them on every refresh.
   const scrolled = useRef("");
   React.useEffect(() => {
-    const hash = window.location.hash;
-    if (!hash || scrolled.current === hash) return;
-    const target = document.getElementById(hash.slice(1));
-    if (target) {
+    function openLinkedThread() {
+      const hash = window.location.hash;
+      if (scrolled.current === hash) return;
+      scrolled.current = "";
+      const post = communityPosts.find(p => encodeURIComponent(p.id) === hash.slice(1));
+      if (!post || (post.visibility === "members_only" && !isLoggedIn)) return;
+      const target = document.getElementById(post.id);
+      if (!target) return;
+      setOpenThreadId(post.id);
       target.scrollIntoView({ block: "center" });
       scrolled.current = hash;
     }
-  }, [communityPosts]);
+    const frame = requestAnimationFrame(openLinkedThread);
+    window.addEventListener("hashchange", openLinkedThread);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("hashchange", openLinkedThread);
+    };
+  }, [communityPosts, isLoggedIn, boardFilter, activeTag]);
 
   // Lightbox state
   const [lightboxItems, setLightboxItems] = useState<LightboxItem[]>([]);
@@ -421,7 +441,8 @@ function CommunityFeed() {
             </div>
           ) : (
             filteredPosts.map((post) => {
-              const author = getUserByHandle(post.authorHandle);
+              const author = post.authorHandle ? getUserByHandle(post.authorHandle) : undefined;
+              const authorName = author?.nickname || post.authorHandle || "작성자";
               const isLocked = post.visibility === "members_only" && !isLoggedIn;
               const isThreadOpen = openThreadId === post.id;
               const thread = threadView(post, isBlocked);
@@ -448,39 +469,39 @@ function CommunityFeed() {
                   className="p-4 sm:p-5 hover:bg-[var(--quiet)]/30 transition-colors"
                 >
                   <div className="flex items-start gap-3">
-                    <Link
-                      href={`/@${post.authorHandle}`}
+                    <AuthorLink
+                      handle={post.authorHandle}
                       className="shrink-0 mt-0.5"
                     >
                       <UserAvatar
-                        nickname={author?.nickname || post.authorHandle}
+                        nickname={authorName}
                         avatarUrl={author?.avatarUrl}
                         size="md"
                       />
-                    </Link>
+                    </AuthorLink>
 
                     <div className="flex-1 min-w-0">
                       {/* Author Header Line (X-Style) */}
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                          <Link
-                            href={`/@${post.authorHandle}`}
+                          <AuthorLink
+                            handle={post.authorHandle}
                             className="font-bold text-[14.5px] text-[var(--ink)] hover:underline truncate"
                           >
-                            {author?.nickname || post.authorHandle}
-                          </Link>
+                            {authorName}
+                          </AuthorLink>
                           {author?.xVerified && (
                             <XVerifiedBadge handle={author.xHandle} />
                           )}
-                          <span className="text-xs text-[var(--muted)] truncate">
+                          {post.authorHandle && <span className="text-xs text-[var(--muted)] truncate">
                             @{post.authorHandle}
-                          </span>
+                          </span>}
                           <span className="text-xs text-[var(--muted)]">
                             · {post.createdAt}
                           </span>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          {currentUser?.handle === post.authorHandle ? (
+                          {post.authorHandle && currentUser?.handle === post.authorHandle ? (
                             <>
                               <button
                                 type="button"
@@ -518,7 +539,7 @@ function CommunityFeed() {
                             <ReportButton
                               targetType="community"
                               targetId={post.id}
-                              targetHandle={post.authorHandle}
+                              targetHandle={author?.handle}
                               targetLabel={post.title}
                             />
                           )}
@@ -603,7 +624,7 @@ function CommunityFeed() {
                           </fieldset>
                         </form>
                       ) : (
-                        <div className="mt-1.5 space-y-1 empty:hidden">
+                        <div className="mt-1.5 space-y-1 empty:hidden [overflow-wrap:anywhere]">
                           {post.heading && (
                             <p className="font-bold text-[18px] text-[var(--ink)] leading-snug">
                               {post.heading}
@@ -757,33 +778,34 @@ function CommunityFeed() {
                       {isThreadOpen && (
                         <div className="mt-3.5 pt-3 border-t border-[var(--line)] space-y-3">
                           {thread.comments.map((c) => {
-                              const cUser = getUserByHandle(c.authorHandle);
+                              const cUser = c.authorHandle ? getUserByHandle(c.authorHandle) : undefined;
+                              const commentName = cUser?.nickname || c.authorHandle || "작성자";
                               const isMyComment =
-                                currentUser?.handle === c.authorHandle;
+                                c.authorHandle && currentUser?.handle === c.authorHandle;
                               return (
                                 <div
                                   key={c.id}
                                   className="flex items-start gap-2.5 text-[13.5px]"
                                 >
                                   <UserAvatar
-                                    nickname={cUser?.nickname || c.authorHandle}
+                                    nickname={commentName}
                                     avatarUrl={cUser?.avatarUrl}
                                     size="sm"
                                   />
                                   <div className="min-w-0 flex-1">
                                     <div className="flex items-center justify-between gap-2">
                                       <div className="flex items-center gap-1.5 min-w-0">
-                                        <Link
-                                          href={`/@${c.authorHandle}`}
+                                        <AuthorLink
+                                          handle={c.authorHandle}
                                           className="font-bold text-[var(--ink)] hover:underline truncate"
                                         >
-                                          {cUser ? cUser.nickname : c.authorHandle}
-                                        </Link>
+                                          {commentName}
+                                        </AuthorLink>
                                         <span className="text-xs text-[var(--muted)] shrink-0">
-                                          @{c.authorHandle} · {c.createdAt}
+                                          {c.authorHandle && `@${c.authorHandle} · `}{c.createdAt}
                                         </span>
                                       </div>
-                                      {isMyComment && (
+                                      {isMyComment ? (
                                         <button
                                           type="button"
                                           onClick={() =>
@@ -795,6 +817,13 @@ function CommunityFeed() {
                                         >
                                           <Trash2 className="w-3 h-3" />
                                         </button>
+                                      ) : (
+                                        <ReportButton
+                                          targetType="community"
+                                          targetId={c.id}
+                                          targetHandle={cUser?.handle}
+                                          targetLabel={`${c.authorHandle ? "@" + c.authorHandle + "님의 " : ""}댓글 · 게시글 ${post.id}`}
+                                        />
                                       )}
                                     </div>
                                     <p className="text-[var(--ink)] mt-0.5 leading-relaxed whitespace-pre-wrap break-words">
@@ -921,6 +950,8 @@ function CommunityFeed() {
             {users
               .filter(
                 (u) =>
+                  u.handle &&
+                  u.onboardingCompleted !== false &&
                   !isBlocked(u.handle) &&
                   (isLoggedIn || u.visibility !== "members_only")
               )

@@ -4,6 +4,7 @@ import React, { useRef, useState } from "react";
 import { ImagePlus, Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
 import { PRO_CATEGORY_META, ProProfile, VisibilityMode } from "@/lib/types";
+import { availabilityLabel, profilePrices } from "@/lib/event-listings";
 import { IMAGE_ACCEPT, readCropFile } from "@/lib/media-limits";
 import { Modal } from "@/components/Modal";
 import { ImageCropperModal } from "@/components/ImageCropperModal";
@@ -58,15 +59,22 @@ export function EditProProfileModal({
   );
 
   const toggleEvent = (evId: string) => {
-    setSelectedEvents((prev) =>
-      prev.includes(evId) ? prev.filter((id) => id !== evId) : [...prev, evId]
-    );
+    const next = selectedEvents.includes(evId)
+      ? selectedEvents.filter(id => id !== evId) : [...selectedEvents, evId];
+    if (availableDatesLabel === availabilityLabel(events, selectedEvents)) {
+      setAvailableDatesLabel(availabilityLabel(events, next));
+    }
+    setSelectedEvents(next);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving || deleting) return;
-    const validPrices = priceItems.filter((p) => p.name.trim() && p.price.trim());
+    const validPrices = profilePrices(priceItems);
+    if (!validPrices || [shopName, title, summary, region, leadTime, basePriceLabel, availableDatesLabel].some(value => !value.trim())) {
+      showToast("기본 정보와 각 옵션의 이름, 가격을 확인해 주세요.");
+      return;
+    }
     setSaving(true);
     const saved = await updateProProfile(profile.id, {
       shopName: shopName.trim(),
@@ -84,10 +92,7 @@ export function EditProProfileModal({
         .split(",")
         .map((t) => t.trim().replace(/^#/, ""))
         .filter(Boolean),
-      priceItems:
-        validPrices.length > 0
-          ? validPrices
-          : [{ name: "기본 작업", price: basePriceLabel.trim(), detail: "" }],
+      priceItems: validPrices,
     });
     setSaving(false);
     if (saved) onClose();

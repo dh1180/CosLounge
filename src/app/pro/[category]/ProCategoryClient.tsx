@@ -10,7 +10,8 @@ import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { eventWorkers, eventWorkerHref } from "@/lib/event-listings";
+import { countWorkers, eventWorkers, eventWorkerHref, proBoardHref, requestVisible } from "@/lib/event-listings";
+import { isListingDate, koreaDate } from "@/lib/events-data";
 import {
   Calendar,
   Camera,
@@ -51,10 +52,12 @@ const ALL_PRO_KEYS: { key: ProCategory; icon: React.ReactNode }[] = [
 
 export default function ProCategoryClient({
   category,
+  requests,
   eventFilter,
   allCategories,
 }: {
   category: string;
+  requests: boolean;
   eventFilter: string;
   allCategories: boolean;
 }) {
@@ -69,6 +72,7 @@ export default function ProCategoryClient({
 
   const {
     isLoggedIn,
+    isHydrating,
     isBlocked,
     currentUser,
     setLoginModalOpen,
@@ -82,11 +86,13 @@ export default function ProCategoryClient({
     deleteClientRequest,
   } = useCosMeet();
 
-  const [activeTab, setSubTab] = useState<"catalog" | "requests">("catalog");
-  const subTab = allCategories ? "catalog" : activeTab;
-  const setEventFilter = (id: string) => {
-    const href = id === "all" ? `/pro/${validCategory}` : allCategories
-      ? eventWorkerHref(id) : `/pro/${validCategory}?event=${encodeURIComponent(id)}`;
+  const subTab = requests ? "requests" : "catalog";
+  React.useEffect(() => {
+    if (isHydrating || !window.location.hash) return;
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: "center" });
+  }, [isHydrating, subTab, validCategory]);
+  const setEventFilter = (id: string, showRequests = requests) => {
+    const href = allCategories && id !== "all" ? eventWorkerHref(id) : proBoardHref(validCategory, id, showRequests);
     router.replace(href, { scroll: false });
   };
   const [editingPro, setEditingPro] = useState<ProProfile | null>(null);
@@ -99,9 +105,10 @@ export default function ProCategoryClient({
   const [reqError, setReqError] = useState("");
   const [reqTitle, setReqTitle] = useState("");
   const [reqGenreChar, setReqGenreChar] = useState("");
+  const today = koreaDate();
   const { eventId: reqEventId, event, selectEvent, date: reqDate, setDate: setReqDate,
-    region: reqRegion, setRegion: setReqRegion } = useEventFields(events);
-  const [reqBudget, setReqBudget] = useState("50,000원 내외");
+    region: reqRegion, setRegion: setReqRegion } = useEventFields(events, today);
+  const [reqBudget, setReqBudget] = useState("");
   const [reqDesc, setReqDesc] = useState("");
 
   const categoryPros = eventFilter === "all"
@@ -109,13 +116,13 @@ export default function ProCategoryClient({
         (!p.paused || currentUser?.handle === (p.createdBy ?? p.userHandle)))
     : eventWorkers(eventFilter, proProfiles, isLoggedIn, isBlocked)
         .filter(p => allCategories || p.category === validCategory);
-  const workerCount = new Set(categoryPros.map(p => p.userHandle.toLowerCase())).size;
+  const workerCount = countWorkers(categoryPros);
 
   const categoryRequests = clientRequests.filter((r) => {
     if (isBlocked(r.authorHandle)) return false;
     if (r.category !== validCategory) return false;
     if (eventFilter !== "all" && r.eventId !== eventFilter) return false;
-    return true;
+    return requestVisible(r, today, currentUser?.handle);
   });
 
   const openEditRequestModal = (req: ClientRequest) => {
@@ -138,7 +145,7 @@ export default function ProCategoryClient({
     selectEvent("none");
     setReqDate("");
     setReqRegion("");
-    setReqBudget("50,000원 내외");
+    setReqBudget("");
     setReqTitle("");
     setReqGenreChar("");
     setReqDesc("");
@@ -158,6 +165,10 @@ export default function ProCategoryClient({
   const handleCreateRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     if (reqSaving) return;
+    if (!isListingDate(reqDate, event) || (reqEventId !== "none" && !event)) {
+      setReqError("행사와 의뢰 날짜를 다시 확인해 주세요.");
+      return;
+    }
     const fields = {
       eventId: reqEventId === "none" ? undefined : reqEventId,
       title: reqTitle.trim(),
@@ -188,7 +199,7 @@ export default function ProCategoryClient({
           </Link>
         )}
         {ALL_PRO_KEYS.map(({ key, icon }) => (
-          <Link key={key} href={`/pro/${key}${eventFilter === "all" ? "" : "?event=" + encodeURIComponent(eventFilter)}`}
+          <Link key={key} href={proBoardHref(key, eventFilter, requests)}
             aria-current={!allCategories && key === validCategory ? "page" : undefined}>
             {icon} {key === "craft" ? "의상·소품" : PRO_CATEGORY_META[key].shortLabel}
           </Link>
@@ -211,7 +222,7 @@ export default function ProCategoryClient({
         {!allCategories && <div className="inline-flex rounded-xl bg-[var(--quiet)] p-1 self-start md:self-auto shrink-0">
           <button
             type="button"
-            onClick={() => setSubTab("catalog")}
+            onClick={() => setEventFilter(eventFilter, false)}
             className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
               subTab === "catalog"
                 ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
@@ -222,7 +233,7 @@ export default function ProCategoryClient({
           </button>
           <button
             type="button"
-            onClick={() => setSubTab("requests")}
+            onClick={() => setEventFilter(eventFilter, true)}
             className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
               subTab === "requests"
                 ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
@@ -419,7 +430,7 @@ export default function ProCategoryClient({
                                 <span className="tnum font-bold text-sm text-[var(--ink)]">
                                   {item.price}
                                 </span>
-                                {!canEdit && !pro.paused && <button
+                                {!canEdit && !pro.paused && (!isLoggedIn || !!pro.userHandle) && <button
                                   type="button"
                                   onClick={() =>
                                     openApplicationModal({
@@ -445,7 +456,7 @@ export default function ProCategoryClient({
                       <div className="pt-4 border-t border-[var(--line)] flex items-center justify-between flex-wrap gap-3">
                         {owner ? (
                           <UserInlineCard user={pro.shopName ? { ...owner, nickname: pro.shopName } : owner} showAge={false} />
-                        ) : pro.shopName && <span className="font-semibold text-sm">{pro.shopName}</span>}
+                        ) : <span className="font-semibold text-sm">{pro.shopName || "회원"}</span>}
                         <div className="flex items-center gap-3">
                           {canEdit && (
                           <button
@@ -495,10 +506,11 @@ export default function ProCategoryClient({
               const author = getUserByHandle(req.authorHandle);
               const linkedEv = events.find((e) => e.id === req.eventId);
               const isMine = currentUser?.handle === req.authorHandle;
-              const isClosed = req.status === "closed";
+              const expired = req.targetDate < today;
+              const isClosed = expired || req.status === "closed";
               return (
                 <article
-                  key={req.id}
+                  key={req.id} id={`request-${req.id}`}
                   className={`cm-panel p-5 sm:p-6 flex flex-col justify-between gap-4 ${
                     isClosed ? "opacity-75" : ""
                   }`}
@@ -513,7 +525,7 @@ export default function ProCategoryClient({
                               : "bg-[var(--wash)] text-[var(--accent)]"
                           }`}
                         >
-                          {isClosed ? "마감됨" : "구인중"}
+                          {expired ? "일정 종료" : isClosed ? "마감됨" : "구인중"}
                         </span>
                         <span className="text-[var(--accent)] font-bold">
                           {req.genreCharacter}
@@ -549,11 +561,11 @@ export default function ProCategoryClient({
                   </div>
 
                   <div className="pt-4 border-t border-[var(--line)] flex items-center justify-between gap-3 flex-wrap">
-                    {author && <UserInlineCard user={author} />}
+                    {author ? <UserInlineCard user={author} /> : <span>회원</span>}
 
                     {isMine ? (
                       <fieldset disabled={reqSaving} className="flex items-center gap-1.5 shrink-0">
-                        <button
+                        {!expired && <button
                           type="button"
                           onClick={() => saveRequest(() => updateClientRequest(req.id, {
                             status: isClosed ? "open" : "closed",
@@ -562,7 +574,7 @@ export default function ProCategoryClient({
                         >
                           <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent)]" />
                           {isClosed ? "재오픈" : "마감"}
-                        </button>
+                        </button>}
                         <button
                           type="button"
                           onClick={() => openEditRequestModal(req)}
@@ -594,14 +606,14 @@ export default function ProCategoryClient({
                           targetHandle={req.authorHandle}
                           targetLabel={req.title}
                         />
-                        {!isClosed && (
+                        {!isClosed && (!isLoggedIn || !!req.authorHandle) && (
                           <button
                             type="button"
                             onClick={() =>
                               openApplicationModal({
                                 contextType: "request",
                                 contextTitle: `[${meta.shortLabel} 구인 제안] ${req.title}`,
-                                contextLink: `/pro/${validCategory}`,
+                                contextLink: `${proBoardHref(validCategory, "all", true)}#request-${req.id}`,
                                 partnerHandle: req.authorHandle,
                                 schedule: req.targetDate,
                                 presetRoleOrOption: `${meta.shortLabel} 포트폴리오 제안 (${req.budgetText})`,
@@ -683,6 +695,7 @@ export default function ProCategoryClient({
                   <input
                     type="text"
                     required
+                    placeholder="예: 50,000원 내외"
                     value={reqBudget}
                     onChange={(e) => setReqBudget(e.target.value)}
                     className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
@@ -713,7 +726,7 @@ export default function ProCategoryClient({
                     희망 날짜
                   </label>
                   <input
-                    type="date" required min={event?.startDate} max={event?.endDate}
+                    type="date" required min={event && event.startDate > today ? event.startDate : today} max={event?.endDate}
                     value={reqDate}
                     onChange={(e) => setReqDate(e.target.value)}
                     className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"

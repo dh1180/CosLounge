@@ -1,5 +1,6 @@
 "use client";
 
+import { availabilityLabel, profilePrices } from "@/lib/event-listings";
 import { proCover } from "@/lib/mascots";
 import React, { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -39,35 +40,27 @@ export default function PartnerOnboardingPage() {
   } = useCosMeet();
 
   const [category, setCategory] = useState<ProCategory>("makeup");
-  const [shopName, setShopName] = useState(currentUser?.nickname ?? "");
-  const [handle, setHandle] = useState(currentUser?.handle ?? "");
-  const [xHandle, setXHandle] = useState(currentUser?.xHandle ?? "");
-  const [openChatUrl, setOpenChatUrl] = useState(
-    currentUser?.openChatUrl ?? ""
-  );
+  // Profile details may arrive after the first render. Keep any edits made meanwhile.
+  const [nameDraft, setShopName] = useState<string>();
+  const [handleDraft, setHandle] = useState<string>();
+  const [xDraft, setXHandle] = useState<string>();
+  const [chatDraft, setOpenChatUrl] = useState<string>();
+  const shopName = nameDraft ?? currentUser?.nickname ?? "";
+  const handle = handleDraft ?? currentUser?.handle ?? "";
+  const xHandle = xDraft ?? currentUser?.xHandle ?? "";
+  const openChatUrl = chatDraft ?? currentUser?.openChatUrl ?? "";
   const [coverImage, setCoverImage] = useState<string | undefined>(undefined);
   const [cropSrc, setCropSrc] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
-  const [region, setRegion] = useState("서울/수도권 · 일산 킨텍스");
-  const [leadTime, setLeadTime] = useState("시술 약 60분 소요");
-  const [basePriceLabel, setBasePriceLabel] = useState("45,000원~");
-  const [tagsInput, setTagsInput] = useState("킨텍스출장, 맞춤시공, 새벽예약");
+  const [region, setRegion] = useState("");
+  const [leadTime, setLeadTime] = useState("");
+  const [basePriceLabel, setBasePriceLabel] = useState("");
+  const [tagsInput, setTagsInput] = useState("");
   const [selectedEvents, setSelectedEvents] = useState<string[]>([]);
   const [priceItems, setPriceItems] = useState<
     { name: string; price: string; detail: string }[]
-  >([
-    {
-      name: "기본 코스프레 작업 옵션",
-      price: "45,000원",
-      detail: "기본 시공 및 상담 포함",
-    },
-    {
-      name: "프리미엄 / 특수 맞춤 옵션",
-      price: "60,000원",
-      detail: "특수 연출·디테일 보정 포함",
-    },
-  ]);
+  >([{ name: "", price: "", detail: "" }]);
 
   const toggleEvent = (evId: string) => {
     setSelectedEvents((prev) =>
@@ -83,11 +76,11 @@ export default function PartnerOnboardingPage() {
       setLoginModalOpen(true);
       return;
     }
-    const validPrices = priceItems.filter((p) => p.name.trim() && p.price.trim());
-    const chosenEventNames = events
-      .filter((ev) => selectedEvents.includes(ev.id))
-      .map((ev) => ev.shortName)
-      .join(" · ");
+    const validPrices = profilePrices(priceItems);
+    if (!validPrices || [shopName, title, summary, region, leadTime, basePriceLabel].some(value => !value.trim())) {
+      showToast("기본 정보와 각 옵션의 이름, 가격을 확인해 주세요.");
+      return;
+    }
 
     setSaving(true);
     const created = await createProProfile({
@@ -105,18 +98,13 @@ export default function PartnerOnboardingPage() {
       region: region.trim(),
       leadTime: leadTime.trim(),
       basePriceLabel: basePriceLabel.trim(),
-      priceItems:
-        validPrices.length > 0
-          ? validPrices
-          : [{ name: "기본 작업", price: basePriceLabel.trim() }],
+      priceItems: validPrices,
       styleTags: tagsInput
         .split(",")
         .map((t) => t.trim().replace(/^#/, ""))
         .filter(Boolean),
       availableEventIds: selectedEvents,
-      availableDatesLabel: chosenEventNames
-        ? `${chosenEventNames} 예약 슬롯 접수 중`
-        : "상시 예약 문의 가능",
+      availableDatesLabel: availabilityLabel(events, selectedEvents),
     });
 
     if (created) router.push(`/pro/${category}`);
@@ -329,6 +317,7 @@ export default function PartnerOnboardingPage() {
               <input
                 type="text"
                 required
+                placeholder="예: 서울/수도권 · 일산 킨텍스"
                 value={region}
                 onChange={(e) => setRegion(e.target.value)}
                 className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
@@ -341,6 +330,7 @@ export default function PartnerOnboardingPage() {
               <input
                 type="text"
                 required
+                placeholder="예: 시술 약 60분 소요"
                 value={leadTime}
                 onChange={(e) => setLeadTime(e.target.value)}
                 className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
@@ -353,6 +343,7 @@ export default function PartnerOnboardingPage() {
               <input
                 type="text"
                 required
+                placeholder="예: 45,000원~"
                 value={basePriceLabel}
                 onChange={(e) => setBasePriceLabel(e.target.value)}
                 className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
@@ -486,6 +477,7 @@ export default function PartnerOnboardingPage() {
               </label>
               <input
                 type="text"
+                placeholder="예: 킨텍스출장, 맞춤시공, 새벽예약"
                 value={tagsInput}
                 onChange={(e) => setTagsInput(e.target.value)}
                 className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"

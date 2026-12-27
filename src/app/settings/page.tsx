@@ -26,6 +26,8 @@ function SettingsInner() {
   const {
     backendMode,
     isLoggedIn,
+    isHydrating,
+    unavailable,
     currentUser,
     setLoginModalOpen,
     linkXIdentity,
@@ -138,7 +140,7 @@ function SettingsInner() {
               회원만 공개하면 검색엔진에 색인 제외를 요청해요. 외부 서비스의 기존 미리보기는 갱신될 때까지 남을 수 있어요.
             </p>
           </div>
-          {!isLoggedIn && (
+          {!isLoggedIn && !isHydrating && (
             <button
               type="button"
               onClick={() => setLoginModalOpen(true)}
@@ -149,10 +151,17 @@ function SettingsInner() {
           )}
         </div>
 
-        {isLoggedIn && currentUser && (
+        {isHydrating ? (
+          <p role="status" className="text-sm text-[var(--sub)]">공개 범위를 확인하고 있어요.</p>
+        ) : unavailable.includes("users") || unavailable.includes("snapshot") || (isLoggedIn && !currentUser) ? (
+          <button type="button" onClick={retrySnapshot} className="text-sm text-[var(--accent)]">
+            공개 범위를 불러오지 못했어요. 다시 시도
+          </button>
+        ) : isLoggedIn && currentUser && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
               type="button"
+              aria-pressed={currentUser.visibility === "public"}
               onClick={() => updateUserVisibility(currentUser.handle, "public")}
               className={`p-4 rounded-xl border text-left transition-colors ${
                 currentUser.visibility === "public"
@@ -165,12 +174,13 @@ function SettingsInner() {
                 전체 공개
               </div>
               <p className="text-xs text-[var(--sub)] mt-1">
-                X·카카오톡 공유 시 미리보기 카드 생성 및 검색 노출 허용
+                비회원도 코스친소와 프로필을 볼 수 있어요. 검색과 링크 미리보기도 허용해요.
               </p>
             </button>
 
             <button
               type="button"
+              aria-pressed={currentUser.visibility === "members_only"}
               onClick={() =>
                 updateUserVisibility(currentUser.handle, "members_only")
               }
@@ -185,7 +195,7 @@ function SettingsInner() {
                 로그인 회원만 공개
               </div>
               <p className="text-xs text-[var(--sub)] mt-1">
-                비회원 열람 잠금 및 검색엔진 noindex 자동 차단
+                로그인한 회원에게만 코스친소와 프로필이 보여요.
               </p>
             </button>
           </div>

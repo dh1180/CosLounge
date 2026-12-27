@@ -9,7 +9,9 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
-  const nextPath = sanitizeRedirectPath(searchParams.get("next") ?? "/onboarding");
+  const nextPath = type === "recovery"
+    ? "/auth/reset-password"
+    : sanitizeRedirectPath(searchParams.get("next") ?? "/onboarding");
 
   const supabase = await createServerSupabaseClient();
   if (!supabase) {

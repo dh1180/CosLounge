@@ -5,7 +5,7 @@ import { Modal } from "@/components/Modal";
 import React, { useState } from "react";
 import { Plus, Save, Trash2, X } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
-import { koreaDate } from "@/lib/events-data";
+import { isListingDate, koreaDate } from "@/lib/events-data";
 import {
   SlotRoleType,
   SlotStatus,
@@ -26,7 +26,7 @@ export function EditTeamPostModal({
   const [title, setTitle] = useState(post.title);
   const [genre, setGenre] = useState(post.genre);
   const today = koreaDate();
-  const [eventId, setEventId] = useState(post.eventId ?? "none");
+  const [eventId, setEventId] = useState(post.purpose === "event" ? post.eventId ?? "none" : "none");
   const selectedEvent = events.find(ev => ev.id === eventId);
   const [purpose, setPurpose] = useState<"event" | "studio" | "outdoor">(
     post.purpose
@@ -46,6 +46,14 @@ export function EditTeamPostModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
+    if (purpose === "event" && eventId === "none") {
+      showToast("행사를 선택하거나 개별 촬영으로 변경해 주세요.");
+      return;
+    }
+    if (!isListingDate(targetDate, selectedEvent)) {
+      showToast("모집 날짜를 다시 확인해 주세요.");
+      return;
+    }
     const validSlots = slots.filter((s) => s.characterName.trim());
     if (validSlots.length !== slots.length) {
       showToast("이름이 비어 있는 배역을 채우거나 삭제해 주세요.");
@@ -135,7 +143,7 @@ export function EditTeamPostModal({
                 연동 행사
               </label>
               <select
-                value={eventId}
+                required value={purpose === "event" && eventId === "none" ? "" : eventId}
                 onChange={(e) => {
                   const id = e.target.value;
                   setEventId(id);
@@ -144,10 +152,13 @@ export function EditTeamPostModal({
                     setPurpose("event");
                     setTargetDate(found.startDate < today ? today : found.startDate);
                     setRegion(found.venue);
+                  } else if (purpose === "event") {
+                    setPurpose("studio");
                   }
                 }}
                 className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2 text-sm"
               >
+                <option value="" disabled>행사를 직접 선택하세요</option>
                 <option value="none">개별 스튜디오·야외 촬영</option>
                 {eventId !== "none" && !selectedEvent && (
                   <option value={eventId}>기존 연동 행사 유지</option>
@@ -181,9 +192,11 @@ export function EditTeamPostModal({
               </label>
               <select
                 value={purpose}
-                onChange={(e) =>
-                  setPurpose(e.target.value as "event" | "studio" | "outdoor")
-                }
+                onChange={(e) => {
+                  const next = e.target.value as TeamPost["purpose"];
+                  setPurpose(next);
+                  if (next !== "event") setEventId("none");
+                }}
                 className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 py-2 text-sm"
               >
                 <option value="event">행사 팀코</option>

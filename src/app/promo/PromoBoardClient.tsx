@@ -14,11 +14,12 @@ import {
   Search,
 } from "lucide-react";
 import { useCosMeet } from "@/context/CosMeetContext";
+import { matchesPromo } from "@/lib/promo";
 import { buildXProfileUrl } from "@/lib/security";
 import { ActivityRole, ROLE_LABEL_MAP, ROLE_OPTIONS } from "@/lib/types";
 import {
   MannerTempPill,
-  MembersOnlyLockCard,
+  ProfileImage,
   UserAvatar,
   XVerifiedBadge,
 } from "@/components/UserBadges";
@@ -29,6 +30,7 @@ export default function AccountPromoPage() {
   const {
     users,
     isLoggedIn,
+    unavailable,
     isBlocked,
     setLoginModalOpen,
     currentUser,
@@ -45,9 +47,9 @@ export default function AccountPromoPage() {
   const [genreQuery, setGenreQuery] = useState<string>("");
 
   const filtering = !!genreQuery.trim() || [roleFilter, ageFilter, styleFilter].some(value => value !== "all");
+  const loadFailed = unavailable.includes("users") || unavailable.includes("snapshot");
   const filteredUsers = users.filter((u) => {
     if (isBlocked(u.handle)) return false;
-    if (filtering && !isLoggedIn && u.visibility === "members_only") return false;
     if (
       roleFilter !== "all" &&
       !u.roles.includes(roleFilter as ActivityRole)
@@ -58,16 +60,7 @@ export default function AccountPromoPage() {
     if (styleFilter !== "all" && (u.roles.includes("spectator") || u.tendency.playStyle !== styleFilter)) {
       return false;
     }
-    if (genreQuery.trim()) {
-      const q = genreQuery.toLowerCase();
-      const matchGenre = u.mainGenres.some((g) => g.toLowerCase().includes(q));
-      const matchName =
-        u.nickname.toLowerCase().includes(q) ||
-        u.handle.toLowerCase().includes(q) ||
-        u.tendency.headline.toLowerCase().includes(q);
-      if (!matchGenre && !matchName) return false;
-    }
-    return true;
+    return matchesPromo(u, genreQuery, isLoggedIn);
   });
 
   const handleCopyMyUrl = async () => {
@@ -144,7 +137,8 @@ export default function AccountPromoPage() {
               type="text"
               value={genreQuery}
               onChange={(e) => setGenreQuery(e.target.value)}
-              placeholder="주력 장르 또는 닉네임 검색"
+              aria-label="코스친소 검색"
+              placeholder="장르, 닉네임, @아이디 검색"
               className="w-full pl-10 pr-4 py-2 rounded-lg bg-[var(--quiet)] border border-transparent focus:border-[var(--ink)] focus:bg-[var(--surface)] text-sm focus:outline-none transition-colors"
             />
           </div>
@@ -185,35 +179,37 @@ export default function AccountPromoPage() {
         </div>
       </div>
 
-      {!filteredUsers.length && filtering && (
-        <div className="empty-results">
-          <p>조건에 맞는 친구를 찾지 못했어요.</p>
-          <button type="button" onClick={() => {
+      {!isLoggedIn ? (
+        <p className="text-sm text-[var(--sub)]">
+          전체 공개 프로필만 보여요.{" "}
+          <button type="button" className="font-semibold text-[var(--accent)]" onClick={() => setLoginModalOpen(true)}>
+            로그인하고 회원 공개 프로필 보기
+          </button>
+        </p>
+      ) : currentUser?.visibility === "members_only" && (
+        <p className="text-sm text-[var(--sub)]">
+          내 프로필은 로그인한 회원에게만 보여요.{" "}
+          <Link href="/settings" className="font-semibold text-[var(--accent)]">공개 범위 설정</Link>
+        </p>
+      )}
+      {!filteredUsers.length && !loadFailed && (
+        <div className="empty-results" role="status">
+          <p>{filtering ? "조건에 맞는 친구를 찾지 못했어요." : "아직 볼 수 있는 코스친소 프로필이 없어요."}</p>
+          {filtering && <button type="button" onClick={() => {
             setGenreQuery(""); setRoleFilter("all"); setAgeFilter("all"); setStyleFilter("all");
-          }}>조건 초기화</button>
+          }}>조건 초기화</button>}
         </div>
       )}
 
       {/* Cards Grid (Flat hierarchy, zero card-ception) */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
         {filteredUsers.map((user) => {
-          const isLocked = user.visibility === "members_only" && !isLoggedIn;
-
-          if (isLocked) {
-            return (
-              <MembersOnlyLockCard
-                key={user.id}
-                label={`@${user.handle}님의 회원 전용 코스친소 카드입니다`}
-              />
-            );
-          }
-
           const featuredPhoto = user.showcasePhotos.find((p) => p.imageUrl);
 
           return (
             <article
               key={user.id}
-              className="cm-panel overflow-hidden flex flex-col justify-between hover:border-[var(--line-strong)] transition-colors"
+              className="cm-panel min-w-0 [overflow-wrap:anywhere] overflow-hidden flex flex-col justify-between hover:border-[var(--line-strong)] transition-colors"
             >
               <div>
                 {/* Representative Cosplay / Work Photo (1 per profile card) */}
@@ -230,8 +226,9 @@ export default function AccountPromoPage() {
                     }
                     className="relative aspect-[4/4] w-full bg-[var(--quiet)] overflow-hidden group block text-left"
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
+                    <ProfileImage
+                      loading="lazy"
+                      fallback={<span className="grid h-full place-items-center text-sm text-[var(--sub)]">사진을 불러올 수 없어요</span>}
                       src={featuredPhoto.imageUrl}
                       alt={`${user.nickname} 대표 코스프레 사진`}
                       className="w-full h-full object-cover object-[50%_20%] group-hover:scale-[1.03] transition-transform duration-300"
@@ -294,7 +291,7 @@ export default function AccountPromoPage() {
                   </div>
 
                   <p className="mt-4 font-semibold text-[15px] text-[var(--ink)] leading-snug">
-                    {user.tendency.headline}
+                    {user.tendency.headline || user.bio}
                   </p>
 
                   {/* Clean Key-Value Tendency Rows */}

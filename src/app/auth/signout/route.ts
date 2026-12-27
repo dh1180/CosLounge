@@ -8,7 +8,10 @@ export async function POST(request: NextRequest) {
   if (supabase) {
     const { data } = await supabase.auth.getClaims();
     if (data?.claims?.sub) {
-      await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        return NextResponse.json({ error: "로그아웃하지 못했어요. 다시 시도해 주세요." }, { status: 503 });
+      }
     }
   }
 

@@ -53,6 +53,8 @@ export default function ResetPasswordPage() {
         router.push("/");
         router.refresh();
       }, 1200);
+    } catch {
+      setErrorMsg("인증 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.");
     } finally {
       setSubmitting(false);
     }

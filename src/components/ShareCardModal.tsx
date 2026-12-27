@@ -17,6 +17,10 @@ export function ShareCardModal({
 }) {
   const { showToast } = useCosMeet();
   const openCount = post.slots.filter((s) => s.status === "open").length;
+  const organizer = post.authorHandle ? `모집장 @${post.authorHandle} · ` : "";
+  const schedule = event ? `${event.shortName} · ${post.targetDate}` : post.targetDate;
+  const membersOnly = post.visibility === "members_only";
+  const [manualCopy, setManualCopy] = React.useState("");
 
   const handleCopyTweetText = async () => {
     const openChars = post.slots
@@ -24,23 +28,24 @@ export function ShareCardModal({
       .map((s) => s.characterName)
       .join(", ");
     const shareUrl = `${window.location.origin}/team/${post.id}`;
-    const text = `[코스라운지 팀코 모집] ${post.genre} — ${post.title}\n일정: ${
-      event ? event.shortName : post.targetDate
-    } · ${post.region}\n남은 공석(${openCount}자리): ${
-      openChars || "전원 모집 완료"
+    const text = membersOnly ? shareUrl : `[코스라운지 팀코 모집] ${post.genre} — ${post.title}\n일정: ${schedule} · ${post.region}\n남은 공석(${openCount}자리): ${
+      openChars || "현재 공석 없음"
     }\n지원 및 슬롯 현황 보기 👉 ${shareUrl}\n#코스프레_팀구 #팀코_구인 #코스라운지`;
     try {
       await navigator.clipboard.writeText(text);
-      showToast("X(트위터) 공유용 모집 문구와 링크가 클립보드에 복사되었습니다.");
+      setManualCopy("");
+      showToast(membersOnly ? "회원 전용 링크를 복사했어요." : "X(트위터) 공유용 모집 문구와 링크가 클립보드에 복사되었습니다.");
     } catch {
-      showToast("공유 문구가 준비되었습니다: " + shareUrl);
+      setManualCopy(text);
+      showToast("복사 권한이 없어요. 아래 문구를 직접 복사해 주세요.");
     }
   };
 
   const handleDownloadPng = () => {
     const canvas = document.createElement("canvas");
     canvas.width = 1200;
-    canvas.height = 675;
+    const visibleSlots = post.slots.slice(0, 40);
+    canvas.height = 675 + Math.max(0, Math.ceil(visibleSlots.length / 2) - 4) * 82;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
@@ -50,11 +55,11 @@ export function ShareCardModal({
     bgGrad.addColorStop(0.6, "#2c1724");
     bgGrad.addColorStop(1, "#4a1530");
     ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, 1200, 675);
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     ctx.fillStyle = "#ffffff";
     ctx.beginPath();
-    ctx.roundRect(48, 44, 1104, 587, 24);
+    ctx.roundRect(48, 44, 1104, canvas.height - 88, 24);
     ctx.fill();
 
     ctx.fillStyle = "#c81960";
@@ -69,28 +74,27 @@ export function ShareCardModal({
     ctx.fillStyle = "#c81960";
     ctx.font = "bold 21px sans-serif";
     ctx.fillText(
-      `${post.genre}  ·  ${event ? event.shortName : post.targetDate}  ·  ${post.region}`,
+      `${post.genre}  ·  ${schedule}  ·  ${post.region}`,
       286,
-      108
+      108, 820
     );
 
     ctx.fillStyle = "#141418";
     ctx.font = "bold 31px sans-serif";
     const trimmedTitle =
-      post.title.length > 38 ? post.title.slice(0, 38) + "..." : post.title;
-    ctx.fillText(trimmedTitle, 88, 168);
+      Array.from(post.title).length > 38 ? Array.from(post.title).slice(0, 38).join("") + "…" : post.title;
+    ctx.fillText(trimmedTitle, 88, 168, 1024);
 
     ctx.fillStyle = "#555562";
     ctx.font = "19px sans-serif";
     ctx.fillText(
-      `모집장 @${post.authorHandle}   ·   ${
+      `${organizer}${
         post.ageLimit === "adult_only" ? "성인 한정" : "연령 무관"
       }   ·   남은 공석 ${openCount}자리`,
       88,
       208
     );
 
-    const visibleSlots = post.slots.slice(0, 8);
     visibleSlots.forEach((slot, idx) => {
       const col = idx % 2;
       const row = Math.floor(idx / 2);
@@ -117,14 +121,14 @@ export function ShareCardModal({
 
       ctx.fillStyle = slot.status === "filled" ? "#868694" : "#141418";
       ctx.font = "bold 21px sans-serif";
-      ctx.fillText(slot.characterName, x + 22, y + 41);
+      ctx.fillText(slot.characterName, x + 22, y + 41, 275);
 
       const statusText =
         slot.status === "open"
           ? "공석 · 모집중"
           : slot.status === "pending"
           ? "조율중"
-          : `확정 (@${slot.matchedHandle || "완료"})`;
+          : "확정";
       ctx.fillStyle =
         slot.status === "open"
           ? "#c81960"
@@ -138,9 +142,9 @@ export function ShareCardModal({
     ctx.fillStyle = "#868694";
     ctx.font = "17px sans-serif";
     ctx.fillText(
-      `실시간 슬롯 확인 및 1:1 지원  ·  coslounge.com/team/${post.id}`,
+      `${post.slots.length > visibleSlots.length ? "일부 표시 · " : ""}실시간 슬롯 확인 및 1:1 지원  ·  coslounge.com/team/${post.id}`,
       88,
-      600
+      canvas.height - 75, 1024
     );
 
     const dataUrl = canvas.toDataURL("image/png");
@@ -158,7 +162,7 @@ export function ShareCardModal({
           <div className="flex items-center gap-2">
             <Share2 className="w-4 h-4 text-[var(--accent)]" />
             <h3 className="font-bold text-base text-[var(--ink)]">
-              X (트위터) 공유용 팀코 모집표
+              {membersOnly ? "회원 전용 팀코 모집표" : "X (트위터) 공유용 팀코 모집표"}
             </h3>
           </div>
           <button
@@ -171,7 +175,8 @@ export function ShareCardModal({
         </div>
 
         <p className="text-xs text-[var(--sub)] mt-1">
-          현재 슬롯 현황이 그대로 반영된 이미지입니다. PNG로 저장해 X에 올리고 지원 링크를 붙여넣어 보세요.
+          {membersOnly ? "회원 전용 글은 링크만 공유할 수 있어요. 내용은 로그인 후 확인할 수 있어요."
+            : "모집표를 PNG로 저장해 X에 올리고 지원 링크를 붙여넣어 보세요."}
         </p>
 
         {/* Brand-Unified Card Preview */}
@@ -187,7 +192,7 @@ export function ShareCardModal({
                 </span>
               </div>
               <span className="tnum text-xs font-semibold text-[var(--sub)]">
-                {event ? event.shortName : post.targetDate} · {post.region}
+                {schedule} · {post.region}
               </span>
             </div>
 
@@ -195,7 +200,7 @@ export function ShareCardModal({
               {post.title}
             </h4>
             <p className="tnum text-xs text-[var(--sub)] mt-0.5">
-              모집장 @{post.authorHandle} ·{" "}
+              {organizer}
               {post.ageLimit === "adult_only" ? "성인 한정" : "연령 무관"} · 남은 공석{" "}
               <strong className="text-[var(--accent)]">{openCount}자리</strong>
             </p>
@@ -224,7 +229,7 @@ export function ShareCardModal({
                       ? "공석"
                       : slot.status === "pending"
                       ? "조율중"
-                      : `확정 (@${slot.matchedHandle || "완료"})`}
+                      : "확정"}
                   </span>
                 </div>
               ))}
@@ -237,6 +242,9 @@ export function ShareCardModal({
           </div>
         </div>
 
+        {manualCopy && <textarea readOnly rows={5} aria-label="직접 복사할 모집 문구"
+          value={manualCopy} onFocus={e => e.currentTarget.select()}
+          className="mt-4 w-full p-3 rounded-lg border border-[var(--line)] text-sm" />}
         <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
           <button
             type="button"
@@ -244,16 +252,16 @@ export function ShareCardModal({
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[var(--line-strong)] hover:bg-[var(--quiet)] text-xs font-bold text-[var(--ink)]"
           >
             <Copy className="w-3.5 h-3.5" />
-            X 트윗 문구 복사
+            {membersOnly ? "회원 전용 링크 복사" : "X 트윗 문구 복사"}
           </button>
-          <button
+          {!membersOnly && <button
             type="button"
             onClick={handleDownloadPng}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold"
           >
             <Download className="w-3.5 h-3.5" />
             모집표 PNG 저장
-          </button>
+          </button>}
         </div>
       </div>
     </Modal>

@@ -113,6 +113,7 @@ export interface PriceItem {
 }
 
 export interface ProProfile {
+  ownerId?: string;
   shopName?: string;
   paused?: boolean;
   createdBy?: string;

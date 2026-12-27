@@ -40,6 +40,7 @@ export default function TeamDetailPage({
   const {
     isHydrating,
     isLoggedIn,
+    isBlocked,
     currentUser,
     teamPosts,
     endedTeamPosts,
@@ -69,7 +70,7 @@ export default function TeamDetailPage({
     );
   }
 
-  if (!post) {
+  if (!post || isBlocked(post.authorHandle)) {
     return (
       <div className="cm-panel p-12 text-center">
         <p className="font-bold text-base">해당 팀코 모집글을 찾을 수 없습니다.</p>
@@ -336,6 +337,8 @@ export default function TeamDetailPage({
                           <span className="text-sm font-semibold text-[var(--accent)]">
                             {slot.status === "pending" ? "조율 중" : "공석"}
                           </span>
+                        ) : isLoggedIn && !post.authorHandle ? (
+                          <span className="text-xs text-[var(--muted)]">작성자 확인 불가</span>
                         ) : isLoggedIn && !eligible ? (
                           needsProfile ? (
                             <Link href={`/onboarding?next=/team/${post.id}`} className="text-xs font-semibold text-[var(--accent)] underline">

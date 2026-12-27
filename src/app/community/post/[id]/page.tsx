@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, MessageCircle } from "lucide-react";
+import { MentionText } from "@/components/MentionText";
 import { communityDisplay } from "@/lib/community-tags";
 import { getSupabaseUrl } from "@/lib/env";
 import { communityPage } from "@/lib/share-metadata";
@@ -48,9 +49,9 @@ export default async function CommunityPostPage(props: Props) {
             {board !== heading && <span className="font-semibold text-[var(--accent)]">{board}</span>}
             <time dateTime={post.createdAt}>{date}</time>
           </div>
-          <h1 className="page-heading font-bold">{heading}</h1>
+          <h1 className="page-heading font-bold"><MentionText text={heading} /></h1>
         </header>
-        {body && <p className="whitespace-pre-wrap leading-relaxed">{body}</p>}
+        {body && <p className="whitespace-pre-wrap leading-relaxed"><MentionText text={body} /></p>}
         {images.map((src, index) => (
           <Image key={index} src={src} width={1000} height={1000}
             alt={`게시글 첨부 사진 ${index + 1}`} className="h-auto w-full rounded-xl" />

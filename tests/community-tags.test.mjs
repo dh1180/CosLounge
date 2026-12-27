@@ -1,10 +1,28 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  communityDisplay, communityDraft, parseCommunityText, trendingCommunityTags,
+  communityDisplay, communityDraft, communityPreview, parseCommunityText, trendingCommunityTags,
 } from "../src/lib/community-tags.ts";
 
 const display = (text) => communityDisplay(communityDraft(text));
+
+test("the loading preview does not repeat an auto-title or its hashtags", () => {
+  const post = communityPreview(communityDraft("일산 #서코\n같이 가요 #서코"), "자유");
+  assert.equal(post.heading, "일산");
+  assert.equal(post.body, "같이 가요");
+  assert.deepEqual(post.tags, ["서코"]);
+  const tagsOnly = communityPreview(communityDraft("#서코"), "자유");
+  assert.equal(tagsOnly.heading, "자유");
+  assert.equal(tagsOnly.body, "");
+});
+
+test("mixed-script tags stay whole, and emoji at the title boundary remain valid", () => {
+  const text = "a".repeat(59) + "🩵!";
+  assert.equal(communityDraft(text).title, text.slice(0, -1));
+  assert.deepEqual(parseCommunityText("참가 #初音ミク, #cos写真 #서코2027"), {
+    body: "참가", tags: ["初音ミク", "cos写真", "서코2027"],
+  });
+});
 
 test("tags appear below the body once, with the original draft preserved", () => {
   const text = "일산 #서코 같이 가요 @coser\n\n#서코, #GSTAR2026 #팀코_모집";

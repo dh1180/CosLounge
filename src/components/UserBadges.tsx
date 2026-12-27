@@ -14,6 +14,38 @@ const AVATAR_TONES = [
   "bg-[#f5ecf1] text-[#7a1e47] dark:bg-[#2a1a23] dark:text-[#f5a8c8]",
 ];
 
+type ProfileImageProps = {
+  src?: string;
+  alt: string;
+  className?: string;
+  loading?: "lazy" | "eager";
+  decoding?: "async" | "sync" | "auto";
+  fallback: React.ReactNode;
+};
+
+// Remount the error state when a new photo replaces an unavailable one.
+export function ProfileImage(props: ProfileImageProps) {
+  return props.src ? <LoadableImage key={props.src} {...props} /> : props.fallback;
+}
+
+function LoadableImage({ fallback, alt, ...props }: ProfileImageProps) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return fallback;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      {...props}
+      alt={alt}
+      referrerPolicy="no-referrer"
+      ref={(node) => {
+        // A cached failure may precede hydration.
+        if (node?.complete && !node.naturalWidth) setFailed(true);
+      }}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 export function UserAvatar({
   nickname,
   avatarUrl,
@@ -34,26 +66,16 @@ export function UserAvatar({
 
   const resolvedAvatar = upgradeAvatarUrl(avatarUrl);
 
-  if (resolvedAvatar) {
-    return (
-      <span
-        className={`${dims} rounded-full overflow-hidden inline-flex items-center justify-center shrink-0 ring-1 ring-black/10 dark:ring-white/15 bg-[var(--quiet)]`}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={resolvedAvatar}
-          alt={nickname}
-          className="w-full h-full object-cover"
-        />
-      </span>
-    );
-  }
-
   return (
     <span
-      className={`${dims} ${tone} rounded-full inline-flex items-center justify-center font-bold shrink-0 ring-1 ring-black/5 dark:ring-white/10`}
+      className={`${dims} ${tone} rounded-full overflow-hidden inline-flex items-center justify-center font-bold shrink-0 ring-1 ring-black/5 dark:ring-white/10`}
     >
-      {nickname.slice(0, 1)}
+      <ProfileImage
+        src={resolvedAvatar}
+        alt={nickname}
+        className="w-full h-full object-cover"
+        fallback={<span aria-label={nickname}>{Array.from(nickname.trim())[0] ?? "?"}</span>}
+      />
     </span>
   );
 }
@@ -169,8 +191,10 @@ export function UserInlineCard({
 
 export function MembersOnlyLockCard({
   label = "로그인한 회원에게만 공개된 콘텐츠입니다",
+  description = "작성자가 비회원 열람을 제한한 콘텐츠입니다.",
 }: {
   label?: string;
+  description?: string;
 }) {
   const { setLoginModalOpen } = useCosMeet();
   return (
@@ -182,7 +206,7 @@ export function MembersOnlyLockCard({
         <div>
           <p className="font-semibold text-sm text-[var(--ink)]">{label}</p>
           <p className="text-[13px] text-[var(--sub)] mt-0.5">
-            작성자가 비회원 열람을 제한한 콘텐츠입니다.
+            {description}
           </p>
         </div>
       </div>
