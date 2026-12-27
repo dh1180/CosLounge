@@ -1,0 +1,10 @@
+.git
+.gitignore
+.next
+node_modules
+.env
+.env.*
+supabase
+tests
+*.md
+npm-debug.log*

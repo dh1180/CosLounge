@@ -16,6 +16,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  ...(process.env.NEXT_STANDALONE === "true" ? { output: "standalone" as const } : {}),
   poweredByHeader: false,
   cacheMaxMemorySize: 20 * 1024 * 1024,
   // Extend Next.js default HTML-limited bot list with Korean search & link-preview crawlers.
