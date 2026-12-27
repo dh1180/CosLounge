@@ -9,6 +9,12 @@ type XAccount = {
 };
 
 export const xAccounts: readonly XAccount[] = [
+  { handle: "seob228", name: "서비", work: { photo: "코스프레 행사 사진사존 촬영" } },
+  { handle: "coranto0__", name: "코란토", work: { photo: "코스프레 행사 사진사존 촬영" } },
+  { handle: "shutterst1", name: "셔터누름돌", work: { photo: "주말 스튜디오 촬영" } },
+  { handle: "hohohohowig", name: "호엥웅", work: { wig: "코스프레 가발 세팅" } },
+  { handle: "Lr7izz6", name: "나기짱 가발공장", work: { wig: "코스프레 가발 세팅" } },
+  { handle: "KMADE_Kiel", name: "케이메이드", work: { craft: "코스프레 의상 맞춤 제작" } },
   { handle: "Namgung_photo", name: "남궁씨", work: { photo: "행사·야외·스튜디오 촬영" } },
   { handle: "seaWhale_0080ff", name: "바다고래", work: { photo: "코스프레 행사 촬영" } },
   { handle: "aywhrsla", name: "와인", work: { photo: "서울·경기 코스프레 촬영" } },
@@ -89,7 +95,7 @@ export const xAccounts: readonly XAccount[] = [
   { handle: "kanchoshop", name: "칸초샵", work: { makeup: "메이크업", wig: "가발 세팅", craft: "의상·소품 제작" } },
   { handle: "conori_shop", name: "코노리", work: { wig: "가발 세팅·구매 대행" } },
   { handle: "wigtemppu", name: "튀김집", notice: "2027년 1월까지 주문 마감", work: { wig: "가발 세팅" } },
-  { handle: "Dress_Tmc", name: "티밍클", work: { craft: "무대의상·맞춤 제작" } },
+  { handle: "Dress_Tmc", name: "티밍클", notice: "2026년 일반 주문 마감 · 상업·긴급 주문 가능", work: { craft: "무대의상·맞춤 제작" } },
   { handle: "pandaneko_cos", name: "판다네코", work: { craft: "의상 수선·장신구 소품" } },
   { handle: "fomfomShop", name: "폼폼샵", work: { craft: "무기·갑주·장신구 소품" } },
   { handle: "fluorine_9_cos", name: "플루오린", work: { wig: "가발 세팅" } },
