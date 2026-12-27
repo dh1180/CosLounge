@@ -149,13 +149,13 @@ try {
   console.log("Visibility changes checked from a separate signed-out browser context");
 
   await go("/community");
-  await page.getByRole("button", { name: "글쓰기", exact: true }).click();
+  // The desktop editor stays open. Only the mobile layout has a compose toggle.
   await page.getByLabel("새 게시글").fill("코스 이야기 #테스트태그 #테스트태그");
   await page.locator("#feed-composer button[type=submit]").click();
   await page.getByText("타임라인에 새 글이 게시되었습니다.").waitFor();
   assert.deepEqual(state.post.tags, ["테스트태그"]);
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "글쓰기", exact: true }).waitFor();
+  await page.getByLabel("새 게시글").waitFor();
   const post = page.locator("article").filter({ hasText: "코스 이야기" });
   assert.equal((await post.innerText()).split("#테스트태그").length - 1, 1);
   console.log("Community publish, reload and hashtag deduplication passed");
@@ -176,6 +176,14 @@ try {
 
   await page.setViewportSize({ width: 375, height: 812 });
   await login();
+  await go("/community");
+  await page.getByRole("button", { name: "글쓰기", exact: true }).click();
+  await page.getByLabel("새 게시글").fill("모바일 임시 작성");
+  await page.getByRole("button", { name: "접기", exact: true }).click();
+  await page.getByRole("button", { name: "이어쓰기", exact: true }).click();
+  assert.equal(await page.getByLabel("새 게시글").inputValue(), "모바일 임시 작성");
+  await go("/promo");
+  await count(3);
   await page.getByRole("button", { name: "내 메뉴", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "로그아웃", exact: true }).click();
   await count(2);
