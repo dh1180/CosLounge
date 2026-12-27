@@ -27,7 +27,7 @@ const profiles = ["alpha", "beta", "member", "pending"].map((handle, index) => (
 }));
 
 export function makeFixture() {
-  const state = { mode: "ok" };
+  const state = { mode: "ok", saved: null, post: null };
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, api);
     const path = url.pathname;
@@ -36,7 +36,7 @@ export function makeFixture() {
     const send = (body, status = 200) => {
       res.writeHead(status, {
         "Access-Control-Allow-Origin": site,
-        "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+        "Access-Control-Allow-Methods": "GET,POST,PATCH,OPTIONS",
         "Access-Control-Allow-Headers": req.headers["access-control-request-headers"] || "*",
         "Content-Type": "application/json", "Cache-Control": "no-store",
       });
@@ -51,6 +51,28 @@ export function makeFixture() {
     if (path === "/auth/v1/user") return signed ? send(member) : send({ message: "No session" }, 401);
     if (path === "/auth/v1/logout") {
       return state.mode === "logout-failure" ? send({ message: "Try again" }, 400) : send(null, 204);
+    }
+    if (req.method === "POST" || req.method === "PATCH") {
+      if (!signed) return send({ message: "No session" }, 401);
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      const data = JSON.parse(body);
+      const me = profiles.find(row => row.id === member.id);
+      if (path === "/rest/v1/rpc/save_profile" && data.p_profile?.id === member.id) {
+        if (state.mode === "write-failure") return send({ message: "Write failed" }, 400);
+        state.saved = data;
+        Object.assign(me, data.p_profile, { user_tendencies: [data.p_tendency] });
+        return send(me.id);
+      }
+      if (path === "/rest/v1/users" && query.id === "eq." + me.id && data.visibility) {
+        me.visibility = data.visibility;
+        return send({ id: me.id });
+      }
+      if (path === "/rest/v1/community_posts" && data.author_id === member.id) {
+        state.post = { ...data, created_at: new Date().toISOString() };
+        return send({ id: data.id, image_urls: [] });
+      }
+      return send({ message: "Unexpected write" }, 400);
     }
     if (path === "/rest/v1/users") {
       const fields = query.select || "";
@@ -68,7 +90,7 @@ export function makeFixture() {
         .filter(([key]) => fields.includes(key) || fields === "*")));
       return send(req.headers.accept?.includes("object") ? result[0] : result);
     }
-    if (path === "/rest/v1/community_posts") return send([{
+    if (path === "/rest/v1/community_posts") return send([...(state.post && signed ? [state.post] : []), {
       id: postId, author_id: id(1), visibility: "public", board: "free", title: "테스트 글",
       content: "안녕하세요", tags: ["테스트"], comment_count: 1, created_at: new Date().toISOString(),
     }]);

@@ -73,7 +73,8 @@ export function EditProfileModal({
   const [playStyle, setPlayStyle] = useState<UserTendency["playStyle"]>(
     user.tendency.playStyle || "즐코·퀄코 밸런스"
   );
-  const [headline, setHeadline] = useState(user.tendency.headline || "");
+  // Older cards stored a copy of the bio as their default headline. Keep it in sync on edits.
+  const [headline, setHeadline] = useState(user.tendency.headline === user.bio ? "" : user.tendency.headline || "");
   const [socialTagsText, setSocialTagsText] = useState(
     user.tendency.socialTags.join(", ")
   );
@@ -243,6 +244,7 @@ export function EditProfileModal({
                 type="text"
                 required
                 maxLength={30}
+                aria-label="활동 닉네임"
                 value={nickname}
                 onChange={(e) => setNickname(e.target.value)}
                 className="w-full px-3.5 py-2 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-sm"
@@ -261,6 +263,7 @@ export function EditProfileModal({
                   <input
                     type="text"
                     required
+                    aria-label="고유 아이디"
                     value={handle}
                     onChange={(e) => {
                       handleRequest.current++;
@@ -333,6 +336,7 @@ export function EditProfileModal({
                 주 활동 지역
               </label>
               <select
+                aria-label="활동 지역"
                 value={region}
                 onChange={(e) => setRegion(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-sm"
@@ -349,6 +353,7 @@ export function EditProfileModal({
                 연령대 표기
               </label>
               <select
+                aria-label="연령대"
                 value={ageGroup}
                 onChange={(e) =>
                   setAgeGroup(e.target.value as "adult" | "minor")
@@ -386,6 +391,7 @@ export function EditProfileModal({
             </label>
             <input
               type="text"
+              aria-label="주력 장르"
               value={genresText}
               onChange={(e) => setGenresText(e.target.value)}
               placeholder="예: 원신, 붕괴: 스타레일, 명조"
@@ -400,6 +406,7 @@ export function EditProfileModal({
             <textarea
               rows={2}
               maxLength={200}
+              aria-label="자기소개"
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               placeholder="활동 스타일, 선호 촬영, 한 줄 소개를 입력해 주세요."
@@ -433,6 +440,7 @@ export function EditProfileModal({
                 <input
                   type="text"
                   disabled={user.xVerified}
+                  aria-label="X 아이디"
                   value={xHandle}
                   onChange={(e) => setXHandle(e.target.value)}
                   placeholder="@my_x_handle 또는 링크"
@@ -445,6 +453,7 @@ export function EditProfileModal({
                 </label>
                 <input
                   type="text"
+                  aria-label="인스타그램 아이디"
                   value={instaHandle}
                   onChange={(e) => setInstaHandle(e.target.value)}
                   placeholder="@my_insta 또는 링크"
@@ -459,6 +468,7 @@ export function EditProfileModal({
               </label>
               <input
                 type="url"
+                aria-label="오픈채팅 링크"
                 value={openChatUrl}
                 onChange={(e) => setOpenChatUrl(e.target.value)}
                 placeholder="https://open.kakao.com/o/..."
@@ -500,6 +510,7 @@ export function EditProfileModal({
                 </label>
                 <input
                   type="text"
+                  aria-label="교류 태그"
                   value={socialTagsText}
                   onChange={(e) => setSocialTagsText(e.target.value)}
                   placeholder="행사 팀코 환영, 스튜디오 촬영, 맞팔 환영"
@@ -518,7 +529,7 @@ export function EditProfileModal({
                 value={headline}
                 onChange={(e) => setHeadline(e.target.value)}
                 aria-label="코스친소 한 줄 소개"
-                placeholder="예: 원신·스타레일 위주 행사 팀코 함께할 분 찾아요!"
+                placeholder="비워 두면 자기소개가 코스친소에 표시돼요."
                 className="w-full px-3 py-2 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] text-sm"
               />
               {!headline.trim() && (
@@ -540,6 +551,7 @@ export function EditProfileModal({
               <textarea
                 rows={2}
                 maxLength={300}
+                aria-label="주의 사항"
                 value={avoidNotes}
                 onChange={(e) => setAvoidNotes(e.target.value)}
                 placeholder="지뢰 요소, 촬영 에티켓, 연락 가능 시간 등을 적어주세요."
