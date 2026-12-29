@@ -9,6 +9,9 @@ type XAccount = {
 };
 
 export const xAccounts: readonly XAccount[] = [
+  { handle: "HongKKoma", name: "홍꼬마김밥", work: { photo: "코스프레 행사 사진사존 촬영" } },
+  { handle: "a13zic", name: "加代", work: { wig: "코스프레 가발 세팅" } },
+  { handle: "happy_cat08", name: "오음믕", work: { wig: "코스프레 가발 세팅" } },
   { handle: "seob228", name: "서비", work: { photo: "코스프레 행사 사진사존 촬영" } },
   { handle: "coranto0__", name: "코란토", work: { photo: "코스프레 행사 사진사존 촬영" } },
   { handle: "shutterst1", name: "셔터누름돌", work: { photo: "주말 스튜디오 촬영" } },
